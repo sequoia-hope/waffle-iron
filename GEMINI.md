@@ -140,7 +140,12 @@ like this. the fixes must be principled. the principles are the paper."*
   is per SITE: two edges on one planar conic, or one straight run, take
   Fig. 15's angle band; do not key the test on a property of the whole chain.
   `stage4_chains::IntersectionEdges` (chains per face pair) is print-only
-  census (`YANG_CHAIN_CENSUS`), not what the sweep walks.
+  census (`YANG_CHAIN_CENSUS`), not what the sweep walks. A chain of
+  intersection edges is walked the way its curve's tangent `n_A × n_B`
+  points (`chain_runs_along_tangent`; the paper's `:736-742`), so the
+  "next point" of a reversal is a property of the two surfaces. Do not
+  order a walk, a start or a survivor by vertex number where the geometry
+  gives an order.
 - **The same-point class merge runs twice in Stage 4**
   (`stage4_correct.rs::merge_same_point_classes`): right after the
   relocation — §4.3.3's removal, ahead of the §4.5.3 sweep — and again ahead

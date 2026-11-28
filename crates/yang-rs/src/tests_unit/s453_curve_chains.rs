@@ -263,3 +263,158 @@ fn an_edge_of_the_full_arrangement_names_its_surface_pair_once() {
         vec![(InputId::A, px), (InputId::B, pz)]
     );
 }
+
+/// `crossing` with B's plane stored as `x = 0` facing `−x`: the same curve,
+/// with `n_A × n_B` pointing down the y axis.
+fn crossing_b_facing_minus_x(ys: [f64; 4]) -> (Mesh, Vec<Option<TriangleAttribution>>, BRep, BRep) {
+    let (mesh, attr, a, _) = crossing(ys, false);
+    (
+        mesh,
+        attr,
+        a,
+        planes_carrier_brep(&[plane([-1.0, 0.0, 0.0])]),
+    )
+}
+
+#[test]
+fn a_chain_is_walked_the_way_the_tangent_of_its_curve_points() {
+    // n_A × n_B = z × x = +y: vertices 0–3 climb the y axis, and the chain
+    // is listed 0 → 3.
+    let (mesh, attr, a, b) = crossing([0.0, 1.0, 2.0, 3.0], false);
+    let got = read(&mesh, &attr, &a, &b);
+    assert!(got.chains.contains(&(vec![0, 1, 2, 3], false)));
+    // One chain along its tangent; A's own edge and B's own have none.
+    assert_eq!(got.walk, [1, 0, 0, 2]);
+
+    // The same points numbered from the top: the walk is the same walk in
+    // space, from y = 0 to y = 3, whatever the numbers are.
+    let (mesh, attr, a, b) = crossing([3.0, 2.0, 1.0, 0.0], false);
+    let got = read(&mesh, &attr, &a, &b);
+    assert!(
+        got.chains.contains(&(vec![3, 2, 1, 0], false)),
+        "the chain starts at its y = 0 end, vertex 3: {:?}",
+        got.chains
+    );
+    assert_eq!(got.walk, [0, 1, 0, 2]);
+
+    // B's plane facing the other way turns the tangent, and the walk.
+    let (mesh, attr, a, b) = crossing_b_facing_minus_x([0.0, 1.0, 2.0, 3.0]);
+    let got = read(&mesh, &attr, &a, &b);
+    assert!(got.chains.contains(&(vec![3, 2, 1, 0], false)));
+    // An operand's own edge has no tangent of two surfaces: it stays as
+    // listed, from its lowest-numbered end.
+    assert!(got.chains.contains(&(vec![0, 4, 3], false)));
+    assert!(got.chains.contains(&(vec![0, 5, 3], false)));
+}
+
+#[test]
+fn the_next_point_of_a_reversal_is_the_next_one_along_the_tangent() {
+    // Points 1 and 2 are out of order along the curve (heights 2 and 1), and
+    // the tangent points down the y axis: the walk is 3 → 2 → 1 → 0, the
+    // reversal is met at point 2 (3 → 1 → 2 in heights) and its NEXT point
+    // is point 1.
+    let (mut mesh, mut attr, a, b) = crossing_b_facing_minus_x([0.0, 2.0, 1.0, 3.0]);
+    let entry_pos: Vec<[f64; 3]> = mesh.verts.iter().map(|v| v.as_array()).collect();
+    let mut side_labels = vec![TriangleSideLabel::default(); mesh.tris.len()];
+    let mut tri_bounds = vec![1.0f64; mesh.tris.len()];
+    let swept = sweep_reversed_intersections(
+        &mut mesh,
+        &mut attr,
+        &mut side_labels,
+        &mut tri_bounds,
+        &a,
+        &b,
+        1.0,
+        &HashSet::new(),
+        &entry_pos,
+        &BTreeMap::new(),
+        false,
+        None,
+    )
+    .expect("the sweep corrects the reversal");
+    assert!(swept);
+    assert!(mesh.tris.iter().all(|t| !t.contains(&1)));
+    assert!(mesh.tris.iter().any(|t| t.contains(&2)));
+    let after = read(&mesh, &attr, &a, &b);
+    assert!(after.chains.contains(&(vec![3, 2, 0], false)));
+}
+
+#[test]
+fn a_ring_is_walked_round_the_way_its_tangent_points() {
+    // A's plane z = 0 (normal +z) and B's unit cylinder about the z axis
+    // (normal radial): n_A × n_B turns counter-clockwise seen from +z.
+    let cylinder = Surface::Cylinder {
+        axis_point: Point3::new(0.0, 0.0, 0.0),
+        axis_dir: Vector3::new(0.0, 0.0, 1.0),
+        radius: 1.0,
+    };
+    // Vertices 0–3 are numbered clockwise.
+    let mesh = Mesh::new(
+        vec![
+            p(1.0, 0.0, 0.0),
+            p(0.0, -1.0, 0.0),
+            p(-1.0, 0.0, 0.0),
+            p(0.0, 1.0, 0.0),
+        ],
+        Vec::new(),
+    );
+    let pair = vec![(InputId::B, cylinder), (InputId::A, plane([0.0, 0.0, 1.0]))];
+    let incidence: BTreeMap<(u32, u32), Vec<(InputId, Surface)>> = [(0, 1), (1, 2), (2, 3), (0, 3)]
+        .into_iter()
+        .map(|key| (key, pair.clone()))
+        .collect();
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &incidence, &[0, 1, 2, 3], true),
+        Some(false),
+        "clockwise is against the tangent, whichever operand the edge lists first"
+    );
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &incidence, &[0, 3, 2, 1], true),
+        Some(true)
+    );
+    // An arc of it has the same direction as the ring.
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &incidence, &[1, 0, 3], false),
+        Some(true)
+    );
+}
+
+#[test]
+fn a_chain_with_no_tangent_has_no_direction() {
+    let (mesh, _, _, _) = crossing([0.0, 1.0, 2.0, 3.0], false);
+    let edges = [(0u32, 1u32), (1, 2), (2, 3)];
+    let with = |entries: Vec<(InputId, Surface)>| -> BTreeMap<(u32, u32), Vec<(InputId, Surface)>> {
+        edges.iter().map(|&key| (key, entries.clone())).collect()
+    };
+    let (pz, px, py) = (
+        plane([0.0, 0.0, 1.0]),
+        plane([1.0, 0.0, 0.0]),
+        plane([0.0, 1.0, 0.0]),
+    );
+    // Two surfaces tangent along the chain: n_A × n_B = 0.
+    let tangent = with(vec![(InputId::A, pz), (InputId::B, pz)]);
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &tangent, &[0, 1, 2, 3], false),
+        None
+    );
+    // One operand's own edge.
+    let own = with(vec![(InputId::A, pz), (InputId::A, px)]);
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &own, &[0, 1, 2, 3], false),
+        None
+    );
+    // Three surfaces on every edge: not one pair's curve.
+    let three = with(vec![(InputId::A, pz), (InputId::B, px), (InputId::B, py)]);
+    assert_eq!(
+        chain_runs_along_tangent(&mesh, &three, &[0, 1, 2, 3], false),
+        None
+    );
+    // A reversal inside the chain does not turn it: the edge that doubles
+    // back cancels against the one it doubles.
+    let (zigzag, _, _, _) = crossing([0.0, 2.0, 1.0, 3.0], false);
+    let crossing_pair = with(vec![(InputId::A, pz), (InputId::B, px)]);
+    assert_eq!(
+        chain_runs_along_tangent(&zigzag, &crossing_pair, &[0, 1, 2, 3], false),
+        Some(true)
+    );
+}

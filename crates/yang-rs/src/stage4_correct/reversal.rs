@@ -89,6 +89,7 @@ pub(crate) fn sweep_reversed_intersections(
             chains: loops,
             incidence,
             curves,
+            walk,
         } = read?;
         // Spec §3e (P0057): the Stage-1 junction MINTS present in this pass,
         // resolved by position bits (mint coordinates are never mutated). A
@@ -181,8 +182,12 @@ pub(crate) fn sweep_reversed_intersections(
             }
             let chains = edges.chains();
             crate::stage4_chains::log(&format!(
-                "entry\tmesh={:016x}\tloops={}\tchains={}\tclosed={}\tloop_cross={}\tchain_edges={}\tonly_loop={}\tonly_chain={}",
+                "entry\tmesh={:016x}\twalk_along={}\twalk_turned={}\twalk_tangent={}\twalk_own={}\tloops={}\tchains={}\tclosed={}\tloop_cross={}\tchain_edges={}\tonly_loop={}\tonly_chain={}",
                 crate::stage4_chains::mesh_identity(mesh),
+                walk[0],
+                walk[1],
+                walk[2],
+                walk[3],
                 loops.len(),
                 chains.len(),
                 chains.iter().filter(|c| c.closed).count(),
@@ -194,10 +199,13 @@ pub(crate) fn sweep_reversed_intersections(
         }
 
         // Find the FIRST reversal across all chains; remove one point, then
-        // read the chains again. Deterministic: the chains come in the order
-        // of [`crate::stage4_chains::chains_by`] (by patch set, an open chain
-        // from its lowest-numbered end); a closed ring is walked from its
-        // first curve endpoint (the paper walks C from its start).
+        // read the chains again. A chain of intersection edges is walked the
+        // way its curve's tangent `n_A × n_B` points
+        // ([`chain_runs_along_tangent`]); a closed ring from its first curve
+        // endpoint (the paper walks C from its start). The chains come in
+        // the order of [`crate::stage4_chains::chains_by`] (by patch set),
+        // and one with no tangent — an operand's own edge, read for the
+        // overtake arms — from its lowest-numbered end.
         let mut acted = false;
         'outer: for (raw, closed) in &loops {
             let closed = *closed;
@@ -540,6 +548,11 @@ pub(crate) struct CurveChains {
     pub(crate) incidence: std::collections::BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
     /// Per intersection edge: its typed curve (`build_intersection_curves`).
     pub(crate) curves: std::collections::BTreeMap<(u32, u32), Curve>,
+    /// How many chains were listed along their curve's tangent already, how
+    /// many were turned round, how many hold an intersection edge of one
+    /// surface pair and still have no direction, and how many hold none
+    /// ([`chain_runs_along_tangent`]).
+    pub(crate) walk: [usize; 4],
 }
 
 /// Yang §4.5.3 walks "the intersection curve C between the two surfaces S_A
@@ -653,6 +666,7 @@ pub(crate) fn curve_chains(
             crate::boolean::failures::note_ssi_failure(mesh, attribution, *edge, format!("{err}"));
         }
     })?;
+    let mut walk = [0usize; 4];
     let chains = crate::stage4_chains::chains_by(on_edge)
         .into_iter()
         .filter(|(patches, verts, _)| {
@@ -661,19 +675,95 @@ pub(crate) fn curve_chains(
         .map(|(_, mut verts, closed)| {
             // A run that leaves a vertex and comes back to it is a closed
             // ring through that vertex.
-            if !closed && verts.len() >= 4 && verts.first() == verts.last() {
+            let closed = if !closed && verts.len() >= 4 && verts.first() == verts.last() {
                 verts.pop();
-                (verts, true)
+                true
             } else {
-                (verts, closed)
+                closed
+            };
+            match chain_runs_along_tangent(mesh, &incidence, &verts, closed) {
+                Some(true) => walk[0] += 1,
+                Some(false) => {
+                    walk[1] += 1;
+                    // The same points from the other end; a ring keeps its
+                    // first vertex.
+                    let from = usize::from(closed);
+                    verts[from..].reverse();
+                }
+                None => {
+                    let m = verts.len();
+                    let crossing = (0..if closed { m } else { m - 1 }).any(|k| {
+                        let (u, v) = (verts[k], verts[(k + 1) % m]);
+                        both_input_pair(&incidence, if u < v { (u, v) } else { (v, u) }).is_some()
+                    });
+                    walk[if crossing { 2 } else { 3 }] += 1;
+                }
             }
+            (verts, closed)
         })
         .collect();
     Ok(CurveChains {
         chains,
         incidence,
         curves,
+        walk,
     })
+}
+
+/// The direction the §4.5.3 sweep walks a chain in. Yang names one direction
+/// along C: its exact tangent `t = n_A × n_B`, and "if p_b, p_r, and p_n
+/// progress along the intersection curve in sequence, t̃ is close to t"
+/// (`refs/text/yang2025_hybrid_boolean.txt:736-742`). A chain is walked the
+/// way `t` points — `n_A` the normal of A's surface, `n_B` of B's, in that
+/// order — so its "next point" (`:746-751`) is a property of the two
+/// surfaces and of no vertex number.
+///
+/// Returns whether `verts`, as listed, run along `t`: the sign of
+/// `Σ (q − p) · (t(p) + t(q)) / 2` over the chain's edges `p → q` that are
+/// intersection edges of one surface pair ([`both_input_pair`]). On a
+/// transversal curve `t` never vanishes, so every edge that progresses has
+/// one sign and the edges of a reversal cancel against the ones they double.
+/// `None` when the chain has no such direction: no edge of it is an
+/// intersection edge of one pair (an operand's own edge, read for the
+/// overtake arms), or the two surfaces are tangent along it within Yang §5's
+/// angular tolerance.
+pub(crate) fn chain_runs_along_tangent(
+    mesh: &Mesh,
+    incidence: &std::collections::BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
+    verts: &[u32],
+    closed: bool,
+) -> Option<bool> {
+    const ANG_TOL: f64 = 1e-6; // radians (Yang §5).
+    let m = verts.len();
+    let tangent = |pair: &[(InputId, Surface); 2], at: Point3| -> Option<[f64; 3]> {
+        let (sa, sb) = if pair[0].0 == InputId::A {
+            (pair[0].1, pair[1].1)
+        } else {
+            (pair[1].1, pair[0].1)
+        };
+        let (na, nb) = (surface_normal_at(sa, at)?, surface_normal_at(sb, at)?);
+        Some([
+            na[1] * nb[2] - na[2] * nb[1],
+            na[2] * nb[0] - na[0] * nb[2],
+            na[0] * nb[1] - na[1] * nb[0],
+        ])
+    };
+    let (mut along, mut length) = (0.0f64, 0.0f64);
+    for k in 0..if closed { m } else { m.saturating_sub(1) } {
+        let (u, v) = (verts[k], verts[(k + 1) % m]);
+        let Some(pair) = both_input_pair(incidence, if u < v { (u, v) } else { (v, u) }) else {
+            continue;
+        };
+        let (pu, pv) = (mesh.verts[u as usize], mesh.verts[v as usize]);
+        let (Some(tu), Some(tv)) = (tangent(&pair, pu), tangent(&pair, pv)) else {
+            continue;
+        };
+        let (a, b) = (pu.as_array(), pv.as_array());
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        along += 0.5 * (d[0] * (tu[0] + tv[0]) + d[1] * (tu[1] + tv[1]) + d[2] * (tu[2] + tv[2]));
+        length += (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    }
+    (along.is_finite() && along.abs() > ANG_TOL * length).then_some(along > 0.0)
 }
 
 /// The reversal test of one §4.5.3 site `p_r` on its curve C, evaluable

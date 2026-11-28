@@ -714,8 +714,7 @@ the corpus (179 cases reach the sweep; 568 sweep calls):
   R0070): the chain is walked from its other end, and the paper's "remove
   its next point" then takes the points on the other side of the reversal
   (R0070: a run of ten collapses onto its far end instead of its near one).
-  The paper fixes no direction for the walk along C; an open chain is walked
-  from its lowest-numbered end.
+  The walk's direction is §8.13's.
 - 5 cases make more (P0020 15 → 73, P0053 5 → 28, R0061 2 → 20, P0055 3 → 6,
   P0007 4 → 8). In P0020, P0053, R0061 and P0055 the extra removals are all
   in one sweep call each, on a mesh the patch-loop walk refused outright
@@ -748,10 +747,10 @@ end; a patch whose boundary is not a loop is read like any other, and the
 sweep corrects a reversal on it; a run that returns to its start is a closed
 ring; `reduce_overlap_incidence`.
 
-**Open here.** The walk direction of a chain (above). A conic stored with
-opposite normals on a site's two edges still takes parameter order (no
-corpus removal). The early merge of §8.7, whose P0053 stop was the
-patch-loop walk, is the next step.
+**Open here.** A conic stored with opposite normals on a site's two edges
+still takes parameter order (no corpus removal). The walk direction of a
+chain is §8.13; the early merge of §8.7, whose P0053 stop was the patch-loop
+walk, is §8.10.
 
 ### 8.10 Increment 4: the classes merged right after the relocation (landed 2026-11-28)
 
@@ -982,3 +981,59 @@ those builds and the count is the unmoved one.
   definition above; the production path runs on the kept mesh, where they
   are not present.
 
+### 8.13 The direction of the walk along a chain (landed 2026-11-28)
+
+**The paper.** "For a reversal point p_r, we remove its next point and
+reconnect the curve" (`:746-751`): which point is next depends on the end C
+is walked from, and §4.5.3 names no end. It names one direction along C —
+the exact tangent `t_pr = n_A,pr × n_B,pr` — and says "if p_b, p_r, and p_n
+progress along the intersection curve in sequence, t̃_pr is close to t_pr"
+(`:736-742`). The band of the test (45° to 135°) reads the same from both
+ends, so only "next" needs the direction.
+
+**The reading (unsigned; ledger N29).** The sequence along C is the one
+`t_pr` points along, with `n_A` the normal of A's surface and `n_B` of B's.
+On a transversal curve `n_A × n_B` never vanishes, so every chain of
+intersection edges of one surface pair has one such direction end to end.
+
+**The code.** `reversal.rs::chain_runs_along_tangent` takes the sign of
+`Σ (q − p) · (t(p) + t(q)) / 2` over the chain's edges `p → q` that are
+intersection edges of one surface pair; the edges of a reversal cancel
+against the ones they double, so a chain with reversed points still has its
+curve's direction. `curve_chains` turns a chain listed against it (a ring
+keeps its first vertex). A chain has no direction when none of its edges is
+such an edge (an operand's own edge, read for the overtake arms) or when
+the sum is within Yang §5's angular tolerance of zero per unit length (the
+two surfaces tangent along it); it is then walked from its lowest-numbered
+end as before.
+
+**Measured** (kernel of this commit against §8.12's; `YANG_CHAIN_CENSUS`
+prints the four counts per sweep call):
+
+| | corpus (568 sweep calls) | rotation sweep (2,221 calls) |
+|---|---|---|
+| chains listed along the tangent already | 7,484 | 30,937 |
+| chains turned round | 5,352 | 25,142 |
+| chains with an intersection edge and no direction | 625, in 10 cases | 2,995 |
+| chains of an operand's own edges | 19,717 | 67,190 |
+| removals | 2,412 for 2,414 | 12,091 for 12,070 |
+
+| | §8.12 | now |
+|---|---|---|
+| `cargo test -p yang-rs` | 1,550 passed | 1,554 passed (4 new) |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same; `results.json` byte-identical |
+| rotation sweep, 1,870 lines | 1,386 OK / 102 ERR / 8 DIFF | the same; no line changes status, 7 change hash, mesh volume or deviation (P0041 ×4, P0045 ×2, R0026) |
+| prospector seed 6 | 189C / 9E / 2T | the same; no document changes category or signature |
+
+Of the 54 corpus cases that make a removal, 42 make the same removals in the
+same order, 3 in another order, 8 the same number at other points (P0020,
+P0029, P0034, P0044, P0055, R0032, R0050, R0070), and R0026 makes 8 for 10.
+
+**The other direction, on the same binary** (a temporary switch, deleted):
+walked against the tangent, the corpus and the sweep hold the same counts
+with no line changing status — one detail string (P0007) and 10 sweep lines
+in hash or mesh volume (P0007 ×5, R0026, R0050 ×4). No case decides between
+the two directions.
+
+**Open.** Which chain is read first (by patch set, `chains_by`) and the
+vertex a ring with no endpoint starts at are still vertex numbering.
