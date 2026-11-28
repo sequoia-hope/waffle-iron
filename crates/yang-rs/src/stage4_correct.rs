@@ -4984,88 +4984,12 @@ fn stage4_relocate_and_correct_inner(
     star_probe("after-3c-merge", mesh, attribution);
     nonmanifold_edge_census("after-3c-merge", mesh, attribution);
     coincident_vertex_census("after-3c-merge", mesh);
-    // (3b′) Coincident RELOCATED-vertex weld (spec `yang_n47_coincident_moved_weld`,
-    // deviation N47). Two vertices this pipeline RELOCATED (`moved`: pushed onto an
-    // analytic circle/ellipse/line/torus/surface-pair) can converge to within the
-    // MODEL coincidence tolerance `TAU_MODEL·(1+scale)` — they are the SAME
-    // geometric point emitted twice (a near-tangent seam crossing whose two
-    // arrangement points both Newton-project onto one intersection point). The
-    // §4.4.1(b) merge above misses them: it scans TRIANGLE edges and gates on the
-    // triangle AREA (`floor²`), so a NEEDLE (two coincident verts + one far vert:
-    // large area, sub-floor edge) is skipped, and a coincident pair that is only
-    // LOOP-adjacent (not a shared triangle edge) is never examined. Left in place,
-    // the twins survive into `emit_topology` (vertices 1:1 with `mesh.verts`) as a
-    // sub-render-precision output edge, tripping kernel-v2's G1 render-collapse
-    // gate FAR downstream (R0012 face 1023 @ 7e-7 / scale 100; R0098 face 599 @
-    // 4e-6 / scale 1900). Welding here is a self-localizing PRODUCER fix.
-    //
-    // Band: the scale-relative MODEL coincidence tolerance `TAU_MODEL·(1+scale)`
-    // (`scale` = max |coord| of the pair) — the SAME band the stage-5 planarity
-    // wall and every other coincidence test uses; it is 10× TIGHTER than the
-    // MIN_FEATURE_SIZE feature floor, so it admits ONLY sub-(feature/10)
-    // coincidences (a genuine feature is ≥ `MIN_FEATURE_SIZE·(1+scale)` apart).
-    // NOT tolerance widening (P9): it is the model's own definition of "same
-    // point," and it only ever COLLAPSES an already-degenerate output edge.
-    // Restricted to `moved`×`moved` pairs (the relocation-convergence mechanism) —
-    // it never touches un-relocated arrangement geometry `boolean()` kept for
-    // watertightness (cf. the §4.4.1(b) micro-scale R0091 revert). `collapse_vertex`
-    // is the proven watertight-preserving edge-collapse (with membrane
-    // cancellation); iterate to a fixed point over live (still-referenced) verts.
-    // #169 N56: reinstated as a COMPLIANT always-on Yang §4.3 operation ("we
-    // remove a point if it is too close to another point on the same loop",
-    // paper line 535). Both verts are `moved` = relocated onto the analytic
-    // curve, so merging one into the other is faithful redundant-curve-point
-    // removal, not a tolerance hack. Measured 0-conversion on the current
-    // corpus (the R0012/R0098 render twins named above are NOT reached by this
-    // §4.3 merge — they are un-relocated arrangement verts needing the Stage-0
-    // fix); it is kept as paper machinery for near-tangency (#137). Genuine
-    // Yang ⇒ un-gated (was `weld_enabled("coincident")`).
-    {
-        // P3b inc-4a: resolve the Stage-1 minted junction points (exact bits,
-        // threaded from `boolean()`) to mesh vertex ids. Bit-exact match only —
-        // the mint contract preserves the bits through Stage 1 + arrangement,
-        // and coordinates are never mutated by the collapses above.
-        let minted_verts: HashSet<u32> = if minted_junction_keys.is_empty() {
-            HashSet::new()
-        } else {
-            mesh.verts
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| {
-                    minted_junction_keys.contains_key(&[
-                        p.x().to_bits(),
-                        p.y().to_bits(),
-                        p.z().to_bits(),
-                    ])
-                })
-                .map(|(v, _)| v as u32)
-                .collect()
-        };
-        if std::env::var_os("YANG_MOVED_WELD_PROBE").is_some() {
-            eprintln!(
-                "[moved-weld] entry: moved={} minted_keys={} minted_verts={:?}",
-                moved.len(),
-                minted_junction_keys.len(),
-                minted_verts
-            );
-        }
-        let mut attr_vec = std::mem::take(&mut attribution.attributions);
-        if weld_coincident_relocated_ex_with_bounds(
-            mesh,
-            &mut attr_vec,
-            &mut side_labels.labels,
-            &mut tri_bounds.bounds,
-            a,
-            b,
-            &moved,
-            &minted_verts,
-            full_arrangement,
-            Some(tangential_verts),
-        ) {
-            collapsed_any = true;
-        }
-        attribution.attributions = attr_vec;
-    }
+    // Points closer than the model tolerance `TAU_MODEL·(1+scale)` and wider
+    // than the same-point band are not removed in Stage 4: the Stage-5
+    // sub-resolution collapse takes the segment between them
+    // (`collapse_subresolution_intersection_segments`, ledger N56). The weld
+    // that took them here as well (N47) is deleted — with it off, every
+    // corpus result and every rotation-sweep line was the same.
 
     // Phase 2b increment 0 (print-only, `YANG_441_UPDATE_CENSUS`): the
     // §4.4.1 per-patch update's outcome at its planned site — after the §4.3

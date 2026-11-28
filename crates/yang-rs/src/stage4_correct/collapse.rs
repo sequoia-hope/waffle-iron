@@ -433,6 +433,11 @@ pub(crate) fn is_relocation_coincidence(len: f64, scale: f64) -> bool {
     len < cad_primitives::TAU_WORK * (1.0 + scale)
 }
 
+/// Test-only: Stage 4 does not call the weld. The segment between two points
+/// in this band is taken at Stage 5 by
+/// [`collapse_subresolution_intersection_segments`] (ledger N56, the same band
+/// and the same containment rule); N47 is resolved.
+///
 /// Band: the scale-relative model coincidence tolerance (`scale` = max |coord| of
 /// the pair) — the SAME band every other coincidence test uses, 10× tighter than
 /// the `MIN_FEATURE_SIZE·(1+scale)` feature floor, so it admits ONLY
@@ -461,7 +466,7 @@ pub(crate) fn is_relocation_coincidence(len: f64, scale: f64) -> bool {
 /// reverse holds the richer vertex survives (a mint is never the victim, so a
 /// mint poorer than its partner declines); when neither contains the other
 /// the pair is two DISTINCT exact points closer than the band, and both stay.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn weld_coincident_relocated(
     mesh: &mut Mesh,
     attribution: &mut Vec<Option<TriangleAttribution>>,
@@ -484,8 +489,8 @@ pub(crate) fn weld_coincident_relocated(
     )
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn weld_coincident_relocated_ex(
     mesh: &mut Mesh,
     attribution: &mut Vec<Option<TriangleAttribution>>,
@@ -512,6 +517,7 @@ pub(crate) fn weld_coincident_relocated_ex(
     )
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn weld_coincident_relocated_ex_with_bounds(
     mesh: &mut Mesh,

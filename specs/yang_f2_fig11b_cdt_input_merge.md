@@ -867,7 +867,7 @@ and the loud one names the open customer: a line pinch that is not handed
 over as an exact chain (kernel 1.0 gate 3.7, tangency along a curve).
 
 The first row is read by the paper's own statement in §8.12. The second
-row is N47's band and stays with the weld after the sweep.
+row is N47's band; §8.14 retires the weld's call after the sweep.
 
 ### 8.12 The classes read the intersection loop; the weld ahead of the sweep retired (landed 2026-11-28)
 
@@ -942,8 +942,8 @@ corpus (9 pairs), and none is merged.
 **Retired:** the call of the coincident-vertex weld ahead of the §4.5.3
 sweep (the "moved × minted" weld, `stage4_correct.rs`). Its same-point
 pairs are classes now; its six band pairs on the corpus (P0007, P0017; 1e-8
-to 1e-7 apart) had no customer ahead of the sweep (§8.11's table) and go to
-the weld's remaining call, after the sweep.
+to 1e-7 apart) had no customer ahead of the sweep (§8.11's table); the
+Stage-5 sub-resolution collapse takes the segment between them (§8.14).
 
 **Landed** (kernel of this commit against §8.11's):
 
@@ -971,9 +971,8 @@ those builds and the count is the unmoved one.
 
 **Open.**
 
-- The band pairs: the one call of the weld left, after the sweep (N47).
 - P0061, P0062 and R0050 hold same-point pairs on two loops, or with one
-  end on no intersection edge, that the weld after the sweep takes.
+  end on no intersection edge; no Stage-4 pass takes them (§8.14).
 - The lens's middle vertices are still taken by the beyond-corner trim
   (N112), not by a rule-out of a solution outside a parameter domain.
 - On the full arrangement a common-surface sheet holds triangles of both
@@ -1037,3 +1036,47 @@ the two directions.
 
 **Open.** Which chain is read first (by patch set, `chains_by`) and the
 vertex a ring with no endpoint starts at are still vertex numbering.
+
+### 8.14 The weld's call after the sweep retired (landed 2026-11-28)
+
+**Method.** The one call of the coincident relocated-vertex weld left
+(§8.12) was switched off in one binary (a temporary switch, deleted).
+
+| the weld's call after the sweep | on | off |
+|---|---|---|
+| pairs it takes, corpus | 43 band pairs (1e-9 to 1e-7 apart, joined by a mesh edge), 3 same-point pairs on two loops | 0 |
+| pairs it takes, rotation sweep | 322 and 9 | 0 |
+| `cargo test -p yang-rs` | 1,554 passed | 1,554 passed |
+| corpus `results.json` | — | byte-identical |
+| rotation sweep, 1,870 lines | — | every line identical, hash included |
+
+**Who takes the band pairs.** A band pair is two consecutive points of one
+chain closer than the model tolerance `TAU_MODEL·(1+scale)`. The Stage-5
+sub-resolution collapse (`collapse_subresolution_intersection_segments`,
+ledger N56) takes the segment between two such points at the same band
+under the same containment rule. Read on R0085 (20 pairs), R0019 (11) and
+P0007 (5): its probe prints two more lines per pair without the weld (40,
+38 and 10 lines for 0, 16 and 0). Stage 4 leaves with the points in place
+(R0019's first build: 12,968 triangles for 12,964), and the mesh is the
+same from that collapse on. The same-point pairs on two loops (P0061 ×2,
+P0062) are in builds whose result is the same without the weld; the step
+that makes them one vertex was not read.
+
+**Landed** (kernel of this commit against §8.13's): the call and its block
+are deleted; `weld_coincident_relocated*` is test-only, for its pins.
+Ledger N47 RESOLVED (debt 76).
+
+| | §8.13 | now |
+|---|---|---|
+| `cargo test -p yang-rs` | 1,554 passed | 1,554 passed |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same; `results.json` byte-identical |
+| rotation sweep, 1,870 lines | 1,386 OK / 102 ERR / 8 DIFF | every line identical |
+| prospector seed 6 | 189C / 9E / 2T | the same; no document changes category or signature |
+
+**What it leaves.** §4.3.3's removal is made by the same-point classes at
+the roundoff band, right after the relocation, and by the sub-resolution
+collapse at the model tolerance, at Stage 5 — after the §4.4.1 update, not
+during optimization (N56, N81). The owner's ruling of 2026-11-25 reads "too
+close" as the same point within roundoff and leaves a wider threshold to a
+later, separately measured increment; the sub-resolution collapse is that
+wider threshold as it stands today.

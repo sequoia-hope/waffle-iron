@@ -154,12 +154,13 @@ like this. the fixes must be principled. the principles are the paper."*
   intersection loop (a connected run of mesh edges with a triangle of each
   operand) holds both — §4.3.3's "another point on the same loop"
   (`stage4_fig11b::same_point_classes`). The weld that used to take those
-  pairs ahead of the sweep is deleted; do not add a position-only weld
-  back. Two vertices of one LINE-pinch point (the entry split's per-sheet
+  pairs is deleted altogether (N47 resolved): points wider apart than the
+  same-point band and closer than the model tolerance are removed at
+  Stage 5 by the sub-resolution collapse alone (N56). Do not add a
+  position-only weld back. Two vertices of one LINE-pinch point (the entry split's per-sheet
   copies, `pinch_sheets`) are never put in one class: the loop passes that
   point once per sheet. Read what a pass takes pair by pair (`taken`,
-  `pass-took`, `weld-pair` lines of `YANG_FIG11B_CENSUS`) before proposing
-  to retire it.
+  `pass-took` lines of `YANG_FIG11B_CENSUS`) before proposing to retire it.
 - **The Stage-4 ENTRY pinch split separates line pinches only.** A vertex is
   split there only when one of its edges holds four triangles; a point pinch
   (two closed fans at one vertex) stays one vertex through Stage 4 and is
