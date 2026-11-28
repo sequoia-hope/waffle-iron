@@ -977,11 +977,13 @@ pub(crate) fn stage4_chord_band(a: &BRep, b: &BRep) -> Option<f64> {
 /// points of an intersection curve that are too close, and §4.4.1's Fig. 11(b)
 /// (`:562-563`) merges an operand vertex with the intersection point beside
 /// it. Both are one merge here: every class of vertices that are one point
-/// within roundoff ([`crate::stage4_fig11b::fig11b_vertex_classes`]) is
+/// within roundoff ([`crate::stage4_fig11b::same_point_classes`]) is
 /// merged onto its best-ranked member, all classes at once, and the classes
 /// are formed again until none is left (spec
-/// `yang_f2_fig11b_cdt_input_merge.md` §8.6, §8.10; ledger N55, N81).
-/// Returns whether a merge was made.
+/// `yang_f2_fig11b_cdt_input_merge.md` §8.6, §8.10, §8.12; ledger N55, N81).
+/// With `pinch_sheets` given, two intersection points of one intersection
+/// loop are one class whether or not a mesh edge joins them (§4.3.3's
+/// "another point on the same loop"). Returns whether a merge was made.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn merge_same_point_classes(
     pass: &str,
@@ -991,14 +993,20 @@ pub(crate) fn merge_same_point_classes(
     tri_bounds: &mut Vec<f64>,
     vertex_params: Option<&crate::param_surface::carried::VertexParamMap>,
     rank: &dyn Fn(u32) -> u8,
+    pinch_sheets: Option<&std::collections::BTreeMap<u32, u32>>,
     full_arrangement: bool,
     mut tangential_verts: Option<&mut std::collections::BTreeSet<u32>>,
 ) -> Result<bool, YangError> {
     let max_rounds = mesh.verts.len() + 1;
     let mut rounds = 0usize;
     loop {
-        let classes =
-            crate::stage4_fig11b::fig11b_vertex_classes(mesh, attr_vec, vertex_params, rank);
+        let classes = crate::stage4_fig11b::same_point_classes(
+            mesh,
+            attr_vec,
+            vertex_params,
+            rank,
+            pinch_sheets,
+        );
         let map = classes.survivor_map();
         if map.is_empty() {
             return Ok(rounds > 0);
@@ -1013,7 +1021,7 @@ pub(crate) fn merge_same_point_classes(
         if crate::stage4_fig11b::census_on() {
             for (&victim, &survivor) in &map {
                 crate::stage4_fig11b::log(&format!(
-                    "taken\tpass={pass}\tvictim={victim}:{} survivor={survivor}:{} kind={}",
+                    "taken\tpass={pass}\tvictim={victim}:{} survivor={survivor}:{} kind={} joined={}",
                     crate::stage4_fig11b::pos_key(mesh, victim),
                     crate::stage4_fig11b::pos_key(mesh, survivor),
                     crate::stage4_fig11b::pair_kind(
@@ -1021,6 +1029,9 @@ pub(crate) fn merge_same_point_classes(
                         &crate::stage4_fig11b::faces_of(vertex_params, survivor),
                     )
                     .tag(),
+                    mesh.tris
+                        .iter()
+                        .any(|t| t.contains(&victim) && t.contains(&survivor)),
                 ));
             }
         }
@@ -1122,6 +1133,11 @@ pub(crate) fn stage4_relocate_and_correct_ex(
             }
         }
     }
+    // Each vertex of a line pinch -> its pinch point: the entry split's
+    // copies and the vertices they are copies of. The same-point classes
+    // never put two of one pinch point together
+    // (`stage4_fig11b::same_point_classes`).
+    let mut pinch_sheets: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
     // (0) EDGE-PINCH split, at ENTRY (spec `yang_tangency_pinch_split.md` §0a).
     // A face of one operand TANGENT to a face of the other along a whole LINE
     // reaches Stage 4 as a chain of 4-triangle edges — the arrangement's honest
@@ -1175,6 +1191,31 @@ pub(crate) fn stage4_relocate_and_correct_ex(
                 mesh.verts.len() - splits
             ));
         }
+        // A copy has its original's position, bit for bit, at this moment:
+        // one pinch point per position a copy stands at.
+        let first = mesh.verts.len() - splits;
+        let bits = |v: usize| {
+            let p = mesh.verts[v].as_array();
+            [p[0].to_bits(), p[1].to_bits(), p[2].to_bits()]
+        };
+        let mut point_at: std::collections::BTreeMap<[u64; 3], u32> =
+            std::collections::BTreeMap::new();
+        for c in first..mesh.verts.len() {
+            point_at.entry(bits(c)).or_insert(c as u32);
+        }
+        if !point_at.is_empty() {
+            let mut live = vec![false; mesh.verts.len()];
+            for tri in &mesh.tris {
+                for &v in tri {
+                    live[v as usize] = true;
+                }
+            }
+            for v in (0..mesh.verts.len()).filter(|&v| live[v]) {
+                if let Some(&point) = point_at.get(&bits(v)) {
+                    pinch_sheets.insert(v as u32, point);
+                }
+            }
+        }
     }
     let census = cfg!(debug_assertions)
         && std::env::var("YANG_S4_CARRIER_DOMAIN").as_deref() == Ok("census");
@@ -1192,6 +1233,7 @@ pub(crate) fn stage4_relocate_and_correct_ex(
         b,
         minted_junction_keys,
         edge_provenance,
+        &pinch_sheets,
         full_arrangement,
         tangential_verts,
     );
@@ -1324,6 +1366,7 @@ fn stage4_relocate_and_correct_inner(
     b: &BRep,
     minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
+    pinch_sheets: &std::collections::BTreeMap<u32, u32>,
     full_arrangement: bool,
     tangential_verts: &mut std::collections::BTreeSet<u32>,
 ) -> Result<(Vec<(u32, f64)>, bool), YangError> {
@@ -4641,6 +4684,7 @@ fn stage4_relocate_and_correct_inner(
         Some(&*vertex_params),
         &|_| 0,
         &|v: u32| moved.contains(&v),
+        Some(pinch_sheets),
     );
     // (3) §4.5.3 reversed-intersection correction sweep.
     // (`collapsed_any` starts true when §4.5.1 repairs collapsed vertices
@@ -4693,6 +4737,7 @@ fn stage4_relocate_and_correct_inner(
             &mut tri_bounds.bounds,
             Some(&*vertex_params),
             &|v: u32| ranks[v as usize],
+            Some(pinch_sheets),
             full_arrangement,
             Some(&mut *tangential_verts),
         ) {
@@ -4720,13 +4765,10 @@ fn stage4_relocate_and_correct_inner(
             crate::stage4_fig11b::log(&format!("pass-took\tpass={pass}\tn={}", before - after));
         }
     };
-    // P3b inc-4a (R0061): weld relocated verts that converged onto a Stage-1
-    // MINTED junction, ahead of the §4.5.3 sweep. Same §4.3 op and band as
-    // the (3b′) weld — `TAU_MODEL·(1 + scale)`, wider than a same-point class
-    // — so it takes the moved × mint pairs the class merge above leaves;
-    // survivor = the mint (bits are the shared cross-operand junction
-    // identity, N54). The (3b′) call stays as the residual catch after the
-    // sweep and the second class merge.
+    // A relocated vertex that converged onto a Stage-1 minted junction is one
+    // point of the loop with it and is in the mint's class above, whether or
+    // not a mesh edge joins the two (§4.3.3, `:535-536`). What is left here
+    // is the beyond-corner trim (N112).
     let probe_minted_verts: HashSet<u32> = if std::env::var_os("YANG_P3B_FOLD_PROBE").is_some() {
         mesh.verts
             .iter()
@@ -4789,82 +4831,10 @@ fn stage4_relocate_and_correct_inner(
         }
     };
     fold_probe("pre", mesh, &attr_vec, &probe_minted_verts);
-    let live_before_weld = live_verts(mesh);
     if !minted_junction_keys.is_empty() {
-        let minted_verts: HashSet<u32> = mesh
-            .verts
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| {
-                minted_junction_keys.contains_key(&[
-                    p.x().to_bits(),
-                    p.y().to_bits(),
-                    p.z().to_bits(),
-                ])
-            })
-            .map(|(v, _)| v as u32)
-            .collect();
-        if std::env::var_os("YANG_MOVED_WELD_PROBE").is_some() {
-            eprintln!(
-                "[moved-weld] pre-sweep: moved={} minted_verts={}",
-                moved.len(),
-                minted_verts.len()
-            );
-        }
-        // Restrict the pre-sweep pass to moved×minted pairs only (empty
-        // `moved` complement): pass `moved` as-is but rely on the weld's
-        // pairing rule — a moved×moved weld here would reorder the
-        // established (3b′)-after-sweep behavior, so filter to pairs
-        // involving a mint by handing the weld ONLY the moved verts within
-        // the coincidence band of some mint.
-        if !minted_verts.is_empty() {
-            let mut near_mint_moved: HashSet<u32> = HashSet::new();
-            for &mv in moved.iter() {
-                let pm = mesh.verts[mv as usize].as_array();
-                for &jv in &minted_verts {
-                    let pj = mesh.verts[jv as usize].as_array();
-                    let d = ((pm[0] - pj[0]).powi(2)
-                        + (pm[1] - pj[1]).powi(2)
-                        + (pm[2] - pj[2]).powi(2))
-                    .sqrt();
-                    let scale = pm
-                        .iter()
-                        .chain(pj.iter())
-                        .fold(0.0f64, |m, &c| m.max(c.abs()));
-                    if d < cad_primitives::TAU_MODEL * (1.0 + scale) {
-                        near_mint_moved.insert(mv);
-                        break;
-                    }
-                }
-            }
-            if !near_mint_moved.is_empty()
-                && weld_coincident_relocated_ex_with_bounds(
-                    mesh,
-                    &mut attr_vec,
-                    &mut side_labels.labels,
-                    &mut tri_bounds.bounds,
-                    a,
-                    b,
-                    &near_mint_moved,
-                    &minted_verts,
-                    full_arrangement,
-                    Some(tangential_verts),
-                )
-            {
-                collapsed_any = true;
-            }
-        }
-        // P0020 bisect (2026-10-03, read-only): the four passes between
-        // `after-reloc` and `before-3c-merge` each get their own non-manifold
-        // edge checkpoint, because P0020's over-2 edges are ABSENT at
-        // `after-reloc` and PRESENT at `before-3c-merge` — unlike F0060's,
-        // which the arrangement hands over at `s4-entry`.
-        took("moved-mint-weld", live_before_weld, live_verts(mesh));
-        nonmanifold_edge_census_attrs("after-moved-mint-weld", mesh, &attr_vec);
-        // P3b inc-4b: beyond-corner conformal trim, immediately AFTER the
-        // moved×minted weld (the weld owns coincidence ≤ TAU_MODEL band; the
-        // trim owns band→corridor beyond-corner phantoms — F0082's 2.76e-3).
-        // Re-resolve mint vert ids WITH provenance: the weld above may have
+        // P3b inc-4b: beyond-corner conformal trim (band→corridor
+        // beyond-corner phantoms — F0082's 2.76e-3). Mint vertex ids are
+        // resolved here WITH provenance: the class merge above may have
         // collapsed vertices, but mint coordinates are never mutated.
         let minted_prov: std::collections::BTreeMap<u32, crate::boolean::MintProvenance> = mesh
             .verts
@@ -4920,7 +4890,7 @@ fn stage4_relocate_and_correct_inner(
         }
         took("beyond-corner-trim", live_before_trim, live_verts(mesh));
         nonmanifold_edge_census_attrs("after-beyond-corner-trim", mesh, &attr_vec);
-        // The two merges above rewrite indices: a vertex merged across its
+        // The class merge and the trim rewrite indices: a vertex merged across its
         // neighbours leaves triangles lapping over each other. The §4.4.1
         // update replaces them by the CDT of their boundary
         // (`stage4_construct::rebuild_patch_folds`).
@@ -4934,6 +4904,7 @@ fn stage4_relocate_and_correct_inner(
         Some(&*vertex_params),
         &|_| 0,
         &|v: u32| moved.contains(&v),
+        Some(pinch_sheets),
     );
     let sweep_result = sweep_reversed_intersections(
         mesh,
@@ -4987,6 +4958,7 @@ fn stage4_relocate_and_correct_inner(
             Some(&*vertex_params),
             &|v: u32| ranks[v as usize],
             &|v: u32| moved.contains(&v),
+            Some(pinch_sheets),
         );
         match merge_same_point_classes(
             "classes",
@@ -4996,6 +4968,7 @@ fn stage4_relocate_and_correct_inner(
             &mut tri_bounds.bounds,
             Some(&*vertex_params),
             &|v: u32| ranks[v as usize],
+            Some(pinch_sheets),
             full_arrangement,
             Some(&mut *tangential_verts),
         ) {
@@ -5116,6 +5089,7 @@ fn stage4_relocate_and_correct_inner(
         Some(&*vertex_params),
         &|_| 0,
         &|v: u32| moved.contains(&v),
+        Some(pinch_sheets),
     );
     if crate::stage4_construct::update_patches_ex_with_bounds(
         mesh,

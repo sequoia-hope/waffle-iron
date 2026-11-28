@@ -130,6 +130,30 @@ pub(crate) fn fig11b_vertex_classes(
     vertex_params: Option<&VertexParamMap>,
     rank: &dyn Fn(u32) -> u8,
 ) -> Fig11bClasses {
+    same_point_classes(mesh, attribution, vertex_params, rank, None)
+}
+
+/// [`fig11b_vertex_classes`], and with `pinch_sheets` given also §4.3.3's
+/// removal as the paper states it (`:535-536`): "we remove a point if it is
+/// too close to another point on the same loop". Two intersection points
+/// that are one point within the band are put in one class when one
+/// intersection loop holds both — a connected run of intersection edges,
+/// the mesh edges with a triangle of each operand — whether or not a mesh
+/// edge joins the two (spec `yang_f2_fig11b_cdt_input_merge.md` §8.12).
+///
+/// `pinch_sheets` maps each vertex of a line pinch to its pinch point: the
+/// copies the Stage-4 entry split made, one per sheet, and the vertices they
+/// are copies of (spec `yang_tangency_pinch_split.md` §0a). The loop passes
+/// such a point once per sheet, so this reading never puts two vertices of
+/// one pinch point in one class; a point of the loop that lands on a pinch
+/// point joins one sheet's vertex, the first in index order.
+pub(crate) fn same_point_classes(
+    mesh: &Mesh,
+    attribution: &[Option<TriangleAttribution>],
+    vertex_params: Option<&VertexParamMap>,
+    rank: &dyn Fn(u32) -> u8,
+    pinch_sheets: Option<&BTreeMap<u32, u32>>,
+) -> Fig11bClasses {
     let bits = operand_bits(mesh, attribution, vertex_params);
     let is_isect = |v: u32| bits[v as usize] == 3;
 
@@ -157,6 +181,92 @@ pub(crate) fn fig11b_vertex_classes(
                 parent[hi as usize] = lo;
                 touched = true;
             }
+        }
+    }
+    if let Some(sheets) = pinch_sheets {
+        // The intersection loops: one id per vertex on an intersection edge.
+        let mut edge_bits: BTreeMap<(u32, u32), u8> = BTreeMap::new();
+        for (tri, at) in mesh.tris.iter().zip(attribution.iter()) {
+            let Some(at) = at else { continue };
+            let bit = match at.input {
+                InputId::A => 1u8,
+                InputId::B => 2u8,
+            };
+            for k in 0..3 {
+                let (u, v) = (tri[k], tri[(k + 1) % 3]);
+                if u != v {
+                    *edge_bits.entry((u.min(v), u.max(v))).or_default() |= bit;
+                }
+            }
+        }
+        let mut loop_of: Vec<u32> = (0..n as u32).collect();
+        let mut on_loop = vec![false; n];
+        for (&(u, v), &b) in &edge_bits {
+            if b != 3 {
+                continue;
+            }
+            on_loop[u as usize] = true;
+            on_loop[v as usize] = true;
+            let (ru, rv) = (find(&mut loop_of, u), find(&mut loop_of, v));
+            if ru != rv {
+                loop_of[ru.max(rv) as usize] = ru.min(rv);
+            }
+        }
+        // Sorted by x: two vertices that are one point differ in x by no
+        // more than the pair's band.
+        let mut by_x: Vec<u32> = (0..n as u32)
+            .filter(|&v| on_loop[v as usize] && is_isect(v))
+            .collect();
+        by_x.sort_by(|&u, &v| {
+            mesh.verts[u as usize]
+                .x()
+                .total_cmp(&mesh.verts[v as usize].x())
+                .then(u.cmp(&v))
+        });
+        let mut pairs: Vec<(u32, u32)> = Vec::new();
+        for (i, &u) in by_x.iter().enumerate() {
+            let xu = mesh.verts[u as usize].x();
+            for &v in &by_x[i + 1..] {
+                let xv = mesh.verts[v as usize].x();
+                if !crate::stage4_correct::is_relocation_coincidence(
+                    xv - xu,
+                    xu.abs().max(xv.abs()),
+                ) {
+                    break;
+                }
+                if same_point(mesh, u, v) && find(&mut loop_of, u) == find(&mut loop_of, v) {
+                    pairs.push((u.min(v), u.max(v)));
+                }
+            }
+        }
+        // Ascending, so the partition does not depend on the order the
+        // triangles are stored in.
+        pairs.sort_unstable();
+        // The pinch points each class holds a vertex of.
+        let mut held: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
+        for (&v, &point) in sheets {
+            if (v as usize) < n {
+                held.entry(find(&mut parent, v)).or_default().insert(point);
+            }
+        }
+        for (u, v) in pairs {
+            let (ru, rv) = (find(&mut parent, u), find(&mut parent, v));
+            if ru == rv {
+                continue;
+            }
+            let two_sheets = match (held.get(&ru), held.get(&rv)) {
+                (Some(x), Some(y)) => !x.is_disjoint(y),
+                _ => false,
+            };
+            if two_sheets {
+                continue;
+            }
+            let (lo, hi) = (ru.min(rv), ru.max(rv));
+            parent[hi as usize] = lo;
+            if let Some(points) = held.remove(&hi) {
+                held.entry(lo).or_default().extend(points);
+            }
+            touched = true;
         }
     }
     if !touched {
@@ -336,7 +446,7 @@ pub(crate) fn census_on() -> bool {
 }
 
 /// Print-only census (`YANG_FIG11B_CENSUS=<file>`, spec §4 increment 0): the
-/// classes [`fig11b_vertex_classes`] forms at `site`, with member positions
+/// classes [`same_point_classes`] forms at `site`, with member positions
 /// as f64 bit patterns so an offline join can match them to the pairs the
 /// existing merges take in the same build.
 pub(crate) fn census(
@@ -346,11 +456,12 @@ pub(crate) fn census(
     vertex_params: Option<&VertexParamMap>,
     rank: &dyn Fn(u32) -> u8,
     moved: &dyn Fn(u32) -> bool,
+    pinch_sheets: Option<&BTreeMap<u32, u32>>,
 ) {
     if !census_on() {
         return;
     }
-    let cls = fig11b_vertex_classes(mesh, attribution, vertex_params, rank);
+    let cls = same_point_classes(mesh, attribution, vertex_params, rank, pinch_sheets);
     let bits = operand_bits(mesh, attribution, vertex_params);
     let faces_tag = |v: u32| -> String {
         let f = faces_of(vertex_params, v);

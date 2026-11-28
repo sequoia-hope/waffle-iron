@@ -9,10 +9,12 @@
 
 use super::m4_substitute::p;
 use crate::param_surface::carried::FaceRef;
-use crate::stage4_fig11b::{fig11b_vertex_classes, pair_kind, Fig11bClasses, PairKind};
+use crate::stage4_fig11b::{
+    fig11b_vertex_classes, pair_kind, same_point_classes, Fig11bClasses, PairKind,
+};
 use crate::*;
 use cad_primitives::TAU_WORK;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn of(input: InputId) -> Option<TriangleAttribution> {
     Some(TriangleAttribution { input, face: 0 })
@@ -352,6 +354,7 @@ fn the_class_merge_runs_to_a_mesh_with_no_class() {
         &mut bounds,
         None,
         &|_| 0,
+        None,
         false,
         None,
     )
@@ -370,10 +373,132 @@ fn the_class_merge_runs_to_a_mesh_with_no_class() {
         &mut bounds,
         None,
         &|_| 0,
+        None,
         false,
         None,
     )
     .expect("merge");
     assert!(!again, "no class, no merge");
     assert_eq!(mesh.tris.len(), 2);
+}
+
+/// A strand of intersection edges 0—1—2—…: each edge has a triangle of A
+/// (apex `n`) and one of B (apex `n + 1`). `at_point` are the strand
+/// vertices standing at one point within the band; the others are far from
+/// it and from each other.
+fn strand(n: u32, at_point: &[u32]) -> (Mesh, Vec<Option<TriangleAttribution>>) {
+    let mut verts: Vec<Point3> = (0..n)
+        .map(|k| {
+            if let Some(i) = at_point.iter().position(|&v| v == k) {
+                p(X + 5.5e-14 * i as f64, Y, Z)
+            } else {
+                p(X + 1.0 + f64::from(k), Y, Z)
+            }
+        })
+        .collect();
+    verts.push(p(X, Y + 5.0, Z));
+    verts.push(p(X, Y - 5.0, Z));
+    let (mut tris, mut attr) = (Vec::new(), Vec::new());
+    for k in 0..n - 1 {
+        tris.push([k, k + 1, n]);
+        attr.push(of(InputId::A));
+        tris.push([k + 1, k, n + 1]);
+        attr.push(of(InputId::B));
+    }
+    (Mesh::new(verts, tris), attr)
+}
+
+/// §4.3.3 (`:535-536`): "we remove a point if it is too close to another
+/// point on the same loop". Vertices 0 and 2 are one point of one run of
+/// intersection edges, with vertex 1 between them and no mesh edge from one
+/// to the other. Read along the loop they are one class; read by the two
+/// ends of a mesh edge they are none.
+#[test]
+fn two_points_of_one_loop_are_one_class_without_an_edge_between_them() {
+    let (mesh, attr) = strand(3, &[0, 2]);
+    assert!(!mesh.tris.iter().any(|t| t.contains(&0) && t.contains(&2)));
+    assert_eq!(classes(&mesh, &attr), Fig11bClasses::default());
+    let c = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&BTreeMap::new()));
+    assert_eq!(c.classes.len(), 1);
+    assert!(c.too_wide.is_empty());
+    assert_eq!(c.classes[0].members, vec![0, 2]);
+    assert_eq!(c.classes[0].survivor, 0, "the least position");
+}
+
+/// Two points at one position on two different loops are not "another point
+/// on the same loop": no class.
+#[test]
+fn two_points_of_two_loops_form_no_class() {
+    let (mesh, attr) = strand(3, &[0]);
+    // A second strand 5—6, its first vertex standing on vertex 0.
+    let mut verts = mesh.verts.clone();
+    verts.push(mesh.verts[0]); // 5
+    verts.push(p(X - 3.0, Y, Z)); // 6
+    verts.push(p(X - 3.0, Y + 5.0, Z)); // 7
+    verts.push(p(X - 3.0, Y - 5.0, Z)); // 8
+    let mut tris = mesh.tris.clone();
+    tris.push([5, 6, 7]);
+    tris.push([6, 5, 8]);
+    let mut attr = attr;
+    attr.push(of(InputId::A));
+    attr.push(of(InputId::B));
+    let mesh = Mesh::new(verts, tris);
+    let c = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&BTreeMap::new()));
+    assert_eq!(c, Fig11bClasses::default());
+}
+
+/// A line pinch holds one vertex per sheet at one position (spec
+/// `yang_tangency_pinch_split.md` §0a; owner ruling 2026-11-26). The loop
+/// passes the point once per sheet, so the two are never one class; a third
+/// point of the loop that lands there joins the first sheet's vertex and
+/// does not bridge the two.
+#[test]
+fn the_sheets_of_a_line_pinch_are_never_one_class() {
+    let (mesh, attr) = strand(5, &[0, 2, 4]);
+    // 0 and 4 are the two sheets' vertices of one pinch point.
+    let sheets: BTreeMap<u32, u32> = [(0, 0), (4, 0)].into_iter().collect();
+    let c = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&sheets));
+    assert_eq!(c.classes.len(), 1);
+    assert_eq!(c.classes[0].members, vec![0, 2]);
+    // With no pinch there, the three are one point of the loop.
+    let c = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&BTreeMap::new()));
+    assert_eq!(c.classes.len(), 1);
+    assert_eq!(c.classes[0].members, vec![0, 2, 4]);
+    // The two sheets alone: nothing to merge.
+    let (mesh, attr) = strand(3, &[0, 2]);
+    let sheets: BTreeMap<u32, u32> = [(0, 0), (2, 0)].into_iter().collect();
+    let c = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&sheets));
+    assert_eq!(c, Fig11bClasses::default());
+}
+
+/// The merge takes a same-loop class as it takes any other: the removed
+/// point is gone from every triangle and no class is left.
+#[test]
+fn the_class_merge_removes_a_point_of_the_loop_no_edge_joins() {
+    let (mut mesh, mut attr) = strand(3, &[0, 2]);
+    let n = mesh.tris.len();
+    let mut labels = vec![TriangleSideLabel::default(); n];
+    let mut bounds = vec![0.0; n];
+    let none = BTreeMap::new();
+    let merged = crate::stage4_correct::merge_same_point_classes(
+        "test",
+        &mut mesh,
+        &mut attr,
+        &mut labels,
+        &mut bounds,
+        None,
+        &|_| 0,
+        Some(&none),
+        false,
+        None,
+    )
+    .expect("merge");
+    assert!(merged);
+    assert!(!mesh.tris.iter().any(|t| t.contains(&2)), "{:?}", mesh.tris);
+    assert_eq!(
+        (attr.len(), labels.len(), bounds.len()),
+        (mesh.tris.len(), mesh.tris.len(), mesh.tris.len())
+    );
+    let left = same_point_classes(&mesh, &attr, None, &|_| 0, Some(&none));
+    assert_eq!(left, Fig11bClasses::default());
 }

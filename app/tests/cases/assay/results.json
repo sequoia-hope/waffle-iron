@@ -960,7 +960,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 4 at (2.940514e-2, 2.985554e-1, 2.985554e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 9.518e-1 at (2.926100e-1, -6.487008e-2, 6.487008e-2), solids 4; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+4 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 4 at (2.614672e-2, 2.988584e-1, 2.988584e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 9.518e-1 at (2.926100e-1, -6.487008e-2, 6.487008e-2), solids 4; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+4 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
       "id": "F0060",
       "status": "pass"
     },

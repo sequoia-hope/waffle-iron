@@ -134,6 +134,16 @@ measured rather than assumed:
   2026-11-28 the entry call leaves them alone and the collapse is deleted
   (ledger N121). Pin:
   `tests_unit::m4_substitute::the_entry_call_leaves_a_point_pinch_to_the_late_call`.
+- **The copies stay apart in the same-point merge.** The entry call's
+  copies and the vertices they are copies of are recorded as the sheets of
+  one pinch point (`stage4_correct.rs`, `pinch_sheets`). §4.3.3's removal
+  reads two intersection points of one intersection loop at one position
+  as one point (`stage4_fig11b::same_point_classes`; spec
+  `yang_f2_fig11b_cdt_input_merge.md` §8.12); the loop passes a pinch
+  point once per sheet, so two sheets of one pinch point are never one
+  class. A point of the loop that lands on a pinch point joins the first
+  sheet's vertex in index order. Pin:
+  `tests_unit::s441_fig11b_classes::the_sheets_of_a_line_pinch_are_never_one_class`.
 
 **Why the gate is still OFF, measured — the gap is DOWNSTREAM, in the B-Rep
 emission.** With the split armed F0060 COMPLETES but grades `SUPPORTED_WRONG`

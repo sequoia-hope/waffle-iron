@@ -867,7 +867,118 @@ The ruled answer is four bodies (§8.3), so the quiet line was a wrong count
 and the loud one names the open customer: a line pinch that is not handed
 over as an exact chain (kernel 1.0 gate 3.7, tangency along a curve).
 
-**Open.** The first row read by the paper's own statement: same point, same
-loop, any distance apart along it (a census of those pairs by chain comes
-first). The second row is N47's band and stays with the weld after the
-sweep.
+The first row is read by the paper's own statement in §8.12. The second
+row is N47's band and stays with the weld after the sweep.
+
+### 8.12 The classes read the intersection loop; the weld ahead of the sweep retired (landed 2026-11-28)
+
+**Census** (print-only, a scratch build of §8.11's kernel; not landed).
+Every pair of vertices that is one point within the band, holds an
+intersection point, and that no mesh edge joins was printed at the four
+census sites with its place along the intersection curves: on one chain of
+the §4.5.3 sweep, on one connected run of intersection edges, on two runs,
+or with one end on no intersection edge — and, for a connected pair, the
+fewest edges between the two and how far that run strays from the point.
+
+| the weld's same-point pairs no mesh edge joins | corpus | rotation sweep |
+|---|---|---|
+| ahead of the sweep, both on one connected run of intersection edges | 21 | 117 |
+| ahead of the sweep, one end on no intersection edge | 1 (P0053) | 4 |
+| ahead of the sweep, on two runs | 0 | 0 |
+| after the sweep, on one run | 4 (F0059) | 21 |
+| after the sweep, on two runs or one end on none | 4 (P0061, P0062, R0050) | 12 |
+
+None of the pairs ahead of the sweep is joined through vertices that are
+the same point: the two are 2 to 33 edges apart along the run on the
+corpus, and the run between them leaves the point by more than 1e-7 in
+every case, by more than 1e-4 in 19 of the 21. C0058's same-point pairs
+under rotation are 3 to 8 edges apart, on one chain or across two.
+
+**What the pairs are (P0005, read triangle by triangle).** A cylinder B2
+passes through three creases of a gear, between faces A118 … A121. Each
+crossing is a Stage-1 minted junction, and the mints are joined corner to
+corner by one intersection edge per face: the curve A119 × B2 is the edge
+from the mint on crease A118/A119 to the mint on A119/A120. The arrangement
+holds a second strand of A119 × B2 beside it — a lens of two A119 triangles
+with B2 on both sides, four vertices. The relocation puts each of them on
+the one curve A119 × B2: the two tips of the lens land on the two mints
+(1.4e-13 and 7.8e-13 away), and its two middle vertices land beyond the
+second mint, on the curve past the end of the face. So the same curve is
+covered three times, the tips are one point of the loop with the mints
+although 5 and 12 edges of the loop lie between them, and the middle
+vertices are solutions outside one parameter domain. The weld took the
+tips; the beyond-corner trim (N112) takes the middle vertices. In the
+paper the first is §4.3.3's removal and the second is its Case-IV rule-out
+(`:528-536`).
+
+**The reading.** §4.3.3 (`:535-536`): "we remove a point if it is too
+close to another point on the same loop". The loops are the mesh
+intersection's (§4 overview, `:303-309`: "the intersection loops from the
+triangle meshes are mapped back to the B-Rep models"). So:
+
+- an *intersection edge* is a mesh edge with a triangle of each operand;
+- an *intersection loop* is a connected run of intersection edges;
+- two intersection points that are one point within the band (§3.2's band,
+  the owner's ruling of 2026-11-25) and lie on one loop are one class,
+  whether or not a mesh edge joins them.
+
+Fig. 11(b)'s pairs — an operand's vertex and the intersection point beside
+it — are still the two ends of a mesh edge ("an endpoint p of the split
+edge"). `stage4_fig11b::same_point_classes` forms both; one union-find, one
+survivor rule (§3.2).
+
+**At a line pinch.** The Stage-4 entry split holds one copy of each vertex
+of a line pinch per sheet (`yang_tangency_pinch_split.md` §0a; owner ruling
+2026-11-26). The loop passes such a point once per sheet, at one position,
+so the reading above does not apply between the copies: two vertices of one
+pinch point are never put in one class by it. A point of the loop that
+lands on a pinch point (P0053: the tips of three lenses land on minted
+junctions that are pinch points) joins one sheet's vertex — the first in
+index order, which is the vertex the copies were made from. The paper has
+no sheets; which sheet takes the point is this kernel's choice and is
+recorded as such (ledger N55). C0056, F0055, F0060, P0053 and R0016 hold
+a pinch vertex and its copy at one position at the sweep's entry on the
+corpus (9 pairs), and none is merged.
+
+**Retired:** the call of the coincident-vertex weld ahead of the §4.5.3
+sweep (the "moved × minted" weld, `stage4_correct.rs`). Its same-point
+pairs are classes now; its six band pairs on the corpus (P0007, P0017; 1e-8
+to 1e-7 apart) had no customer ahead of the sweep (§8.11's table) and go to
+the weld's remaining call, after the sweep.
+
+**Landed** (kernel of this commit against §8.11's):
+
+| | §8.11 | now |
+|---|---|---|
+| `cargo test -p yang-rs` | 1,546 passed | 1,550 passed (4 new) |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same; in `results.json` one detail string moves (F0060) |
+| rotation sweep, 1,870 lines | 1,383 OK / 103 ERR / 10 DIFF | 1,386 OK / 102 ERR / 8 DIFF: F0059 under motion 3 ERROR → OK, F0055 under motions 0 and 1 quiet mismatch → OK; three more lines change hash only (F0060 ×1, P0005 ×2); none worse |
+| class merges, corpus | 334 after the relocation, 33 ahead of the update | 396 and 9; 88 of them between two vertices no mesh edge joins, in 9 cases |
+| class merges, rotation sweep | 1,209 and 160 | 2,236 and 44; 951 between two vertices no mesh edge joins, in 18 cases |
+| the weld ahead of the sweep | 28 pairs corpus | deleted |
+| the weld after the sweep, corpus | 39 band pairs, 8 same-point pairs no edge joins | 43 band pairs, 3 same-point pairs (P0061, P0062) |
+| the weld after the sweep, rotation sweep | — | 322 band pairs, 9 same-point pairs (P0045, P0061, P0062) |
+| beyond-corner trim, vertices taken | 464 corpus, 2,693 sweep | 481 and 3,255 |
+| a pinch vertex merged with its copy | — | none, corpus or sweep |
+| prospector seed 6 | 189C / 9E / 2T | the same; no document changes category or signature |
+
+F0059 under motion 3 is §8.6's named customer: at each point where its two
+ellipses cross, one vertex per branch, a few 1e-16 apart, that no mesh
+edge joins. The two branches are one connected run of intersection edges, so
+each pair is one class (2 such merges in that build) and the build is the
+unmoved body. F0055 under motions 0 and 1 came out with Euler
+characteristic 2 for the unmoved 3; 8 and 5 same-loop merges are made in
+those builds and the count is the unmoved one.
+
+**Open.**
+
+- The band pairs: the one call of the weld left, after the sweep (N47).
+- P0061, P0062 and R0050 hold same-point pairs on two loops, or with one
+  end on no intersection edge, that the weld after the sweep takes.
+- The lens's middle vertices are still taken by the beyond-corner trim
+  (N112), not by a rule-out of a solution outside a parameter domain.
+- On the full arrangement a common-surface sheet holds triangles of both
+  operands throughout, so its interior edges are intersection edges by the
+  definition above; the production path runs on the kept mesh, where they
+  are not present.
+

@@ -147,14 +147,14 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N44 | DELEGATED (B) | Mixed-orientation side-A faces in an n-ary coplanar plane group (M8 slice h, task #147) |
 | N45 | DELEGATED (B) | Stage-3 SSI position tie-break for CROSSING cone-apex generator lines (R0008, task #163) |
 | N46 | DELEGATED (B) | Exact cylinder∩plane generator-line membership band (R0026, task #164) |
-| N47 | DELEGATED (B) — containment added 2026-10-16 | Coincident relocated-vertex weld before topology emission (defensive producer invariant; render-collapse tw… |
+| N47 | DELEGATED (B) — containment added 2026-10-16; 2026-11-28: the call ahead of the §4.5.3 sweep is DELETED (its same-point pairs are N55's classes, read along the intersection loop), one call left, after the sweep | Coincident relocated-vertex weld before topology emission (defensive producer invariant; render-collapse tw… |
 | N48 | HISTORICAL | Render-collapse twins (R0012/R0098) are GENUINE, sidecar-certified: root-caused to Stage-0 overlay near-coi… |
 | N49 | HISTORICAL | Refutation of N48's scoped fix: input-column snap breaks boundary-shared seams; the event-column merge must… |
 | N50 | HISTORICAL | f32-render-twin weld before topology emission (Stage 5/6; the shipped fix for R0012/R0098, task #166) |
 | N52 | HISTORICAL | Re-scoping the Stage-4 "LRR cluster": it is a heterogeneous hard tail, NOT one relocation-region class wait… |
 | N53 | HISTORICAL | Retire the four non-compliant tolerance welds (Yang-paper-compliance north star, #169 / #170) |
 | N54 | HISTORICAL | Stage-0 event-column canonicalization is REFUTED at the overlay level (the N53 "compliant replacement" for … |
-| N55 | DELEGATED (B) — amended 2026-11-26: the ordered scan is DELETED, the same-point classes are merged in its place all at once (five of six merges are §4.3.3's removal); since 2026-11-28 the merge runs first right after the relocation, ahead of §4.5.3, and again ahead of the update; still an index rewrite ahead of the CDT, the survivor keeps its own face record, and a class needs a mesh edge (F0059 m3) | the `subfeature` weld was Yang §4.4.1(b) all along; retighten its criterion → COMPLIANT always-on merge (re… |
+| N55 | DELEGATED (B) — amended 2026-11-26: the ordered scan is DELETED, the same-point classes are merged in its place all at once (five of six merges are §4.3.3's removal); since 2026-11-28 the merge runs first right after the relocation, ahead of §4.5.3, and again ahead of the update; since 2026-11-28 two intersection points on one intersection loop are one class whether or not a mesh edge joins them (§4.3.3's "another point on the same loop"; F0059 m3 answered), never two sheets of one line pinch; still an index rewrite ahead of the CDT, and the survivor keeps its own face record | the `subfeature` weld was Yang §4.4.1(b) all along; retighten its criterion → COMPLIANT always-on merge (re… |
 | N56 | DELEGATED (B) | `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the so… |
 | N57 | DELEGATED (P5 self-sign) | #178 sub-resolution coplanar-gap STOP: cross pair of DISTINCT parallel planes (gap above rounding noise) re… |
 | N58 | **OPEN** (reopened 2026-10-30; amended 2026-11-24: `repair_fan_cluster` and its seam-order canonicalization are DELETED — the §4.4.1 update replaces lapping triangles by the CDT of their boundary. What stays open is the chain decimation: `stage4_chain_decimate::decimate_patch_chains_441` decimates arrangement polylines by forward §4.3.4 where the paper inserts by parameter-domain midpoint subdivision, the `0`-operand-vertex closed-loop `point_cmp` start sample, and `N105` class-(b) elision) | §4.4.1 polyline chain decimation (formerly also the #169 P3b inc-4c Stage-4 post-merge fan re-CDT + seam-order canonicalization) |
@@ -180,7 +180,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N78 | RESOLVED (2026-10-03 night, P0020; the edge-pinch arm reads its §0a certificate at Stage-4 ENTRY only, always-on since the two-gate corpus proof 324C/0W/22E/5EE/0T over 351 — its `YANG_EDGE_PINCH_ENTRY_ONLY=0|off` kill switch deleted 2026-10-16; the §4.5.3 collapse still minting an over-2 edge is its second remediation, no customer) | the edge-pinch split ran at a second site where the pinch was Stage 4's own (§N78 below) |
 | N79 | RESOLVED (2026-10-04, `error_oct4.waffle`) | Stage 0 welded a near-coplanar pair's VERTICES onto the shared plane but left face B's stored plane and rim circle on its own (row added 2026-10-17, matrix L-3) |
 | N80 | OPEN (2026-10-16, matrix O-1; 2026-10-27: I1 plumbing, pre-I3 cost measurement, and I3a full-arrangement primitives landed; 2026-10-28/30: I3b customer #3 `b2_pipe::s_bend` `17/17` green under reproducible uncommitted I3b trial after Step 1 `N81` decimation/seam-merge re-site; I3b `boolean_once` flip gated on F2 `N2` Fig. 11(a) + pre-CDT 2D relabelling) | Inside/outside classification runs BEFORE §4.3 optimization and §4.4.1 updating, on the raw arrangement — the paper trims both meshes, then classifies (`:574-579`) |
-| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the moved × minted weld keeps a customer the classes do not cover: points at one position that no mesh edge joins; the junction-twin collapse beside it is deleted, N121); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
+| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
 | N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
 | N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
@@ -4010,17 +4010,21 @@ The 2026-10-14 directive's "a collapse keyed on the model band alone is
 forbidden" now holds for all three §4.3 collapses (N47 here, N56 `subres`
 since I1c, N55 by identity — its own amendment).
 
-**Amendment 2026-11-28 — what the weld takes, per pair.** Read with the
-`weld-pair` lines of `YANG_FIG11B_CENSUS` (distance, whether the pair is one
-point within roundoff, whether a mesh edge joins it), the weld holds two
-populations and no third: pairs that are ONE POINT within roundoff and that
-no mesh edge joins (§4.3.3's "another point on the same loop"; the
-same-point classes read only the two ends of a mesh edge), and pairs 1e-9
-to 1e-7 apart that a mesh edge does join (this entry's band, wider than the
-owner's same-point ruling of 2026-11-25). Counts and the pre-sweep call's
-one customer (C0058's tangent points) are in N81, "What the passes between
-that merge and the sweep take". The exact junction twins the PR-KV9
-collapse took are in the first population since that pass was deleted (N121).
+**Amendment 2026-11-28 — what the weld takes, per pair; the call ahead of
+the sweep deleted.** Read with the `weld-pair` lines of `YANG_FIG11B_CENSUS`
+(distance, whether the pair is one point within roundoff, whether a mesh
+edge joins it), the weld held two populations and no third: pairs that are
+ONE POINT within roundoff and that no mesh edge joins, and pairs 1e-9 to
+1e-7 apart that a mesh edge does join (this entry's band, wider than the
+owner's same-point ruling of 2026-11-25). The first is §4.3.3's "another
+point on the same loop" and is taken by the same-point classes, which read
+the intersection loop (N55, amendment 2026-11-28; spec
+`yang_f2_fig11b_cdt_input_merge.md` §8.12). The call ahead of the §4.5.3
+sweep (the "moved × minted" weld) is deleted: all of its same-point pairs
+were on one loop, and its band pairs had no customer there. One call is
+left, after the sweep and the second class merge: on the corpus it takes 43 band pairs and
+3 same-point pairs that no mesh edge joins and that are not on one loop
+(P0061, P0062); over the rotation sweep 322 and 9 (P0045, P0061, P0062).
 
 **Sign-off:** solo-operator variant (P5); unit oracles (P3/P4) + full-corpus
 byte-stability gate (P1 implementation-blind check). Deviation entry per P2
@@ -4203,6 +4207,48 @@ site ahead of the update. A Stage-1 minted junction ranks above every
 relocated point as survivor. Corpus: 334 merges at the first call, 33 at
 the second; `results.json` byte-identical to the commit before. The three
 deviations above stand.
+
+**Amendment (2026-11-28, later) — the classes read the intersection loop.**
+§4.3.3 (`:535-536`) removes a point "too close to another point on the same
+loop"; the classes read only the two ends of a mesh edge, and the pairs
+left over were taken by the N47 weld. Censused (spec §8.12): of the weld's
+same-point pairs ahead of the sweep that no mesh edge joins, 21 of 22 on
+the corpus and 117 of 121 over the rotation sweep have both ends on one
+connected run of intersection edges, 2 to 33 edges apart — the tips of a
+second strand of one curve that the relocation lands on a corner the loop
+already holds. `stage4_fig11b::same_point_classes` now puts two
+intersection points of one intersection loop (a connected run of mesh
+edges with a triangle of each operand) in one class when they are one
+point within the band, with or without a mesh edge between them; Fig.
+11(b)'s pairs are still the two ends of an edge. The weld's call ahead of
+the sweep is deleted (N47).
+
+Two readings in it are this kernel's and are not signed off:
+
+- *The loop.* The paper's loops are the mesh intersection's (`:303-309`);
+  "one connected run of intersection edges" is the reading taken, so two
+  curve segments that meet at a corner are one loop.
+- *A line pinch.* The owner's ruling of 2026-11-26 holds one copy of a line
+  pinch's vertices per sheet. The loop passes such a point once per sheet,
+  so two vertices of one pinch point are never put in one class by this
+  reading, and a point of the loop that lands on a pinch point joins the
+  first sheet's vertex in index order (P0053). The paper has no sheets.
+
+Measured against the kernel before it: yang-rs 1,550 passed (4 new);
+corpus 360C / 0W / 9E / 5EE / 0T (one detail string, F0060); rotation
+sweep 1,386 OK / 102 ERR / 8 DIFF for 1,383 / 103 / 10 — F0059 under
+motion 3 (two crossing-point vertices no mesh edge joins) ERROR → OK,
+F0055 under motions 0 and 1 quiet mismatch → OK, none worse. Class merges
+405 on the corpus (88 between two vertices no mesh edge joins, in 9 cases)
+and 2,280 over the sweep (951, in 18 cases); no pinch vertex is merged
+with its copy. Prospector seed 6 189C / 9E / 2T with
+no document moving; WASM rebuilt; rewrite tier and always-on harness (689
+passed) green.
+
+Pins: `tests_unit::s441_fig11b_classes::two_points_of_one_loop_are_one_class_without_an_edge_between_them`,
+`two_points_of_two_loops_form_no_class`,
+`the_sheets_of_a_line_pinch_are_never_one_class`,
+`the_class_merge_removes_a_point_of_the_loop_no_edge_joins`.
 
 ### N56 — `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the sole real hack (redundant + regresses C0036) — the N53 audit substantially over-retired (#169)
 
@@ -7436,18 +7482,18 @@ switches are deleted):
   pinch is one vertex through Stage 4. In F0059 it merged two pairs of
   junction vertices at bit-identical positions that no mesh edge joins; the
   N47 weld after the sweep takes them now.
-- *The moved × minted weld stays.* Off, the corpus is byte-identical and
-  the rotation sweep moves on one case: C0058 turns into an ERROR under all
-  four rotations, and `c0058_authored_geometry_union_mints_its_tangent_points`
-  fails (`SsiRefinementFailed … AmbiguousCurve` inside the sweep, on an edge
+- *The moved × minted weld is deleted* (the N47 weld's call ahead of the
+  sweep). Off with nothing else changed, C0058 turned into an ERROR under
+  all four rotations and
+  `c0058_authored_geometry_union_mints_its_tangent_points` failed
+  (`SsiRefinementFailed … AmbiguousCurve` inside the sweep, on an edge
   between a minted tangent point and a relocated point at the same
-  position; no mesh edge joins the two when the sweep starts). 22 of its 28
-  corpus pairs are one point within
-  roundoff that no mesh edge joins (17 of them onto a minted junction) —
-  §4.3.3's "another point on the same loop", which a class does not read
-  because it joins only the ends of a mesh edge; the other 6 (P0007, P0017)
-  are 1e-8 to 1e-7 apart, the band of N47 and not of the owner's ruling. The
-  weld after the sweep takes the same two populations: 8 and 39 pairs.
+  position). 22 of its 28 corpus pairs were one point within roundoff that
+  no mesh edge joins — §4.3.3's "another point on the same loop" — and the
+  same-point classes take those now, read along the intersection loop
+  (N55, amendment 2026-11-28; spec §8.12). The other 6 (P0007, P0017) are
+  1e-8 to 1e-7 apart, the band of N47, and go to the weld's one remaining
+  call, after the sweep.
 
 **State: OPEN** (found 2026-10-16; polyline decimation re-sited 2026-10-28 and switched to forward §4.3.4 2026-10-30).
 
@@ -9752,6 +9798,15 @@ a recorded fast path with a pin. **State: OPEN** (found and built
 152 collapses, 16 of them across a common neighbour of the point and the
 mint, three edges left over-covered on one cylinder patch. The collapse
 itself is unchanged and stays this entry's debt.
+
+**What it takes, read on P0005 (2026-11-28; spec `yang_f2_fig11b_cdt_input_merge.md` §8.12).** Beside the
+edge that joins two minted junctions along a face, the arrangement holds a
+second strand of the same curve: a lens of two triangles, four vertices.
+The relocation lands the lens's two tips on the two mints and its two
+middle vertices past the second mint, on the curve beyond the end of the
+face. The tips are §4.3.3's removal and are taken by the same-point
+classes (N55); the middle vertices are solutions outside one parameter
+domain and are what this collapse takes.
 
 **Paper.** §4.3.3 (`refs/text/yang2025_hybrid_boolean.txt:528-532`) rules out intersection points lacking valid solutions in both parametric domains, §4.5.1–§4.5.2 (`:635-657`, `:659-677`; Fig. 13 `:626-630`) routes corner-gliding boundary failures to local refinement, and §4.4.1 (`:557-564`) updates meshes by trimming and re-CDTing in parametric space.
 

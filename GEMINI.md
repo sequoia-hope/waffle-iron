@@ -144,13 +144,17 @@ like this. the fixes must be principled. the principles are the paper."*
 - **The same-point class merge runs twice in Stage 4**
   (`stage4_correct.rs::merge_same_point_classes`): right after the
   relocation — §4.3.3's removal, ahead of the §4.5.3 sweep — and again ahead
-  of the §4.4.1 update for classes the collapses in between form. The
-  moved × minted weld between the first merge and the sweep is NOT covered
-  by it: its pairs are one point that no mesh edge joins, and a class reads
-  only the two ends of a mesh edge; switched off,
-  `c0058_authored_geometry_union_mints_its_tangent_points` fails. Read what
-  a pass takes pair by pair (`pass-took`, `weld-pair` lines of
-  `YANG_FIG11B_CENSUS`) before proposing to retire it.
+  of the §4.4.1 update for classes the collapses in between form. Two
+  intersection points are one class when a mesh edge joins them OR when one
+  intersection loop (a connected run of mesh edges with a triangle of each
+  operand) holds both — §4.3.3's "another point on the same loop"
+  (`stage4_fig11b::same_point_classes`). The weld that used to take those
+  pairs ahead of the sweep is deleted; do not add a position-only weld
+  back. Two vertices of one LINE-pinch point (the entry split's per-sheet
+  copies, `pinch_sheets`) are never put in one class: the loop passes that
+  point once per sheet. Read what a pass takes pair by pair (`taken`,
+  `pass-took`, `weld-pair` lines of `YANG_FIG11B_CENSUS`) before proposing
+  to retire it.
 - **The Stage-4 ENTRY pinch split separates line pinches only.** A vertex is
   split there only when one of its edges holds four triangles; a point pinch
   (two closed fans at one vertex) stays one vertex through Stage 4 and is

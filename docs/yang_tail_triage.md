@@ -43,6 +43,29 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-11-28 (F2 sub-step split: the classes read the intersection loop, N55/N47) — **F0059 under motion 3 and F0055 under motions 0 and 1 convert; the rotated tail has three quiet mismatches**
+
+Corpus 360C / 0W / 9E / 5EE / 0T (one detail string, F0060). Rotation sweep
+1,386 OK / 102 ERR / 8 DIFF for 1,383 / 103 / 10: three lines move, none
+worse.
+
+**F0059, motion 3** (ERROR → OK). At each point where its two ellipses
+cross the build holds one vertex per branch, a few 1e-16 apart, that no
+mesh edge joins (spec `yang_f2_fig11b_cdt_input_merge.md` §8.6; loud at
+kernel-v2's render gate, "patch triangle collapsed at render precision"). The two branches are one connected run
+of intersection edges, so each pair is two points of one loop at one
+position — §4.3.3's removal — and one class
+(`stage4_fig11b::same_point_classes`; 2 such merges in the build). Its
+motions 0, 1 and 2 are unchanged.
+
+**F0055, motions 0 and 1** (quiet mismatch → OK). The builds came out with
+Euler characteristic 2 for the unmoved 3. 8 and 5 pairs of intersection
+points on one loop that no mesh edge joins are merged in them now, and the
+count is the unmoved one. Motions 2 and 3 are loud as before.
+
+Of 1,440 rotated runs of the 360 CORRECT cases, 57 do not reproduce the
+unmoved result: 54 loud, 3 quiet (F0094 motions 0 and 3, R0057 motion 0).
+
 ## 2026-11-28 (F2 sub-step split: the junction-twin collapse retired, N121) — **F0060 under motion 2 turns from a quiet three bodies for four into a loud ERROR; the rotated tail has five quiet mismatches**
 
 Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical. Rotation
@@ -62,9 +85,6 @@ bodies (kernel 1.0 gate 3.7, 2026-11-26), so the quiet line was a wrong
 count. Customer: a line pinch that is not handed over as an exact chain
 (gate 3.7, tangency along a curve).
 
-Of 1,440 rotated runs of the 360 CORRECT cases, 60 do not reproduce the
-unmoved result: 55 loud, 5 quiet (F0055 motions 0 and 1, F0094 motions 0
-and 3, R0057 motion 0).
 
 ## 2026-11-25 (F2 item 3, measured; nothing landed) — **the sub-τ edge collapse is not the update's to retire: one of its four populations is twins of ONE operand's own mesh, a Stage-1 defect**
 
