@@ -179,13 +179,10 @@ triangulates the patch by CDT (`:557-562`); it never holds lapping
 triangles. The patch chart now develops a folded patch (an edge covered as
 often one way as the other), so the whole-patch CDT replaces the lapping
 triangles with the rest. P0020's cylinder patch is one the d(T) budget
-refuses whole (N106: 3.8e-2 against 1.9e-3), with or without a fold; there
-`rebuild_patch_folds` replaces the lapping part alone — the patch's
-triangles at the endpoints of the over-covered edges, rebuilt by the same
-CDT against the cycles of their own net boundary (580 → 574 triangles).
-No vertex moves and none is added. The part is rebuilt without the d(T)
-budget, as the old pass rebuilt it: d(T) is recalculated per triangle and
-carried.
+refuses whole (N106: 3.8e-2 against 1.9e-3), with or without a fold; its
+fold was made by the beyond-corner collapse and went with it (N112,
+2026-11-28). The part rebuild that replaced the lapping triangles alone
+there (`rebuild_patch_folds`) is deleted (2026-11-29, N2).
 
 **Measured with the old pass switched off** (one release binary, the
 corpus unmoved and under four rigid motions): 1,870 of 1,870 sweep lines

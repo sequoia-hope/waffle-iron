@@ -22,8 +22,8 @@ use crate::brep::{
 };
 use crate::geom::{Curve, Surface};
 use crate::stage4_construct::{
-    apply_rebuild_batch, rebuild_patch_folds, rebuild_patch_planar_bounded_ex,
-    refill_fan_hole_seeded_with_bounds, update_patches_ex_with_bounds, PatchRebuild,
+    apply_rebuild_batch, rebuild_patch_planar_bounded_ex, refill_fan_hole_seeded_with_bounds,
+    update_patches_ex_with_bounds, PatchRebuild,
 };
 use crate::stage4_correct::{
     collapse_subresolution_intersection_segments_with_bounds,
@@ -583,8 +583,8 @@ fn n106_d2_pin_b_bounds_survive_stage4_mutators_and_boolean_pipeline() {
 
     // 5. `collapse_subtauwork_mesh_edges_with_bounds`,
     // `collapse_subresolution_intersection_segments_with_bounds`,
-    // `weld_coincident_relocated_ex_with_bounds`, and the update's fold
-    // rebuild (`rebuild_patch_folds`).
+    // `weld_coincident_relocated_ex_with_bounds`, and stacked collapses that
+    // leave a fold.
     let z_plane = Surface::Plane {
         normal: Vector3::new(0.0, 0.0, 1.0),
         d: 0.0,
@@ -718,9 +718,8 @@ fn n106_d2_pin_b_bounds_survive_stage4_mutators_and_boolean_pipeline() {
     }
 
     {
-        // The fold stacked collapses leave (`rebuild_patch_folds`): triangles
-        // outside the lapping part keep their sentinel bounds, while the
-        // replacement CDT triangles on planar `z_plane` receive 0.0.
+        // Stacked collapses that leave a fold: the bounds stay 1:1 with the
+        // triangles.
         let verts = vec![
             pt(0.0, 0.0, 0.0),   // 0
             pt(1.0, 0.0, 0.0),   // 1 P (mint)
@@ -798,25 +797,6 @@ fn n106_d2_pin_b_bounds_survive_stage4_mutators_and_boolean_pipeline() {
             );
         }
         assert_eq!(fan_bounds.len(), fan_mesh.tris.len());
-        let a_idx: Vec<u32> = (0..fan_mesh.tris.len() as u32)
-            .filter(|&t| fan_attr[t as usize] == attr(InputId::A, 0))
-            .collect();
-        let plan = rebuild_patch_folds(&fan_mesh, 0, z_plane, &a_idx, &fan_bounds, None)
-            .expect("the fold on the (1, 4) edge rebuilds");
-        assert_eq!(plan.new_tris.len(), plan.new_tri_bounds.len());
-        // Disjoint triangle `[9, 13, 12]` (originally A-slot 14, bound 214.0) has no
-        // vertex on the over-covered edge `(1, 4)` and must retain its exact
-        // sentinel bound 214.0.
-        let untouched_slot = plan
-            .new_tris
-            .iter()
-            .position(|&t| t == [9, 13, 12])
-            .expect("disjoint triangle [9, 13, 12] must be carried over");
-        assert_eq!(plan.new_tri_bounds[untouched_slot], 214.0);
-        assert!(
-            plan.new_tri_bounds.contains(&0.0),
-            "the replacement triangles are planar: d(T) = 0"
-        );
     }
 
     // 6. `update_patches_ex_with_bounds`: rebuilds the moved-degenerate A(0) patch
@@ -1100,7 +1080,6 @@ fn n106_d2_failed_d_of_t_and_unattributed_tris_store_nan_never_zero() {
 /// created curved triangle across:
 ///   (1) `TriangleErrorBoundMap::from_stage2_kept` (surviving Stage-1 inner = `d_ε`,
 ///       surviving Stage-1 boundary = `tri_dt`, Stage-2 split = `recompute_tri_bound_from_world`),
-///   (2) `rebuild_patch_folds` (the fold stacked collapses leave on a curved cylinder),
 ///   (3) `update_patches_ex_with_bounds` (new curved cylinder triangles),
 ///   (4) `decimate_patch_chains_441_with_bounds` (curved cylinder × plane chain decimation),
 ///   (5) `rebuild_merge_fan` + `apply_rebuild_batch` (curved cylinder fan rebuild).
@@ -1378,143 +1357,6 @@ fn n106_d2_pin_b_curved_mutators_recompute_exact_d_of_t() {
     .expect("plane_y0 brep");
     let lbl_a = side_lbl(7, [false, false], [true, false]);
     let lbl_b = side_lbl(8, [false, false], [false, true]);
-
-    // -------------------------------------------------------------------------
-    // (2) `rebuild_patch_folds` on curved `cyl5`: lift the 17-vertex
-    // stacked-collapse fan onto `cyl5_surf` (`r = 5.0`).
-    // -------------------------------------------------------------------------
-    {
-        let uv_coords = [
-            (0.0, 0.0),   // 0
-            (1.0, 0.0),   // 1 P (mint)
-            (1.4, 0.0),   // 2 V1
-            (1.6, 0.0),   // 3 V2
-            (2.0, 0.0),   // 4 G (mint)
-            (3.0, 0.0),   // 5
-            (1.0, 0.5),   // 6
-            (1.4, 0.5),   // 7
-            (1.6, 0.5),   // 8
-            (2.0, 0.5),   // 9
-            (1.45, 0.3),  // 10
-            (1.55, 0.35), // 11
-            (1.5, 1.0),   // 12
-            (2.5, 1.0),   // 13
-            (0.5, -1.0),  // 14
-            (1.5, -1.0),  // 15
-            (2.5, -1.0),  // 16
-        ];
-        let verts: Vec<Point3> = uv_coords
-            .iter()
-            .enumerate()
-            .map(|(idx, &(x, y))| {
-                let th: f64 = x * 0.15;
-                if idx >= 14 {
-                    // B-side cap vertices lie on `z = 0` at radius `3.5`.
-                    pt(3.5 * th.cos(), 3.5 * th.sin(), 0.0)
-                } else {
-                    cyl5_chart.lift(Point2::new(th, y))
-                }
-            })
-            .collect();
-        let a_tris = [
-            [0, 1, 6],
-            [1, 2, 7],
-            [1, 7, 6],
-            [2, 3, 10],
-            [3, 8, 10],
-            [8, 11, 10],
-            [8, 7, 11],
-            [7, 10, 11],
-            [2, 10, 7],
-            [3, 4, 9],
-            [3, 9, 8],
-            [6, 7, 12],
-            [7, 8, 12],
-            [8, 9, 12],
-            [9, 13, 12],
-            [4, 5, 9],
-            [5, 13, 9],
-        ];
-        let b_tris = [
-            [1, 0, 14],
-            [1, 14, 15],
-            [2, 1, 15],
-            [3, 2, 15],
-            [3, 15, 16],
-            [4, 3, 16],
-            [5, 4, 16],
-        ];
-        let mut fan_tris = Vec::new();
-        let mut fan_attr = Vec::new();
-        let mut fan_lbls = Vec::new();
-        let mut fan_bounds = Vec::new();
-        for (i, &t) in a_tris.iter().enumerate() {
-            fan_tris.push(t);
-            fan_attr.push(attr(InputId::A, 0));
-            fan_lbls.push(lbl_a);
-            fan_bounds.push(200.0 + i as f64);
-        }
-        for (i, &t) in b_tris.iter().enumerate() {
-            fan_tris.push(t);
-            fan_attr.push(attr(InputId::B, 0));
-            fan_lbls.push(lbl_b);
-            fan_bounds.push(300.0 + i as f64);
-        }
-        let mut fan_mesh = Mesh::new(verts, fan_tris);
-        for &(victim, survivor) in &[(2, 1), (3, 4), (7, 1), (8, 4)] {
-            collapse_vertex_scoped_with_bounds(
-                &mut fan_mesh,
-                &mut fan_attr,
-                &mut fan_lbls,
-                &mut fan_bounds,
-                victim,
-                survivor,
-                false,
-                None,
-            );
-        }
-        let a_idx: Vec<u32> = (0..fan_mesh.tris.len() as u32)
-            .filter(|&t| fan_attr[t as usize] == attr(InputId::A, 0))
-            .collect();
-        let plan = rebuild_patch_folds(&fan_mesh, 0, cyl5_surf, &a_idx, &fan_bounds, None)
-            .expect("the fold on the (1, 4) edge rebuilds");
-        assert_eq!(plan.new_tris.len(), plan.new_tri_bounds.len());
-        let untouched_slot = plan
-            .new_tris
-            .iter()
-            .position(|&t| t == [9, 13, 12])
-            .expect("disjoint triangle [9, 13, 12] must be carried over");
-        assert_eq!(plan.new_tri_bounds[untouched_slot], 214.0);
-
-        let mut n_new_curved = 0usize;
-        for (ti, (&tri, &bound)) in plan
-            .new_tris
-            .iter()
-            .zip(plan.new_tri_bounds.iter())
-            .enumerate()
-        {
-            if bound < 100.0 {
-                n_new_curved += 1;
-                let pts = tri.map(|vi| fan_mesh.verts[vi as usize]);
-                let exact_dt = crate::brep::recompute_tri_bound_from_world(cyl5_surf, pts);
-                assert!(
-                    bound > 0.0,
-                    "new curved fold-rebuild tri {ti} must have positive d(T), got {bound}"
-                );
-                // The rebuild recalculates d(T) on the surface's parameter
-                // domain, whose azimuth branch may differ from the world
-                // read's by a whole period: equal up to that rounding.
-                assert!(
-                    (bound - exact_dt).abs() <= 1e-12 * exact_dt,
-                    "new curved fold-rebuild tri {ti} bound {bound} must equal d_of_t {exact_dt}"
-                );
-            }
-        }
-        assert!(
-            n_new_curved >= 8,
-            "expected >= 8 newly created curved cylinder triangles from the fold rebuild, got {n_new_curved}"
-        );
-    }
 
     // -------------------------------------------------------------------------
     // (3) `update_patches_ex_with_bounds` on curved `cyl5`:

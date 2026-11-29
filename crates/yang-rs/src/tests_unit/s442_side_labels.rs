@@ -16,7 +16,7 @@ use crate::brep::{
     TriangleSideLabel, TriangleSideLabelMap,
 };
 use crate::geom::{Curve, Surface};
-use crate::stage4_construct::{apply_rebuild_batch, rebuild_patch_folds, PatchRebuild};
+use crate::stage4_construct::{apply_rebuild_batch, PatchRebuild};
 use crate::stage4_correct::{
     collapse_subresolution_intersection_segments, collapse_subtauwork_mesh_edges, collapse_vertex,
     collapse_vertex_scoped, compute_phase_a, compute_phase_a_with_side_labels,
@@ -580,10 +580,9 @@ fn side_labels_survive_collapses() {
 /// Pin 5 (Re-CDT batch mutators): side labels survive
 /// - `apply_rebuild_batch` (multi-patch batch with seeded vertices + interleaved
 ///   unreplaced foreign triangles), and
-/// - the update's fold rebuild (`rebuild_patch_folds`, written back by the
-///   same batch) on a two-operand strip folded by stacked collapses.
+/// - stacked collapses that fold a two-operand strip.
 #[test]
-fn side_labels_survive_re_cdt_batch_and_the_fold_rebuild() {
+fn side_labels_survive_re_cdt_batch_and_stacked_collapses() {
     // (a) Multi-patch `apply_rebuild_batch` with interleaved foreign triangles and
     // an appended Steiner seed vertex on patch B:
     // Slots:
@@ -692,14 +691,10 @@ fn side_labels_survive_re_cdt_batch_and_the_fold_rebuild() {
         "foreign survivors keep their labels; each rebuilt patch's replacement CDT tris inherit that patch's exact side label"
     );
 
-    // (b) The fold rebuild:
-    // Two-operand strip with distinct side labels per operand; after stacked
-    // collapses create a fold on the seam edge (1, 4), operand A's lapping
-    // triangles are replaced and every triangle keeps its operand's side label.
-    let z_plane = Surface::Plane {
-        normal: Vector3::new(0.0, 0.0, 1.0),
-        d: 0.0,
-    };
+    // (b) Stacked collapses:
+    // Two-operand strip with distinct side labels per operand; stacked
+    // collapses create a fold on the seam edge (1, 4), and every triangle
+    // left keeps its operand's side label.
     let verts = vec![
         pt(0.0, 0.0, 0.0),   // 0 s0
         pt(1.0, 0.0, 0.0),   // 1 P (mint)
@@ -768,34 +763,6 @@ fn side_labels_survive_re_cdt_batch_and_the_fold_rebuild() {
     collapse_vertex(&mut fan_mesh, &mut fan_attr, &mut fan_lbls, 7, 1);
     collapse_vertex(&mut fan_mesh, &mut fan_attr, &mut fan_lbls, 8, 4);
 
-    let a_idx: Vec<u32> = (0..fan_mesh.tris.len() as u32)
-        .filter(|&t| fan_attr[t as usize] == attr(InputId::A, 0))
-        .collect();
-    let plan = rebuild_patch_folds(
-        &fan_mesh,
-        0,
-        z_plane,
-        &a_idx,
-        &vec![0.0; fan_mesh.tris.len()],
-        None,
-    )
-    .expect("the fold on the (1, 4) edge rebuilds");
-    let mut fan_attribution = TriangleAttributionMap {
-        attributions: fan_attr,
-    };
-    let mut fan_label_map = TriangleSideLabelMap { labels: fan_lbls };
-    let mut fan_bounds =
-        crate::brep::TriangleErrorBoundMap::from_bounds(vec![0.0; fan_mesh.tris.len()]);
-    apply_rebuild_batch(
-        &mut fan_mesh,
-        &mut fan_attribution,
-        &mut fan_label_map,
-        &mut fan_bounds,
-        &[plan],
-        None,
-    )
-    .expect("the fold rebuild writes back");
-    let (fan_attr, fan_lbls) = (fan_attribution.attributions, fan_label_map.labels);
     assert_eq!(fan_mesh.tris.len(), fan_attr.len());
     assert_eq!(fan_mesh.tris.len(), fan_lbls.len());
     for (ti, (at, &lbl)) in fan_attr.iter().zip(fan_lbls.iter()).enumerate() {
@@ -805,7 +772,7 @@ fn side_labels_survive_re_cdt_batch_and_the_fold_rebuild() {
         };
         assert_eq!(
             lbl, expected,
-            "triangle {ti} must carry its operand's exact side label after the fold rebuild"
+            "triangle {ti} must carry its operand's exact side label after the collapses"
         );
     }
 }

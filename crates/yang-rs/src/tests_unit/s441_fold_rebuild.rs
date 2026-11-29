@@ -1,44 +1,34 @@
-//! §4.4.1: triangles a point merge leaves lapping over each other are
-//! replaced by the CDT of their own boundary
-//! (`stage4_construct::rebuild_patch_folds`,
-//! `refs/text/yang2025_hybrid_boolean.txt:557-562`). The fixture makes the
-//! fold ORGANICALLY: a manifold two-operand strip whose seam carries two
-//! junctions `P`, `G` with a victim cluster between them; running the
-//! production `collapse_vertex` on the victims (the weld / trim shape) folds
-//! the strip — the edge (P, G) picks up more than two triangles with DISTINCT
-//! kept tips, the class no exact-duplicate rule can touch. The rebuild must
-//! leave a closed complex without moving a vertex or touching a boundary
-//! edge.
+//! A point merge that carries a vertex across its neighbours leaves
+//! triangles lapping over each other (a fold): a manifold two-operand strip
+//! whose seam carries two junctions `P`, `G` with a victim cluster between
+//! them; running the production `collapse_vertex` on the victims folds the
+//! strip — the edge (P, G) picks up more than two triangles with DISTINCT
+//! kept tips, the class no exact-duplicate rule can touch. The §4.4.1 update
+//! replaces such a patch whole or not at all.
 
 use super::super::stage4_correct::collapse_vertex;
-use crate::stage4_construct::{plan_keeps_boundary, rebuild_patch_folds, PatchRebuild};
-use crate::{InputId, Mesh, Surface, TriangleAttribution, TriangleSideLabel, Vector3};
+use crate::{InputId, Mesh, TriangleAttribution, TriangleSideLabel};
 use cad_primitives::Point3;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 fn p(x: f64, y: f64) -> Point3 {
     Point3::new(x, y, 0.0)
 }
 
-fn z_plane() -> Surface {
-    Surface::Plane {
-        normal: Vector3::new(0.0, 0.0, 1.0),
-        d: 0.0,
-    }
-}
-
 /// Vertex ids for the strip fixture.
 #[allow(clippy::upper_case_acronyms)]
 struct Ids {
+    // Only the two junctions are read; the rest mirror the full seam
+    // polyline s0—P—V1—V2—G—s3 the fixture doc describes.
+    #[allow(dead_code)]
     s0: u32,
     pp: u32,
-    // The victim ids are collapsed away mid-test; kept so the struct mirrors
-    // the full seam polyline s0—P—V1—V2—G—s3 the fixture doc describes.
     #[allow(dead_code)]
     v1: u32,
     #[allow(dead_code)]
     v2: u32,
     gg: u32,
+    #[allow(dead_code)]
     s3: u32,
 }
 
@@ -189,131 +179,6 @@ fn stacked_collapses_manufacture_the_fold() {
         pg.0 > 2,
         "the mint-pair edge must be over-used post-collapse, got {pg:?}"
     );
-}
-
-/// Operand A's triangles (the folded side) and the plan that replaces them.
-fn rebuild_a(
-    mesh: &Mesh,
-    attr: &[Option<TriangleAttribution>],
-    surface: Surface,
-) -> (Vec<u32>, Result<PatchRebuild, String>) {
-    let a_tris: Vec<u32> = (0..mesh.tris.len() as u32)
-        .filter(|&t| attr[t as usize].is_some_and(|x| x.input == InputId::A))
-        .collect();
-    let bounds = vec![0.0; mesh.tris.len()];
-    let plan = rebuild_patch_folds(mesh, 0, surface, &a_tris, &bounds, None);
-    (a_tris, plan)
-}
-
-/// The mesh with operand A's triangles replaced by the plan's.
-fn with_plan(mesh: &Mesh, a_tris: &[u32], plan: &PatchRebuild) -> Mesh {
-    let gone: HashSet<u32> = a_tris.iter().copied().collect();
-    let mut tris: Vec<[u32; 3]> = (0..mesh.tris.len() as u32)
-        .filter(|t| !gone.contains(t))
-        .map(|t| mesh.tris[t as usize])
-        .collect();
-    tris.extend(plan.new_tris.iter().copied());
-    Mesh::new(mesh.verts.clone(), tris)
-}
-
-#[test]
-fn the_fold_is_rebuilt_to_a_closed_complex() {
-    let (mesh, attr, ids) = collapsed_fixture();
-    let (a_tris, plan) = rebuild_a(&mesh, &attr, z_plane());
-    let plan = plan.expect("the folded part rebuilds");
-    assert_eq!(plan.old_tris, a_tris, "one plan for the whole patch");
-    assert!(plan.new_verts.is_empty(), "no vertex is added");
-    let old: Vec<[u32; 3]> = a_tris.iter().map(|&t| mesh.tris[t as usize]).collect();
-    assert!(plan_keeps_boundary(&old, &plan.new_tris));
-    let after = with_plan(&mesh, &a_tris, &plan);
-    for (e, &(n, fwd, rev)) in &edge_profile(&after) {
-        assert!(
-            n == 1 || (n == 2 && fwd == 1 && rev == 1),
-            "edge {e:?} has profile n={n} fwd={fwd} rev={rev} after the rebuild"
-        );
-    }
-    // The seam's vertices are still referenced: nothing moved, nothing on
-    // the boundary left.
-    let live: HashSet<u32> = after.tris.iter().flatten().copied().collect();
-    for v in [ids.s0, ids.pp, ids.gg, ids.s3] {
-        assert!(live.contains(&v), "seam vertex {v} lost by the rebuild");
-    }
-}
-
-#[test]
-fn a_patch_without_a_fold_is_not_rebuilt() {
-    let (mesh, attr, _) = folded_strip_fixture();
-    let (_, plan) = rebuild_a(&mesh, &attr, z_plane());
-    assert_eq!(plan.err().as_deref(), Some("no-fold"));
-}
-
-/// The folded strip lifted onto a CONE through the chart's own `lift`
-/// (chart (θ, z) := (0.3·x, 2 + y) — away from the apex, no branch cut),
-/// every triangle wound in the given sense. The rebuilt part must keep the
-/// sense of the triangles it replaces whichever that is (P0059: a rebuild
-/// that shipped the chart's own winding met its neighbours head-on).
-fn cone_strip_fixture(reversed: bool) -> (Mesh, Vec<Option<TriangleAttribution>>, Ids, Surface) {
-    let cone = Surface::Cone {
-        apex: Point3::new(0.0, 0.0, 0.0),
-        axis_dir: Vector3::new(0.0, 0.0, 1.0),
-        half_angle: std::f64::consts::FRAC_PI_4,
-    };
-    let chart = crate::stage4_project::SurfaceChart::new(cone).expect("cone chart");
-    let (mut mesh, attr, ids) = folded_strip_fixture();
-    let verts: Vec<Point3> = mesh
-        .verts
-        .iter()
-        .map(|p| chart.lift(cad_primitives::Point2::new(0.3 * p.x(), 2.0 + p.y())))
-        .collect();
-    let mut tris = mesh.tris.clone();
-    if reversed {
-        for t in &mut tris {
-            t.swap(1, 2);
-        }
-    }
-    mesh = Mesh::new(verts, tris);
-    (mesh, attr, ids, cone)
-}
-
-fn run_cone_fold(reversed: bool) {
-    let (mut mesh, mut attr, ids, cone) = cone_strip_fixture(reversed);
-    let mut side_labels = vec![TriangleSideLabel::default(); mesh.tris.len()];
-    let (v1, v2, m1, m2) = (2u32, 3u32, 7u32, 8u32);
-    collapse_vertex(&mut mesh, &mut attr, &mut side_labels, v1, ids.pp);
-    collapse_vertex(&mut mesh, &mut attr, &mut side_labels, v2, ids.gg);
-    collapse_vertex(&mut mesh, &mut attr, &mut side_labels, m1, ids.pp);
-    collapse_vertex(&mut mesh, &mut attr, &mut side_labels, m2, ids.gg);
-    let pg = edge_profile(&mesh)
-        .get(&(ids.pp.min(ids.gg), ids.pp.max(ids.gg)))
-        .copied()
-        .unwrap_or((0, 0, 0));
-    assert!(
-        pg.0 > 2,
-        "the cone strip must fold like the planar one, got {pg:?}"
-    );
-    let (a_tris, plan) = rebuild_a(&mesh, &attr, cone);
-    let plan =
-        plan.unwrap_or_else(|e| panic!("the folded cone part rebuilds (reversed={reversed}): {e}"));
-    // Operand B's triangles stand as they were, so an edge of the seam run
-    // one way by A and the other by B says the rebuilt part kept its sense.
-    let after = with_plan(&mesh, &a_tris, &plan);
-    for (e, &(n, fwd, rev)) in &edge_profile(&after) {
-        assert!(
-            n == 1 || (n == 2 && fwd == 1 && rev == 1),
-            "cone edge {e:?} has profile n={n} fwd={fwd} rev={rev} after the rebuild \
-             (reversed={reversed})"
-        );
-    }
-}
-
-#[test]
-fn a_cone_fold_is_rebuilt_in_the_sense_of_its_triangles() {
-    run_cone_fold(false);
-}
-
-#[test]
-fn a_cone_fold_is_rebuilt_in_the_sense_of_its_triangles_reversed() {
-    run_cone_fold(true);
 }
 
 // ---- paper_chain_sample_redundant: the Yang §4.3.4 h/l/α acceptance test

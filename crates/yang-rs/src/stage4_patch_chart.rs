@@ -1534,69 +1534,6 @@ mod tests {
     }
 
     #[test]
-    fn the_folded_part_of_a_patch_is_rebuilt_alone() {
-        use crate::stage4_construct::rebuild_patch_folds;
-        let m = folded_disc();
-        let all: Vec<u32> = (0..m.tris.len() as u32).collect();
-        let bounds = vec![0.25; m.tris.len()];
-        let plan = rebuild_patch_folds(&m, 3, torus(), &all, &bounds, None).expect("rebuilt");
-        assert_eq!(plan.patch, 3);
-        assert_eq!(plan.old_tris, all, "one plan for the whole patch");
-        assert!(plan.new_verts.is_empty(), "no vertex is added");
-        assert!(plan_keeps_boundary(&m.tris, &plan.new_tris));
-        assert_eq!(most_on_an_edge(&plan.new_tris), 2);
-        assert_eq!(plan.new_tris.len(), plan.new_tri_bounds.len());
-        // A triangle with no vertex on an over-covered edge is carried over
-        // as it stood, with its bound.
-        let mut on_edge: BTreeMap<(u32, u32), usize> = BTreeMap::new();
-        for t in &m.tris {
-            for k in 0..3 {
-                let (a, b) = (t[k], t[(k + 1) % 3]);
-                *on_edge.entry((a.min(b), a.max(b))).or_default() += 1;
-            }
-        }
-        let at_fold: BTreeSet<u32> = on_edge
-            .iter()
-            .filter(|(_, &n)| n > 2)
-            .flat_map(|(&(a, b), _)| [a, b])
-            .collect();
-        let apart: Vec<[u32; 3]> = m
-            .tris
-            .iter()
-            .copied()
-            .filter(|t| t.iter().all(|v| !at_fold.contains(v)))
-            .collect();
-        assert!(!apart.is_empty(), "the fold is a part of the patch");
-        for t in &apart {
-            let at = plan
-                .new_tris
-                .iter()
-                .position(|n| n == t)
-                .unwrap_or_else(|| panic!("triangle {t:?} was not carried over"));
-            assert_eq!(plan.new_tri_bounds[at], 0.25);
-        }
-        // The replaced triangles carry a recalculated d(T), not the old bound.
-        assert!(plan.new_tri_bounds.iter().any(|&d| d != 0.25));
-
-        // A patch with no lapping triangles is not this arm's.
-        let flat = grid(
-            &torus(),
-            (0.0, 1.0, 4),
-            (2.5, 3.8, 4),
-            false,
-            false,
-            |_, _| true,
-        );
-        let all: Vec<u32> = (0..flat.tris.len() as u32).collect();
-        assert_eq!(
-            rebuild_patch_folds(&flat, 0, torus(), &all, &vec![0.0; flat.tris.len()], None)
-                .err()
-                .as_deref(),
-            Some("no-fold")
-        );
-    }
-
-    #[test]
     fn a_torus_with_a_hole_is_refused_by_its_lattice() {
         let m = grid(
             &torus(),

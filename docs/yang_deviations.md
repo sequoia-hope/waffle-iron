@@ -102,7 +102,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | D13 | HISTORICAL | Gauss-map check uses triangle-normal dot product, not Theorem 4.1 cones |
 | D14 | OPEN (reopened by the user 2026-10-27; resolved by roadmap F5a — the surface interface and carried parameter coordinates — and F5b's first non-analytic instance) | No NURBS / Bézier surface support; only analytic primitives. The analytic-only code is inventoried in `docs/audits/f5a_surface_matches.md` (2026-11-17, F5a increment 4): the class-(c) closed forms (implicit evaluation, projection, per-type bounds, closed-form curves) a B-spline instance cannot take, and the class-(b) rules still narrowed by surface type, each named against the milestone that answers it |
 | N1 | RESOLVED | Stage-2 labels taken from the C++ sidecar, not a native arrangement |
-| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
+| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted; 2026-11-29: the part rebuild of a d(T)-refused patch, `rebuild_patch_folds`, deleted — it rebuilt nothing on corpus, sweep or seed 6); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
 | N3 | RESOLVED | §4.5.3 collinear/degenerate-tangent treated as healthy (logic inversion) |
 | N4 | RESOLVED | Face provenance via centroid-proximity, not §4.2.3 barycentric implicit mapping |
 | N5 | DELEGATED (A) | Stage-1 discretization bypasses the unified §4.1 d_ε-iterate + §4.1.2 CDT framework |
@@ -536,18 +536,17 @@ DELETED (N58).**
   through all of them (it refused any edge with more than two triangles as
   `NotManifold`; it still refuses an edge covered two or more times oftener
   one way than the other, which is two sheets). The whole-patch CDT then
-  replaces the lapping triangles like any others. (2) Where the update
-  refuses the whole patch on the d(T) budget (N106),
-  `stage4_construct::rebuild_patch_folds` replaces the lapping part alone:
-  the patch's triangles at the endpoints of every over-covered edge, one
-  edge-connected part at a time, each rebuilt by `rebuild_patch_domain`
-  against the cycles of its net directed boundary, and returned as one
-  whole-patch plan. No vertex moves and none is added; a part whose
-  boundary touches itself at a vertex, or whose CDT fails, is left (the
-  loud gates stand). The part is rebuilt WITHOUT the d(T) budget: lapping
-  triangles certify nothing a rebuild could degrade, and the old pass
-  applied none either; d(T) is recalculated per new triangle and carried
-  (`:568-571`).
+  replaces the lapping triangles like any others. (2) A fold on a patch
+  the update does not rebuild whole stays as it is, and the loud gates
+  stand (§4.4.3; the emitted-loop check). The part rebuild that replaced
+  the lapping triangles alone where the whole patch was refused on the
+  d(T) budget (`rebuild_patch_folds`, N106) is DELETED (2026-11-29): its
+  folds were the beyond-corner collapse's (N112), and since that went it
+  rebuilt nothing — corpus, rotation sweep (1,870 builds) and seed 6, with
+  one refusal (R0050 under one motion, in a natural run the loop discards)
+  that changed nothing. No folded patch reached the whole-patch CDT on
+  those three nets either (`fold_whole_patch_rebuilt`, 0);
+  `fold_left_on_unrebuilt_patch` counts a fold the update leaves.
 - **Measured** (one release binary with the old pass switched off, the
   corpus unmoved and under four rigid motions, 1,870 builds): every sweep
   line identical to the baseline, hash included. The part rebuild ran four
@@ -560,13 +559,12 @@ DELETED (N58).**
   whole-patch CDT replaced a folded patch 0 times in the 1,870 builds; a
   fold on a patch refused for another reason than the d(T) budget prints
   no census line, so that count is not known.
-- **Limits.** The local arm exists because of N106's refusal and retires
-  with it (F5b), like the chain-fold fan arm and
-  `local_fig11a_patch_plans`. A fold that reaches a patch BOUNDARY (an edge
-  shared three times, two one way and one the other) is rebuilt by
-  `rebuild_patch_folds` (pinned, `tests_unit/s441_fold_rebuild.rs`), but
-  `patch_boundary_cycle` reads no cycle through such an edge, so the update
-  does not reach it in a build; no measured build holds one.
+- **Limits.** The chain-fold fan arm and `local_fig11a_patch_plans` exist
+  because of N106's refusal and retire with it (F5b). A fold that reaches
+  a patch BOUNDARY (an edge shared three times, two one way and one the
+  other) is not read by `patch_boundary_cycle`, so the update does not
+  reach it in a build; no measured build holds one. The measurement above
+  is the kernel of 2026-11-24, when the part rebuild still ran.
 
 **Amendment (2026-11-22, later) — the Stage-5 corner merge is DELETED; the
 §4.4.1 update reads a boundary chain the relocation put out of order as
@@ -4507,8 +4505,9 @@ debt goes with it. The chain decimation below is what stays OPEN.
   lapping. The update now does the same with them (N2, amendment of the
   same date): the patch chart develops a folded patch, the whole-patch CDT
   replaces the lapping triangles like any others, and a patch the d(T)
-  budget refuses (N106) has the lapping part alone replaced by the CDT of
-  that part's own boundary (`stage4_construct::rebuild_patch_folds`).
+  budget refuses (N106) had the lapping part alone replaced by the CDT of
+  that part's own boundary (`rebuild_patch_folds`, deleted 2026-11-29 with
+  no build left that it rebuilt — N2).
 - **Measured.** With the pass switched off and the update's fold rebuild in
   place, in one release binary: the corpus unmoved and under four rigid
   motions, 1,870 builds, every sweep line identical to the baseline, hash
@@ -9361,6 +9360,12 @@ and `::operand_corner_within_434_band_is_not_elided` (matrix `4.4-23`, `4.4-28`)
 
 ### N106 — the §4.4.1 update refuses a CDT on d(T); the paper re-bounds the triangle instead
 
+**Amendment (2026-11-29).** The third local arm of 2026-11-24 below
+(`rebuild_patch_folds`) is DELETED: it rebuilt nothing on the corpus, the
+rotation sweep or seed 6 once the beyond-corner collapse was gone (N112,
+N2). Two local arms stand in for a refused whole-patch CDT:
+`local_fig11a_patch_plans` and the chain-fold fan arm.
+
 **Amendment (2026-11-24).** A third local arm now stands in for a refused
 whole-patch CDT, beside `local_fig11a_patch_plans` and the chain-fold fan
 arm: `rebuild_patch_folds` (N2) replaces the lapping triangles of a refused
@@ -10001,9 +10006,8 @@ from a patch's own boundary (`rebuild_patch_folds`, N2; 2026-11-24: P0020,
 made by this collapse. On the kernel before, the part rebuild ran on P0020 unmoved and under each
 of the four rigid motions, and was refused once on R0050 under one motion
 (a natural run the loop discards). Now it rebuilds nothing on the corpus or
-the rotation sweep; R0050's refusal is unchanged. `rebuild_patch_folds` has
-no customer on those two nets (seed 6 was not censused); retiring it is its
-own increment.
+the rotation sweep; R0050's refusal is unchanged. Seed 6 censused the same
+(2026-11-29), and `rebuild_patch_folds` is deleted (N2).
 
 **Landed** against the kernel of c268f8ba. `cargo test -p yang-rs` 1,544 passed (1,554 less
 the 10 deleted); corpus 360C / 0W / 9E / 5EE / 0T, `results.json`

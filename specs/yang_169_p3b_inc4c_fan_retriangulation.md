@@ -2,7 +2,7 @@
 
 Status: **RETIRED 2026-11-24** — the pass is deleted. Triangles a point
 merge leaves lapping over each other are replaced inside the §4.4.1 update
-(`stage4_construct::rebuild_patch_folds`; ledger N58, N2). What follows is
+by the whole-patch CDT (ledger N58, N2). What follows is
 the 2026-07-20 design and its measurements, kept for the anatomy of the
 fold. Parent:
 `specs/yang_169_p3b_curved_partner_pierce.md` §5 inc-4c. This is the Yang

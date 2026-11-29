@@ -1286,3 +1286,44 @@ ruling of 2026-11-25 (§1) was made on Fig. 11(b)'s "too close", the merge
 "to improve the mesh quality" (`:562-563`). This reading is the owner's to
 sign (N56).
 
+### 8.18 The part rebuild of a folded patch retired (landed 2026-11-29)
+
+`rebuild_patch_folds` replaced the lapping triangles of a patch the update
+refused whole on the d(T) budget (N106), from that part's own boundary. Its
+folds were the beyond-corner collapse's (§8.15). Censused on the kernel of
+§8.16 (`YANG_REPAIR_CENSUS`):
+
+| | part rebuilt | part refused | folded patch rebuilt whole |
+|---|---|---|---|
+| corpus, 374 cases | 0 | 0 | 0 |
+| rotation sweep, 1,870 lines | 0 | 1 (R0050 under one motion, a natural run the loop discards) | 0 |
+| prospector seed 6, 200 documents | 0 | 0 | 0 |
+
+A refusal changes nothing, so the arm changes no build on the three nets.
+**Landed:** the function, its call in `update_patches` and the helper only
+it used (`chain_simple_cycles`) are deleted. A fold on a patch the update
+does not rebuild stays for the §4.4.3 gate; `fold_left_on_unrebuilt_patch`
+counts it. Deleted with the function: its own tests
+(`stage4_patch_chart.rs::the_folded_part_of_a_patch_is_rebuilt_alone`;
+`s441_fold_rebuild.rs` `the_fold_is_rebuilt_to_a_closed_complex`,
+`a_patch_without_a_fold_is_not_rebuilt`, the two cone-fold tests;
+`stage4_construct.rs` two `chain_simple_cycles` tests) and its sections of
+two d(T) pins (`n106_dt_bound.rs`); the side-label pin reads the labels
+after the stacked collapses (`s442_side_labels.rs`, renamed
+`side_labels_survive_re_cdt_batch_and_stacked_collapses`).
+
+**Measured against the commit before:** `cargo test -p yang-rs` 1,541
+passed (1,548 less the seven tests of the deleted functions); corpus
+360C / 0W / 9E / 5EE / 0T with `results.json` byte-identical; rotation
+sweep 1,386 OK / 102 ERR / 8 DIFF with all 1,870 lines identical, hash
+included; prospector seed 6 189C / 9E / 2T, no document moving; rewrite
+tier green (3,597 passed, the same seven fewer); always-on harness 689
+passed.
+
+The new counter reads every patch the update leaves, not only the
+d(T)-refused ones the deleted arm visited. It fires on no corpus case and
+on four sweep lines: C0043 motion 3, F0060 motion 2 and P0026 motion 2,
+which all end in a loud ERROR, and R0050 motion 1, which ends OK. Which
+build of each line holds the fold was not read, and seed 6 was not run
+with the census on this commit.
+
