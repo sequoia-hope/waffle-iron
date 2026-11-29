@@ -934,8 +934,8 @@ pinch point are never put in one class by it. A point of the loop that
 lands on a pinch point (P0053: the tips of three lenses land on minted
 junctions that are pinch points) joins one sheet's vertex — the first in
 index order, which is the vertex the copies were made from. The paper has
-no sheets; which sheet takes the point is this kernel's choice and is
-recorded as such (ledger N55). C0056, F0055, F0060, P0053 and R0016 hold
+no sheets; which sheet takes the point is this kernel's choice, signed by
+the owner with the reading of "loop" on 2026-11-28 (ledger N55). C0056, F0055, F0060, P0053 and R0016 hold
 a pinch vertex and its copy at one position at the sweep's entry on the
 corpus (9 pairs), and none is merged.
 
@@ -990,7 +990,7 @@ progress along the intersection curve in sequence, t̃_pr is close to t_pr"
 (`:736-742`). The band of the test (45° to 135°) reads the same from both
 ends, so only "next" needs the direction.
 
-**The reading (unsigned; ledger N29).** The sequence along C is the one
+**The reading (signed by the owner 2026-11-28; ledger N29).** The sequence along C is the one
 `t_pr` points along, with `n_A` the normal of A's surface and `n_B` of B's.
 On a transversal curve `n_A × n_B` never vanishes, so every chain of
 intersection edges of one surface pair has one such direction end to end.

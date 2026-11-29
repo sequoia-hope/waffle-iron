@@ -129,7 +129,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N26 | DELEGATED (B) | Overlay f64-emission fused collapse (§4.5.5 identical-mesh at rounding resolution) |
 | N27 | DELEGATED (B; scope widened to `Curve::Ellipse` 2026-10-27, F6; re-adjudicate at F5) | Stage-1 rim-override merge onto a coinciding uniform sample (producer/consumer of N26) |
 | N28 | DELEGATED (B) | Torus-profile rim crossings: CapLateral torus arm + poloidal opposite-rim projection |
-| N29 | DELEGATED (B) — victim rule RESOLVED 2026-10-16 (paper order); 2026-11-28: the paper's angle band is the test of every site on one planar conic — parameter order is left on surface-pair curves and on a conic stored with opposite normals; 2026-11-28: a chain is walked the way its curve's tangent `n_A × n_B` points and from no vertex number (a reading of `:736-742`, UNSIGNED) | §4.5.3 reversed-point correction via EXACT conic parameters (not the paper's discrete tangent-angle proxy) … |
+| N29 | DELEGATED (B) — victim rule RESOLVED 2026-10-16 (paper order); 2026-11-28: the paper's angle band is the test of every site on one planar conic — parameter order is left on surface-pair curves and on a conic stored with opposite normals; 2026-11-28: a chain is walked the way its curve's tangent `n_A × n_B` points and from no vertex number (a reading of `:736-742`, signed by the owner 2026-11-28) | §4.5.3 reversed-point correction via EXACT conic parameters (not the paper's discrete tangent-angle proxy) … |
 | N30 | DELEGATED (B) | Circle × parallel-plane-line junction closed form (§4.4.1 relocation onto both incident curves) |
 | N31 | DELEGATED (B) | Cone-ellipse & cone-hyperbola SAME-TYPE junction routing to the triple relocation (KV16 / KV16b) |
 | N32 | DELEGATED (B) | Stage-6 output arc orientation obeys the CCW-minor input convention |
@@ -2817,7 +2817,7 @@ point p_r, we remove its next point" (`:746-751`) needs a direction along C,
 and the paper states none in so many words. The one direction it names is
 the tangent `t_pr = n_A,pr × n_B,pr`, with "if p_b, p_r, and p_n progress
 along the intersection curve in sequence, t̃_pr is close to t_pr"
-(`:736-742`). **Reading, UNSIGNED:** the sequence along C is the one `t_pr`
+(`:736-742`). **Reading, signed by the owner 2026-11-28 (prose sign-off, A15.7: "approved, continue"):** the sequence along C is the one `t_pr`
 points along — `n_A` the normal of A's surface, `n_B` of B's, in that order
 (`geom::surface_normal_at`). The 45°–135° band itself is the same from both
 ends, so the paper's test does not need the direction; only "next" does.
@@ -4287,7 +4287,8 @@ point within the band, with or without a mesh edge between them; Fig.
 11(b)'s pairs are still the two ends of an edge. The weld's call ahead of
 the sweep is deleted (N47).
 
-Two readings in it are this kernel's and are not signed off:
+Two readings in it are this kernel's; the owner signed both on 2026-11-28
+(prose sign-off, A15.7: "approved, continue"):
 
 - *The loop.* The paper's loops are the mesh intersection's (`:303-309`);
   "one connected run of intersection edges" is the reading taken, so two
