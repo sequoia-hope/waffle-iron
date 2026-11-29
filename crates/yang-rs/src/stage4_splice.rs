@@ -2,10 +2,9 @@
 //!
 //! * [`ordered_seam_side`] — order one patch's nominated seam edges into a
 //!   single chain (open or closed), refusing branches;
-//! * [`order_along_curve`] / [`reorder_cycles_to_curve`] /
-//!   [`splice_refined_run_into_cycles`] — the curve-authority re-ordering of a
-//!   conic seam run inside a patch's boundary cycles (Yang §4.4.1,
-//!   "r_A = r_B = r": the exact curve orders the seam, not the mesh's chain);
+//! * [`order_along_curve`] / [`splice_refined_run_into_cycles`] — a conic
+//!   seam run in its curve's parameter order, and the splice of its §4.3.4
+//!   samples into a patch's boundary cycles;
 //! * [`unwrap_theta`] — the cylinder `θ = ±π` branch choice for a patch whose
 //!   boundary straddles the chart seam (declared to be this layer's job by
 //!   both the chart and the extraction layer, which explicitly decline it);
@@ -258,74 +257,13 @@ pub(crate) fn order_along_curve(
     Ok(out)
 }
 
-/// Rewrite each cycle that carries the whole seam so its seam run appears in
-/// `ordered` order, leaving every other cycle untouched.
-///
-/// The seam occupies a contiguous run of the cycle (it is a run of consecutive
-/// boundary edges), so this overwrites that span in place. The span's leading
-/// vertex picks the direction, which keeps the cycle's own traversal sense; for
-/// a cycle that IS the seam, winding is re-normalized downstream by
-/// `patch_from_cycles_shifted`'s shoelace and the final triangle orientation is
-/// fixed by measurement, so no direction choice is needed here.
-pub(crate) fn reorder_cycles_to_curve(
-    cycles: &[Vec<u32>],
-    ordered: &[u32],
-    side: Side,
-) -> Result<Vec<Vec<u32>>, SpliceError> {
-    let set: BTreeSet<u32> = ordered.iter().copied().collect();
-    let mut out = Vec::with_capacity(cycles.len());
-    for cyc in cycles {
-        // Only the cycle carrying the WHOLE seam is rewritten. A cycle sharing
-        // just a junction endpoint passes through untouched.
-        if !ordered.iter().all(|v| cyc.contains(v)) {
-            out.push(cyc.clone());
-            continue;
-        }
-        let n = cyc.len();
-        let in_set: Vec<bool> = cyc.iter().map(|v| set.contains(v)).collect();
-        let count = in_set.iter().filter(|b| **b).count();
-        if count != ordered.len() {
-            return Err(SpliceError::SeamNotSimple(side));
-        }
-        if count == n {
-            out.push(ordered.to_vec());
-            continue;
-        }
-        let start = (0..n)
-            .find(|&i| in_set[i] && !in_set[(i + n - 1) % n])
-            .ok_or(SpliceError::SeamNotSimple(side))?;
-        // The run must be contiguous, or it is not one seam.
-        if (0..count).any(|k| !in_set[(start + k) % n]) {
-            return Err(SpliceError::SeamNotSimple(side));
-        }
-        let first = cyc[start];
-        let seq: Vec<u32> = if ordered[0] == first {
-            ordered.to_vec()
-        } else if *ordered.last().expect("non-empty") == first {
-            ordered.iter().rev().copied().collect()
-        } else {
-            let mut was = [first, cyc[(start + count - 1) % n]];
-            let mut now = [ordered[0], *ordered.last().expect("non-empty")];
-            was.sort_unstable();
-            now.sort_unstable();
-            return Err(SpliceError::SeamEndpointsReordered { was, now });
-        };
-        let mut cy = cyc.clone();
-        for (k, &v) in seq.iter().enumerate() {
-            cy[(start + k) % n] = v;
-        }
-        out.push(cy);
-    }
-    Ok(out)
-}
-
 /// I5-1 (§4.3.4 density refinement, spec `yang_441` §4-I5): rewrite each
 /// cycle that carries the whole seam so its seam run is replaced by the
 /// LONGER `refined` sequence (the parameter-ordered chain with the paper's
 /// midpoint samples interleaved), leaving every other cycle untouched.
 ///
-/// The seam run is located exactly as [`reorder_cycles_to_curve`] locates it
-/// (membership set of `ordered`, contiguity required); the direction is
+/// The seam run is located by the membership set of `ordered` (it must be
+/// one contiguous run of the cycle); the direction is
 /// picked by matching the run's leading vertex against `refined`'s
 /// endpoints, which `refine` preserves (`refined[0] == ordered[0]` and
 /// `refined.last() == ordered.last()`). A cycle that IS the whole seam is
@@ -697,55 +635,5 @@ mod curve_authority_tests {
         let verts = ring(&[0.0, 30.0, 60.0]);
         let got = order_along_curve(&Curve::LineSegment, &verts, &[0, 1, 2], false);
         assert_eq!(got, Err(SpliceError::SeamCurveNotConic));
-    }
-
-    // ---- Rewriting the patch boundary to match. --------------------------
-
-    #[test]
-    fn reorder_cycles_rewrites_only_the_seam_span_and_keeps_the_rest() {
-        // Cycle: seam run [0,2,1,3] then two non-seam vertices.
-        let cycles = vec![vec![0u32, 2, 1, 3, 7, 8]];
-        let got = reorder_cycles_to_curve(&cycles, &[0, 1, 2, 3], Side::A).unwrap();
-        assert_eq!(got, vec![vec![0, 1, 2, 3, 7, 8]]);
-    }
-
-    #[test]
-    fn reorder_cycles_flips_the_run_to_match_the_cycles_own_direction() {
-        // The cycle traverses the seam from 3 to 0, so the curve order is
-        // applied reversed — the cycle's traversal sense is preserved.
-        let cycles = vec![vec![3u32, 1, 2, 0, 7, 8]];
-        let got = reorder_cycles_to_curve(&cycles, &[0, 1, 2, 3], Side::A).unwrap();
-        assert_eq!(got, vec![vec![3, 2, 1, 0, 7, 8]]);
-    }
-
-    #[test]
-    fn reorder_cycles_leaves_a_cycle_that_does_not_carry_the_whole_seam() {
-        // A hole sharing only a junction endpoint passes through untouched.
-        let cycles = vec![vec![0u32, 2, 1, 3, 7, 8], vec![0, 20, 21]];
-        let got = reorder_cycles_to_curve(&cycles, &[0, 1, 2, 3], Side::A).unwrap();
-        assert_eq!(got[1], vec![0, 20, 21]);
-    }
-
-    #[test]
-    fn reorder_cycles_refuses_a_non_contiguous_seam_run() {
-        // TWO gaps, so the run is split however you rotate it — not one seam.
-        // (One gap is NOT enough: `[0,1,7,2,3]` has its seam vertices
-        // contiguous *cyclically* as 2,3,0,1, which is a legitimate run.)
-        let cycles = vec![vec![0u32, 1, 7, 2, 3, 8]];
-        let got = reorder_cycles_to_curve(&cycles, &[0, 1, 2, 3], Side::A);
-        assert_eq!(got, Err(SpliceError::SeamNotSimple(Side::A)));
-    }
-
-    #[test]
-    fn reorder_cycles_accepts_a_run_that_wraps_the_cycle_start() {
-        // Seam occupies positions 4,5,0,1 — one run, contiguous across the
-        // wrap, with the two non-seam vertices adjacent at 2,3.
-        let cycles = vec![vec![2u32, 3, 7, 9, 0, 1]];
-        let got = reorder_cycles_to_curve(&cycles, &[0, 1, 2, 3], Side::A).unwrap();
-        assert_eq!(got, vec![vec![2, 3, 7, 9, 0, 1]], "already in curve order");
-        // And a scrambled wrap-run is repaired in place.
-        let scrambled = vec![vec![3u32, 2, 7, 9, 0, 1]];
-        let fixed = reorder_cycles_to_curve(&scrambled, &[0, 1, 2, 3], Side::A).unwrap();
-        assert_eq!(fixed, vec![vec![2, 3, 7, 9, 0, 1]]);
     }
 }

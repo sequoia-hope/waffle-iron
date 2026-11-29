@@ -1327,3 +1327,53 @@ which all end in a loud ERROR, and R0050 motion 1, which ends OK. Which
 build of each line holds the fold was not read, and seed 6 was not run
 with the census on this commit.
 
+### 8.19 The construct pass read by action; its conic reorder retired (landed 2026-11-29)
+
+The construct pass (`run_construct_passes`, Stage 5, once after Stage 4) is
+the largest entry left in F2's "retire the repairs it subsumes". It was
+censused per applied seam and action, then each action was switched off in
+one release binary (temporary switch, deleted).
+
+| action | corpus | rotation sweep | seed 6 |
+|---|---|---|---|
+| line seam collapsed to its two end points | 3,234 seams | 13,054 | 9,238 |
+| conic seam given its §4.3.4 samples | 204 | 903 | 1,340 |
+| conic seam reordered to curve parameter | 0 | 0 | 0 |
+| open conic chains reaching the pass out of curve order | 0 | 0 | 0 |
+
+| switched off | yang-rs tests | corpus | rotation sweep | seed 6 |
+|---|---|---|---|---|
+| line collapse | 1,541 passed | 360C / 0W / 9E / 5EE / 0T, ten details differ in their last digits | 1,386 OK / 102 ERR / 8 DIFF; P0055 motion 2 ERR → OK, R0085 motion 0 OK → ERR; 386 lines with another hash | 189C / 9E / 2T, no document moving |
+| refinement | not run | 360C / 0W / 9E / 5EE / 0T, one detail differs (R0081) | not run on its own | not run |
+| the whole pass | not run | the same results file as with the line collapse off | the line collapse's two moves and no other; 47 lines with another hash than with the collapse off alone | not run |
+
+**The reorder** applied nowhere, and no open conic chain reached the pass
+out of its curve's order, alone or ahead of a refinement. **Landed:** the
+action and `stage4_splice::reorder_cycles_to_curve` are deleted with the
+helper's five tests. A chain out of order is left as it is and not refined
+(`construct_conic_chain_out_of_order` counts it); the order of a curve's
+points is §4.5.3's, in Stage 4.
+
+**The line collapse** stays. R0085 under motion 0, read step by step with
+it off: the second operation's result keeps three collinear vertices on a
+straight edge of a planar face; Stage 1 of the third operation
+triangulates them into a zero-area triangle and the arrangement refuses
+the operand (`NonManifoldInput`). The collapse makes a straight
+intersection curve one edge between its junctions on the emitted body,
+which is §4.4.2's restoration of the boundary curve by fitting (`:593-595`)
+done on the mesh. It goes with F6. P0055 under motion 2 (an ERROR with the
+collapse on, the same refusal at its fourth operation) was not read.
+
+**The refinement** changes no status on the corpus or the sweep. It is the
+paper's §4.3.4 at the wrong site (N81) and stays until it is made in Stage
+4 ahead of the update, which is the open part of the sub-step split.
+
+**Gates of the deletion**, against the commit before: `cargo test -p
+yang-rs` 1,536 passed (1,541 less the five tests of
+`reorder_cycles_to_curve`); corpus 360C / 0W / 9E / 5EE / 0T,
+`results.json` byte-identical; rotation sweep 1,386 OK / 102 ERR / 8 DIFF,
+all 1,870 lines identical, hash included; seed 6 189C / 9E / 2T, no
+document moving; rewrite tier green (3,592 passed); always-on harness 689
+passed. `construct_conic_chain_out_of_order` fires on no corpus build and
+no sweep line; the per-action counts are those of the census above (3,234
+/ 204 corpus, 13,054 / 903 sweep).

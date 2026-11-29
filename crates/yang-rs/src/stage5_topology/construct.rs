@@ -26,7 +26,7 @@ pub(super) fn run_construct_passes(
     // collapse is pure index rewriting and the rebuild is a plain CDT.
     const MAX_PASSES: usize = 64;
     // I5-1 (spec §4-I5): per-seam §4.3.4 insert budget — the I2e-precedent
-    // runaway backstop (a seam pricing above it declines to reorder-only,
+    // runaway backstop (a seam pricing above it is left as it is,
     // censused; the shipped coarse chain is the pre-I5 status quo).
     const I5_INSERT_CAP: u64 = 4096;
     // The §4.3.4 insert is ALWAYS-ON since the I5-2 flip (2026-08-19, spec
@@ -99,16 +99,13 @@ pub(super) fn run_construct_passes(
         let mut skip = [0usize; 8];
 
         // ---- Eligibility: per seam, each filter loud. -----------------------
-        // Two actions (I2b): a LINE seam COLLAPSES to its junction endpoints
-        // (the resample of a straight curve IS the two endpoints); a CONIC
-        // seam REORDERS its run to the curve's parameter order (the on-curve
-        // vertex set is the §4.3.4 sample chain — dropping it would coarsen
-        // the curve; the defect is only the scrambled ORDER).
+        // Two actions: a LINE seam COLLAPSES to its junction endpoints (the
+        // resample of a straight curve IS the two endpoints); a CONIC seam
+        // in its curve's parameter order takes the §4.3.4 midpoint samples
+        // it lacks. A conic chain out of that order is left as it is:
+        // §4.5.3 puts a curve's points in order, in Stage 4.
         enum SeamAction {
             CollapseLine,
-            ReorderConic {
-                ordered: Vec<u32>,
-            },
             // I5-1 (always on): the §4.3.4-refined chain —
             // `ordered` with the paper's midpoint samples interleaved as
             // freshly appended on-curve vertices, shared by both owners.
@@ -192,7 +189,7 @@ pub(super) fn run_construct_passes(
                 }
                 SeamAction::CollapseLine
             } else {
-                // I2b: the conic's parameter-ordered resample.
+                // The chain in the conic's parameter order.
                 let ordered = match crate::stage4_splice::order_along_curve(
                     &g.curve,
                     &mesh.verts,
@@ -218,16 +215,27 @@ pub(super) fn run_construct_passes(
                         continue;
                     }
                 };
-                // Carrier pre-check: `reorder_cycles_to_curve` and the I5-1
-                // splice silently no-op when no cycle carries the whole seam.
+                // A chain out of its curve's order is not this pass's to
+                // reorder (no measured build holds one): it stays for the
+                // emitted-loop checks. Counted for the census.
+                if ordered != chain && !ordered.iter().rev().eq(chain.iter()) {
+                    skip[6] += 1;
+                    crate::repair_census::log("construct_conic_chain_out_of_order", 1);
+                    c441_log!(
+                        "[s4-construct] pass={pass} seam={gi}: SKIP conic chain out of \
+                         curve order (patches {owners:?}, {} verts)",
+                        chain.len()
+                    );
+                    continue;
+                }
+                // Carrier pre-check: the I5-1 splice silently no-ops when no
+                // cycle carries the whole seam.
                 let carries = |cycles: &[Vec<u32>]| {
                     cycles.iter().any(|c| ordered.iter().all(|v| c.contains(v)))
                 };
-                // I5-1 (gated): attempt the §4.3.4 density refinement BEFORE
-                // the fixed-point skip — an already-ordered chain may still
-                // need densification. A decline (no closed-form param, or
-                // pricing above the insert cap) falls back to the shipped
-                // reorder-only behavior, logged.
+                // I5-1: the §4.3.4 density refinement. A decline (no
+                // closed-form param, or pricing above the insert cap) leaves
+                // the chain as it is, logged.
                 let refinement = match crate::stage4_construct::refine_conic_chain(
                     &mesh.verts,
                     &ordered,
@@ -236,63 +244,41 @@ pub(super) fn run_construct_passes(
                     I5_INSERT_CAP,
                 ) {
                     Some((pts, refined)) if !pts.is_empty() => Some((pts, refined)),
-                    Some(_) => None, // already paper-dense — plain I2b
+                    Some(_) => None, // already paper-dense
                     None => {
                         c441_log!(
                             "[s4-construct] pass={pass} seam={gi}: REFINE DECLINED \
                              (patches {owners:?}, {} verts — no param or over the \
-                             {I5_INSERT_CAP} insert cap) — reorder only",
+                             {I5_INSERT_CAP} insert cap) — chain left as it is",
                             ordered.len()
                         );
                         None
                     }
                 };
-                if let Some((pts, refined)) = refinement {
-                    if owners.iter().any(|&oi| !carries(&patches[oi].cycles)) {
-                        skip[5] += 1;
-                        c441_log!(
-                            "[s4-construct] pass={pass} seam={gi}: SKIP — conic run not \
-                             carried whole (patches {owners:?})"
-                        );
-                        continue;
-                    }
+                let Some((pts, refined)) = refinement else {
+                    skip[3] += 1; // in curve order and paper-dense — the fixed point
+                    continue;
+                };
+                if owners.iter().any(|&oi| !carries(&patches[oi].cycles)) {
+                    skip[5] += 1;
                     c441_log!(
-                        "[s4-construct] pass={pass} seam={gi}: REFINE patches {owners:?} — \
-                         chain {} -> {} (+{} on-curve inserts, §4.3.4)",
-                        ordered.len(),
-                        refined.len(),
-                        pts.len()
+                        "[s4-construct] pass={pass} seam={gi}: SKIP — conic run not \
+                         carried whole (patches {owners:?})"
                     );
-                    mesh.verts.extend_from_slice(&pts);
-                    if let Some(vp) = vertex_params.as_deref_mut() {
-                        vp.push_bare(pts.len());
-                    }
-                    SeamAction::RefineConic { ordered, refined }
-                } else {
-                    // The construction's fixed point is a chain that is
-                    // parameter-monotone in EITHER direction:
-                    // `order_along_curve` returns the ASCENDING chain, and
-                    // `reorder_cycles_to_curve` splices it REVERSED into a
-                    // descending-traversal cycle — a NO-OP rewrite. Testing
-                    // ascending equality only re-fired that no-op every
-                    // pass until MAX_PASSES (the F0059 64/64 livelock,
-                    // spec §4-I5 FINDING; each no-op still re-CDT'd the
-                    // patch pair and re-derived Phase A).
-                    let descending = ordered.iter().rev().eq(chain.iter());
-                    if ordered == chain || descending {
-                        skip[3] += 1; // already in curve order — the fixed point
-                        continue;
-                    }
-                    if owners.iter().any(|&oi| !carries(&patches[oi].cycles)) {
-                        skip[5] += 1;
-                        c441_log!(
-                            "[s4-construct] pass={pass} seam={gi}: SKIP — conic run not \
-                             carried whole (patches {owners:?})"
-                        );
-                        continue;
-                    }
-                    SeamAction::ReorderConic { ordered }
+                    continue;
                 }
+                c441_log!(
+                    "[s4-construct] pass={pass} seam={gi}: REFINE patches {owners:?} — \
+                     chain {} -> {} (+{} on-curve inserts, §4.3.4)",
+                    ordered.len(),
+                    refined.len(),
+                    pts.len()
+                );
+                mesh.verts.extend_from_slice(&pts);
+                if let Some(vp) = vertex_params.as_deref_mut() {
+                    vp.push_bare(pts.len());
+                }
+                SeamAction::RefineConic { ordered, refined }
             };
             eligible.push(EligibleSeam {
                 gi,
@@ -337,7 +323,7 @@ pub(super) fn run_construct_passes(
 
         // ---- I5-0 (read-only, env-gated `YANG_434_CENSUS`): §4.3.4
         // seam-polyline density census (spec §4-I5). The conic seam chains
-        // are mesh-inherited density (I2b reorders, never inserts); measure
+        // are mesh-inherited density; measure
         // per seam how far the chain is from the paper's h/l/α acceptance
         // and what insertion count §4.3.4-as-written implies, BEFORE any
         // insert machinery is coded. Pass 0 only (the pre-apply state is
@@ -448,8 +434,8 @@ pub(super) fn run_construct_passes(
                 }
             }
             // Apply ALL of each patch's seam actions simultaneously: line
-            // runs COLLAPSE to their endpoints; conic runs REORDER to curve
-            // parameter (I2b). Actions on distinct seams touch disjoint runs
+            // runs COLLAPSE to their endpoints; conic runs take their §4.3.4
+            // samples. Actions on distinct seams touch disjoint runs
             // (shared junction endpoints at most), so sequential application
             // is order-independent.
             let mut mod_cycles: BTreeMap<usize, Vec<Vec<u32>>> = BTreeMap::new();
@@ -466,19 +452,6 @@ pub(super) fn run_construct_passes(
                                 break;
                             }
                         },
-                        SeamAction::ReorderConic { ordered } => {
-                            match crate::stage4_splice::reorder_cycles_to_curve(
-                                &cur,
-                                ordered,
-                                Side::A,
-                            ) {
-                                Ok(next) => cur = next,
-                                Err(_) => {
-                                    failed = Some(ei);
-                                    break;
-                                }
-                            }
-                        }
                         SeamAction::RefineConic { ordered, refined } => {
                             match crate::stage4_splice::splice_refined_run_into_cycles(
                                 &cur,
@@ -500,7 +473,7 @@ pub(super) fn run_construct_passes(
                     c441_log!(
                         "[s4-construct] pass={pass} seam={}: DECLINED batch action \
                          in patch {pi} (mid-batch non-contiguity, degenerate cycle, \
-                         or conic reorder refusal)",
+                         or conic splice refusal)",
                         eligible[ei].gi
                     );
                     active.remove(&ei);
@@ -1003,6 +976,15 @@ pub(super) fn run_construct_passes(
             vertex_params.as_deref_mut(),
         ) {
             Ok(()) => {
+                let (mut n_line, mut n_refine) = (0usize, 0usize);
+                for &ei in &active {
+                    match &eligible[ei].action {
+                        SeamAction::CollapseLine => n_line += 1,
+                        SeamAction::RefineConic { .. } => n_refine += 1,
+                    }
+                }
+                crate::repair_census::log("construct_line_collapse", n_line);
+                crate::repair_census::log("construct_conic_refine", n_refine);
                 for &ei in &active {
                     let e = &eligible[ei];
                     match &e.action {
@@ -1012,13 +994,6 @@ pub(super) fn run_construct_passes(
                             e.gi,
                             e.owners,
                             e.chain.len()
-                        ),
-                        SeamAction::ReorderConic { ordered } => c441_log!(
-                            "[s4-construct] pass={pass} seam={}: REORDERED patches {:?} — \
-                             {} verts to curve order",
-                            e.gi,
-                            e.owners,
-                            ordered.len()
                         ),
                         SeamAction::RefineConic { ordered, refined } => c441_log!(
                             "[s4-construct] pass={pass} seam={}: REFINED patches {:?} — \

@@ -841,7 +841,7 @@ pub(crate) fn reconstruct_topology_stage4(
         // per-wall-class flip census is satisfied for every class at once.
         // The historical `YANG_441_CONSTRUCT` env var now only re-enables
         // the pass's diagnostic chatter (`c441_verbose`).
-        let c_applied = run_construct_passes(
+        run_construct_passes(
             mesh,
             attribution,
             side_labels,
@@ -858,7 +858,6 @@ pub(crate) fn reconstruct_topology_stage4(
         if chi_audit_enabled() {
             chi_audit_report("post-construct", &mesh.tris);
         }
-        crate::repair_census::log("construct_seam_passes", c_applied);
     }
 
     // EXPERIMENTAL probe (task #121 increment 1, read-only, env-gated):

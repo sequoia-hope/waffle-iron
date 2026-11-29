@@ -119,6 +119,14 @@ like this. the fixes must be principled. the principles are the paper."*
   back into a pair-at-a-time `collapse_vertex` scan, and do not reorder or
   re-scope the other `collapse_vertex` passes as a neutral refactor; measure
   F0060 and F0058.
+- **The construct pass's line collapse looks neutral on the corpus and is
+  not.** Off, every corpus category and seed 6 hold, and R0085 under one
+  rotation stops at its third operation: its second result keeps collinear
+  vertices on a straight edge, which the next boolean triangulates into a
+  zero-area triangle (2026-11-29, ledger N2,
+  `specs/yang_f2_fig11b_cdt_input_merge.md` §8.19). The collapse is what
+  makes a straight curve one edge of the emitted body; it goes with the
+  emission work (F6), not before.
 - **F0060 is a solid pinched along two lines, emitted as one copy of each
   line per sheet** (owner ruling 2026-11-26,
   `specs/yang_f2_fig11b_cdt_input_merge.md` §8.3). The assay reads a mesh
