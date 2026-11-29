@@ -155,7 +155,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N53 | HISTORICAL | Retire the four non-compliant tolerance welds (Yang-paper-compliance north star, #169 / #170) |
 | N54 | HISTORICAL | Stage-0 event-column canonicalization is REFUTED at the overlay level (the N53 "compliant replacement" for … |
 | N55 | DELEGATED (B) — amended 2026-11-26: the ordered scan is DELETED, the same-point classes are merged in its place all at once (five of six merges are §4.3.3's removal); since 2026-11-28 the merge runs first right after the relocation, ahead of §4.5.3, and again ahead of the update; since 2026-11-28 two intersection points on one intersection loop are one class whether or not a mesh edge joins them (§4.3.3's "another point on the same loop"; F0059 m3 answered), never two sheets of one line pinch; still an index rewrite ahead of the CDT, and the survivor keeps its own face record | the `subfeature` weld was Yang §4.4.1(b) all along; retighten its criterion → COMPLIANT always-on merge (re… |
-| N56 | DELEGATED (B); 2026-11-28: `subres` is the one removal at the model tolerance `TAU_MODEL·(1+scale)` since the `coincident` weld is deleted (N47 RESOLVED) | `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the so… |
+| N56 | DELEGATED (B); 2026-11-28: `subres` is the one removal at the model tolerance `TAU_MODEL·(1+scale)` since the `coincident` weld is deleted (N47 RESOLVED); 2026-11-29: it is made in Stage 4, right after the same-point merge and ahead of the §4.5.3 sweep and the §4.4.1 update — the paper's place (`:535-536`) — for every build that enters Stage 4; the band itself is unsigned | `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the so… |
 | N57 | DELEGATED (P5 self-sign) | #178 sub-resolution coplanar-gap STOP: cross pair of DISTINCT parallel planes (gap above rounding noise) re… |
 | N58 | **OPEN** (reopened 2026-10-30; amended 2026-11-24: `repair_fan_cluster` and its seam-order canonicalization are DELETED — the §4.4.1 update replaces lapping triangles by the CDT of their boundary. What stays open is the chain decimation: `stage4_chain_decimate::decimate_patch_chains_441` decimates arrangement polylines by forward §4.3.4 where the paper inserts by parameter-domain midpoint subdivision, the `0`-operand-vertex closed-loop `point_cmp` start sample, and `N105` class-(b) elision) | §4.4.1 polyline chain decimation (formerly also the #169 P3b inc-4c Stage-4 post-merge fan re-CDT + seam-order canonicalization) |
 | N59 | RESOLVED 2026-08-24 (same-session fix; P5 convention) | §4.5.3 reversal sweep covered TYPED chains only — pair-relocated (untyped) chains never swept; fixed by the pair-site arm (spec `yang_453_pair_chain_reversal.md`), R0028+R0025 convert, R0032 advances to a NotSupported boundary |
@@ -180,7 +180,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N78 | RESOLVED (2026-10-03 night, P0020; the edge-pinch arm reads its §0a certificate at Stage-4 ENTRY only, always-on since the two-gate corpus proof 324C/0W/22E/5EE/0T over 351 — its `YANG_EDGE_PINCH_ENTRY_ONLY=0|off` kill switch deleted 2026-10-16; the §4.5.3 collapse still minting an over-2 edge is its second remediation, no customer) | the edge-pinch split ran at a second site where the pinch was Stage 4's own (§N78 below) |
 | N79 | RESOLVED (2026-10-04, `error_oct4.waffle`) | Stage 0 welded a near-coplanar pair's VERTICES onto the shared plane but left face B's stored plane and rim circle on its own (row added 2026-10-17, matrix L-3) |
 | N80 | OPEN (2026-10-16, matrix O-1; 2026-10-27: I1 plumbing, pre-I3 cost measurement, and I3a full-arrangement primitives landed; 2026-10-28/30: I3b customer #3 `b2_pipe::s_bend` `17/17` green under reproducible uncommitted I3b trial after Step 1 `N81` decimation/seam-merge re-site; I3b `boolean_once` flip gated on F2 `N2` Fig. 11(a) + pre-CDT 2D relabelling) | Inside/outside classification runs BEFORE §4.3 optimization and §4.4.1 updating, on the raw arrangement — the paper trims both meshes, then classifies (`:574-579`) |
-| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed at Stage 5, after the update, by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED, so nothing runs between the class merge and the §4.5.3 sweep); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
+| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED; since 2026-11-29 the removal at the model tolerance is made in Stage 4 right after the class merge, ahead of the sweep and the update, N56 — so between the relocation and the §4.5.3 sweep run §4.3.3's two removals and nothing else); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
 | N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2; 2026-11-28: a mint carries no plane data to Stage 4 — the collapse that read it is deleted, N112 — and reaches it as one of a set of positions) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
 | N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
@@ -4338,6 +4338,45 @@ this entry now carry §4-I8 containment: `subres` since KV15b I1c (P0060,
 2026-10-13), `coincident` (= N47's weld) since 2026-10-16 — see N47's
 amendment (P0048 CONVERTED).
 
+**Amendment 2026-11-29 (roadmap F2, the Stage-4 sub-step split; spec
+`yang_f2_fig11b_cdt_input_merge.md` §8.16).** `subres` is the one pass of
+this entry left (`coincident` is deleted, N47 RESOLVED), and it ran at
+Stage 5: after the §4.5.3 sweep and after the §4.4.1 update, where the
+paper removes such a point "during optimization" (`:535-536`). It is now
+made in Stage 4, right after the same-point class merge
+(`stage4_correct/collapse.rs` `remove_model_tolerance_curve_points`, which
+reads the curves from the mesh), for every build that enters Stage 4. The
+pairs, the band and the containment rule are unchanged.
+
+Measured in one binary with a temporary switch (deleted), one line per
+removal: on the corpus the Stage-5 call took 254 pairs in builds with a
+curved intersection and 28 in builds whose intersection curves are all
+lines. At the Stage-4 site the collapse takes 284: 30 more in eight cases
+(R0070 14, R0095 5, R0091 3, P0017 2, P0020 2, R0019 2, P0047 1, R0061 1)
+— pairs within the band when the relocation is done and gone by Stage 5 —
+and five for five in P0007, two of them other pairs. There the §4.5.3 sweep
+removes a reversed point beside a corner, which joins the corner to the
+next two points of the curve (5.310e-8 and 9.796e-8 from it); Stage 5 took
+both into the corner. Stage 4 reads the curve before that edge exists,
+merges the two points with each other (4.486e-8), and the one left stays
+9.796e-8 from the corner. No paper step removes a point after §4.5.3 for
+being close; P0007's result is the same. The landed code's gates: `cargo test
+-p yang-rs` 1,548 passed (4 new, `tests_unit/s433_model_tolerance_removal.rs`);
+corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical; rotation
+sweep 1,386 OK / 102 ERR / 8 DIFF with no status moved and 11 lines
+differing in hash only (P0007 ×5, R0095 ×5, R0070 ×1); seed 6 189C / 9E /
+2T with no document changing category or signature; rewrite tier and
+always-on harness (689 passed) green.
+
+Two things stay open under this entry. *The band:* the owner's ruling of
+2026-11-25 reads "too close" as one point within roundoff
+(`TAU_WORK·(1+scale)`); `TAU_MODEL·(1+scale)` is wider and unsigned. *The
+builds with no optimization:* a build whose intersection curves are all
+exact lines enters neither Stage 4 nor the construct pass, and its removal
+(28 on the corpus: F0069, F0072, R0012, R0098, P0060, R0076, R0081) is
+still made at the Stage-5 driver — a removal the paper's optimization does
+not hold, since these points are not optimized.
+
 ### N57 — #178 sub-resolution coplanar-gap STOP: two DISTINCT parallel cross planes inside the detection band reject loudly (C0111/C0113 silent dissolve → typed ERROR; corpus 0 WRONG)
 
 **State:** DELEGATED (re-graded 2026-10-14; A15.7 — a P5 self-sign certifies safety, not faithfulness) — self-signed under the P5 solo-operator convention
@@ -4526,7 +4565,7 @@ such points because they are built by parameter-domain subdivision
 (`:579-583`), and its input edges are never split by a ruled-out mesh
 crossing.
 
-**2026-10-28 / 2026-10-30 update (Roadmap F2 / N81, N105) — `stage5_chain_decimate` deleted, re-sited into §4.4.1 (`stage4_chain_decimate::decimate_patch_chains_441`), and switched to forward §4.3.4 endpoint subdivision.** Post-emission B-Rep polyline decimation (`crates/yang-rs/src/stage5_chain_decimate.rs`, called after `emit_topology` at `stage5_topology.rs:6796`) mutated emitted B-Rep loops without updating `mesh.tris`, applied §4.3.4 in reverse by greedy triple-drop (never re-checking the kept chord against earlier dropped samples, so output depended on walk direction), and ordered closed runs from `min(u32 vertex index)`, shifting compact vertex-index parity under full-arrangement numbering (`N80` I3b). Replaced by `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441` (called at `stage5_topology.rs:1037` immediately before `emit_topology`), returning `Result<DecimateStats, YangError>`:
+**2026-10-28 / 2026-10-30 update (Roadmap F2 / N81, N105) — `stage5_chain_decimate` deleted, re-sited into §4.4.1 (`stage4_chain_decimate::decimate_patch_chains_441`), and switched to forward §4.3.4 endpoint subdivision.** Post-emission B-Rep polyline decimation (`crates/yang-rs/src/stage5_chain_decimate.rs`, called after `emit_topology` at `stage5_topology.rs:6796`) mutated emitted B-Rep loops without updating `mesh.tris`, applied §4.3.4 in reverse by greedy triple-drop (never re-checking the kept chord against earlier dropped samples, so output depended on walk direction), and ordered closed runs from `min(u32 vertex index)`, shifting compact vertex-index parity under full-arrangement numbering (`N80` I3b). Replaced by `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441` (called at `stage5_topology.rs:1036` immediately before `emit_topology`), returning `Result<DecimateStats, YangError>`:
 - **Forward §4.3.4 (`kept_positions`, `:575-593`):** starts from the run's endpoints `[0, n - 1]` and recursively subdivides at `m = (i + j) / 2` whenever `l = |p_i - p_j| >= d_p·10³` or any interior sample `k ∈ (i, j)` violates `h(p_i, p_k, p_j) < d_p·10²` or `α(p_i, p_k, p_j) < π/18` (`TAU_WORK` collinearity on class-(b) straight operand-edge runs, ledgered separately as **N105**). Open-chain kept subsets are strictly independent of walk direction (`s434_chain_decimate::forward_434_open_chain_is_independent_of_walk_direction`).
 - **Closed-chain anchoring & stated world-frame residue:** closed runs containing one or more surviving authored operand `BRepVertex`es split at all such geometric anchors (`closed_chain_decimates_with_operand_anchor_and_unanchored_antipode`). Only closed runs with `0` surviving operand `BRepVertex`es pick their initial anchor sample `s_0` by `point_cmp` (`(x, y, z)` lexicographic minimum) plus its farthest-chord antipode `s_far` — deterministic and vertex-renumbering-invariant (`closed_chain_is_invariant_under_vertex_renumbering`), with world-frame rotation dependence openly stated as open debt until parameter-domain §4.3.4 construction replaces arrangement-polyline decimation.
 - **Conformal patch rebuild & loud invariants:** touched patches rebuild fan-locally (`rebuild_decimated_patch_fans`, `refill_fan_hole_seeded` on a `SurfaceChart::new_local` chart: plane, cylinder, cone, torus) or, where that is not certified, by the whole-patch CDT on the patch's parameter-domain chart (`stage4_construct::rebuild_patch_domain`, every surface — N122; 2026-11-20), updating `mesh.tris`, `TriangleAttributionMap`, and `TriangleSideLabelMap` in lockstep. The `Surface::Sphere` skip is retired with it (2026-11-20): a sphere patch reaches the whole-patch rebuild like any other, and declines only as that rebuild does — a pole on its boundary (`DegenerateOnCycle`) or the d(T) budget (N106). Corpus held, no category move, geometry moved on R0019 and R0081 only; the whole-patch fallback ran 63 times in 15 cases (19 rebuilt, 36 refused by the d(T) budget, 6 not certified, 2 crossing cycles; 7 of them torus patches, none sphere). Named census fields on `DecimateStats` (`declined_loop_floor`, `declined_discontinuous_patch`, `declined_patch_rebuild`, `skipped_discontinuous_loops`) count every non-fatal decline, while broken invariants (`PatchPartitionMismatch`, `UnclassifiedCycleEdge`, `FixpointStall`, `BoundaryLeak`, `BatchWritebackFailed`) fail loudly via `YangError::Stage4ChainDecimateFailed` (`s434_chain_decimate`, `13/13` unit pins).
@@ -7451,7 +7490,7 @@ CDT update after 1D §4.3/§4.5.3 polyline cleanup, retiring pre-CDT 2D
 `boolean_once` flip; see `specs/yang_442_classify_after_update.md` §3(d)).
 
 **Progress (2026-10-28 / 2026-10-30) — Stage-5 polyline chain decimation re-sited into §4.4.1 (`stage4_chain_decimate`, forward §4.3.4), operand-anchored `stage5_seam_merge` made vertex-index-free, bundled Stage-1/`kernel-v2` chart edits dropped, class-(b) elision ledgered (`N105`), and retained index rule (open debt) recorded on `0`-operand-vertex closed intersection circles (`R0021`).**
-1. `crates/yang-rs/src/stage5_chain_decimate.rs` is deleted and replaced by `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441` (called at `stage5_topology.rs:1037` before `emit_topology`), applying §4.3.4 (`refs/text/yang2025_hybrid_boolean.txt:575-593`) **forward** from chain endpoints (`kept_positions`: `l = |p_a - p_b| < d_p·10³` and every interior sample `k ∈ (i, j)` within `h < d_p·10²`, `α < π/18` on class-(a) intersection runs, or `TAU_WORK·(1+scale)` collinearity on class-(b) straight operand-edge runs ledgered as **N105**). Open-chain decimation is independent of walk direction; closed runs split at surviving authored operand `BRepVertex`es when present, retaining a world-frame `point_cmp` start-sample tie-breaker (+ farthest-chord antipode) as open debt only on `0`-operand-vertex closed loops. `Surface::Sphere` patches have no `SurfaceChart` (`4.4-09`) and are counted under `DecimateStats::declined_sphere_unsupported` without decimating (a stated regression vs deleted `stage5_chain_decimate.rs`); non-fatal declines are counted on `DecimateStats` while invariant violations raise `YangError::Stage4ChainDecimateFailed` (`s434_chain_decimate` `13/13` pins; **N58** reopened 2026-10-30 so `repair_fan_cluster`'s reverse triple-drop and `decimate_patch_chains_441`'s decimation-vs-insertion / sphere / `point_cmp` residues are tracked honestly).
+1. `crates/yang-rs/src/stage5_chain_decimate.rs` is deleted and replaced by `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441` (called at `stage5_topology.rs:1036` before `emit_topology`), applying §4.3.4 (`refs/text/yang2025_hybrid_boolean.txt:575-593`) **forward** from chain endpoints (`kept_positions`: `l = |p_a - p_b| < d_p·10³` and every interior sample `k ∈ (i, j)` within `h < d_p·10²`, `α < π/18` on class-(a) intersection runs, or `TAU_WORK·(1+scale)` collinearity on class-(b) straight operand-edge runs ledgered as **N105**). Open-chain decimation is independent of walk direction; closed runs split at surviving authored operand `BRepVertex`es when present, retaining a world-frame `point_cmp` start-sample tie-breaker (+ farthest-chord antipode) as open debt only on `0`-operand-vertex closed loops. `Surface::Sphere` patches have no `SurfaceChart` (`4.4-09`) and are counted under `DecimateStats::declined_sphere_unsupported` without decimating (a stated regression vs deleted `stage5_chain_decimate.rs`); non-fatal declines are counted on `DecimateStats` while invariant violations raise `YangError::Stage4ChainDecimateFailed` (`s434_chain_decimate` `13/13` pins; **N58** reopened 2026-10-30 so `repair_fan_cluster`'s reverse triple-drop and `decimate_patch_chains_441`'s decimation-vs-insertion / sphere / `point_cmp` residues are tracked honestly).
 2. `merge_conic_seam_runs_with_operand_verts` (`crates/yang-rs/src/stage5_seam_merge.rs`) preserves operand `BRepVertex` seam anchors when `>= 2` operand vertices lie on a conic (`b2_pipe::s_bend`'s 4-arc `SeamForm` torus rims and `R0021`'s 4-arc top cap) and anchors single-seam-foot (`1`-operand-vertex) closed `2π` rims at that exact operand vertex oriented by `conic_param` (`signed < 0.0`), with open runs oriented by `point_cmp` (`stage5_seam_merge` 12/12 active pins including `open_run_piece_boundaries_are_invariant_under_vertex_renumbering`, `closed_ring_preserves_operand_seam_anchor_across_vertex_permutations`, and `closed_single_anchor_ring_is_invariant_under_vertex_permutation`). Previously bundled edits in `stage1_tessellate.rs` (`open_curved_arc_twin_maps`) and `kernel-v2` `sphere.rs` were reverted to `main` (zero customers across `yang-rs`, `kernel-v2`, `b2_pipe`, and the 374-case corpus). By contrast, `kernel-v2` `developable.rs:471` IS required by `boolean_chains::curved_holed_lateral_reentry` (reverting `developable.rs` fails `v1 = 8.877923989677653, v2 = 8.698015991659124`, `|v1 - v2 - 0.18| = 9.20e-5 > 1e-9` because `outer_loop` vs `inner_loops` flips on the untouched holed cylinder wall when the decimated window loop ties the 4-arc rims; `b2_pipe` alone passed `17/17` without it): updated 2026-10-30 to use `Result` throughout (loud Pass-1 errors on `Curve::Circle`, `< 2` edges, and on-axis vertices — zero silent `None` fallback), accurate off-axis comment, and red-first unit pin `pinched_ring_patch_tests::holed_barrel_unroll_is_invariant_under_loop_swap_and_rejects_circle_loudly`.
 3. **Retained index rule, open debt on unanchored (`0`-operand-vertex) closed intersection circle phase (`R0021`):** there is no runtime STOP here — `canonical_closed_chain` (`stage5_seam_merge.rs:548`) retains the `u32` `min_by_key` index rule on freshly minted closed intersection circles carrying zero operand `BRepVertex`es (`#[ignore]`d pin `closed_unanchored_ring_is_invariant_under_vertex_permutation`). Replacing `min_by_key` by 3D `point_cmp` on `R0021` Op 2's closed cylinder×plane circle (`chain 23`, 24 chords, no operand vertex) rotates its 4 quarter-arc split points off `v77`, leaving geometric volume unchanged to `< 1 ppm` (`1.162219e-3 → 1.162220e-3`) while shrinking `volume_oracle_doc`'s XY-grid `actual.residual` (`1.50e-9 → 1.74e-10`) and tightening `band` (`8.55e-5 → 8.005e-5`) below `composed`'s fixed `-85 ppm` `RenderMesh` chord-sagitta deficit (`rel = 8.489e-5 > band = 8.005e-5`, `SUPPORTED_CORRECT → SUPPORTED_WRONG`; documented in `docs/yang_tail_triage.md` §"2026-10-28 / 2026-10-30 (Roadmap F2 Step 1 / N81 measurement)"). `R0021` passes today by noise (`8.489e-5` vs `band 8.55e-5`); it is the `volume_composition` chord-sagitta deficit oracle that needs adjudicating (not tuned for). `merge_conic_seam_runs` itself remains in §4.4.2 output restoration (`N60`), and `N81` stays **OPEN** for pre-CDT 2D relabelling, §4.3 optimization order, and construct/fold-merge consolidation.
 
@@ -7561,7 +7600,7 @@ switches are deleted):
   same-point classes take those now, read along the intersection loop
   (N55, amendment 2026-11-28; spec §8.12). The other 6 (P0007, P0017) are
   1e-8 to 1e-7 apart, the band of N47; the weld's call after the sweep,
-  which took them next, is deleted too (N47 RESOLVED) and the Stage-5
+  which took them next, is deleted too (N47 RESOLVED) and the
   sub-resolution collapse takes the segment between them (N56).
 - *The beyond-corner collapse is deleted (N112 RESOLVED).* 427 of its 454
   corpus collapses took a point of the mesh intersection that was past the
@@ -7570,7 +7609,16 @@ switches are deleted):
   failure the §4.5.2 loop refines (P0005). Off, no corpus result and no
   rotation-sweep status moved.
 
-Nothing runs between the class merge and the §4.5.3 sweep.
+- *The removal at the model tolerance is made in optimization (N56,
+  2026-11-29).* The sub-resolution collapse ran at Stage 5, after the sweep
+  and after the update. For a build that enters Stage 4 it now runs right
+  after the class merge (`remove_model_tolerance_curve_points`); corpus
+  `results.json` byte-identical and no rotation-sweep status moved (spec
+  `yang_f2_fig11b_cdt_input_merge.md` §8.16).
+
+Between the relocation and the §4.5.3 sweep run §4.3.3's two removals — the
+same-point class merge and the removal at the model tolerance — and nothing
+else.
 
 **State: OPEN** (found 2026-10-16; polyline decimation re-sited 2026-10-28 and switched to forward §4.3.4 2026-10-30).
 
@@ -7744,7 +7792,7 @@ the second strategy" (`:653-657`) — §4.5.2 refinement.
 **Implementation.** `solve_crease_transit` (`stage4_boundary_curve.rs:1560`,
 from the Stage-4 triple block `stage4_correct.rs:10498`) truncates at C_b and
 re-solves the triple on the neighbour; `corner_transit_apply`
-(`stage4_correct.rs:4844`, `stage4_transit.rs` `classify` / `walk_corridor`)
+(`stage4_correct.rs:4868`, `stage4_transit.rs` `classify` / `walk_corridor`)
 transits ACROSS the model corner — "Yang Fig-13(c)'s declined case, made
 deterministic" (`stage4_transit.rs:20-23`). Both run before any bound test,
 so §4.5.1's selector is bypassed (matrix 4.5.1-13), and the transit's
@@ -7824,9 +7872,9 @@ crossed) and the P0008 chord split. State unchanged: OPEN.
 
 Each is OPEN, each small; recorded together so none is invisible.
 
-1. **`collapse_subtauwork_mesh_edges`** (`stage4_correct/collapse.rs:953`,
-   the #194 collapse; called `stage4_correct.rs:5240` before the
-   watertightness gate and `stage5_topology.rs:983` after KV15b) merges ANY
+1. **`collapse_subtauwork_mesh_edges`** (`stage4_correct/collapse.rs:1007`,
+   the #194 collapse; called `stage4_correct.rs:5257` before the
+   watertightness gate and `stage5_topology.rs:982` after KV15b) merges ANY
    mesh edge shorter than `TAU_WORK·(1 + scale)` — closest paper statement
    §4.4.1(b) merge (`:560-566`). (matrix §4.3 "code with no paper row",
    `s43 F6`.)
@@ -9260,7 +9308,7 @@ Neither §4.3.4 (`:575-593`) nor §4.4.1 (`:546-572`) defines a collinearity
 decimation pass on straight operand boundary edges.
 
 **What the code does.** In `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441`
-(called at `stage5_topology.rs:1037` before `emit_topology`; re-sited
+(called at `stage5_topology.rs:1036` before `emit_topology`; re-sited
 2026-10-28/30 from deleted `stage5_chain_decimate.rs`), non-intersection
 patch-boundary `LineSegment` runs (`RunKey::Line`, no `intersection_curves`
 entry on the undirected edge) undergo forward endpoint subdivision under a

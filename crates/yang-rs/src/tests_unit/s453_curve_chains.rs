@@ -24,7 +24,10 @@ fn on(input: InputId, face: u32) -> Option<TriangleAttribution> {
 /// 0–3 (at the heights `ys`). A's patch is a fan from vertex 4, B's a fan
 /// from vertex 5. With `fold`, A holds a second triangle on the same side of
 /// edge 1–2 (apex 6), so its boundary is not a loop.
-fn crossing(ys: [f64; 4], fold: bool) -> (Mesh, Vec<Option<TriangleAttribution>>, BRep, BRep) {
+pub(super) fn crossing(
+    ys: [f64; 4],
+    fold: bool,
+) -> (Mesh, Vec<Option<TriangleAttribution>>, BRep, BRep) {
     let mut verts: Vec<Point3> = ys.iter().map(|&y| p(0.0, y, 0.0)).collect();
     verts.extend([p(1.0, 1.5, 0.0), p(0.0, 1.5, 1.0), p(-1.0, 1.5, 0.0)]);
     let mut tris = vec![[0, 1, 4], [1, 2, 4], [2, 3, 4]];

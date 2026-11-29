@@ -157,13 +157,16 @@ like this. the fixes must be principled. the principles are the paper."*
   operand) holds both — §4.3.3's "another point on the same loop"
   (`stage4_fig11b::same_point_classes`). The weld that used to take those
   pairs is deleted altogether (N47 resolved): points wider apart than the
-  same-point band and closer than the model tolerance are removed at
-  Stage 5 by the sub-resolution collapse alone (N56). Do not add a
-  position-only weld back. Two vertices of one LINE-pinch point (the entry split's per-sheet
+  same-point band and closer than the model tolerance are removed by the
+  sub-resolution collapse alone (N56), in Stage 4 right after the first
+  class merge (`remove_model_tolerance_curve_points`); a build with no
+  curved intersection never enters Stage 4 and has it at the Stage-5
+  driver. Do not add a position-only weld back. Two vertices of one LINE-pinch point (the entry split's per-sheet
   copies, `pinch_sheets`) are never put in one class: the loop passes that
   point once per sheet. Read what a pass takes pair by pair (`taken` lines
-  of `YANG_FIG11B_CENSUS`) before proposing to retire it. Nothing runs
-  between the class merge and the §4.5.3 sweep; do not add a pass there.
+  of `YANG_FIG11B_CENSUS`) before proposing to retire it. Between the
+  relocation and the §4.5.3 sweep run those two removals and nothing else;
+  do not add a pass there.
 - **The Stage-4 ENTRY pinch split separates line pinches only.** A vertex is
   split there only when one of its edges holds four triangles; a point pinch
   (two closed fans at one vertex) stays one vertex through Stage 4 and is

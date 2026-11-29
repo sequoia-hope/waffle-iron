@@ -916,22 +916,17 @@ pub(crate) fn reconstruct_topology_stage4(
         }
     }
 
-    // KV15b (spec `kv15b_mint_site_subresolution_collapse`): emission
-    // hygiene — collapse sub-`TAU_MODEL` intersection segments so the
-    // emitted B-Rep never carries a sub-resolution twin pair (I5). Runs on
-    // EVERY path (the R0076 minting subtract is all-planar, so the Stage-4
-    // §4.4.1(b) merge above never sees it). Byte-identical no-op when no
-    // such segment exists (B6).
+    // Yang §4.3.3 (`:535-536`) at the model tolerance `TAU_MODEL·(1+scale)`
+    // (spec `kv15b_mint_site_subresolution_collapse`, ledger N56): a point of
+    // an intersection curve closer than that to the next one is removed, so
+    // the emitted B-Rep never carries a sub-resolution twin pair (I5). A
+    // build that enters Stage 4 has made this removal there, in optimization,
+    // ahead of §4.5.3 and of the §4.4.1 update. A build whose intersection
+    // curves are all exact lines has no optimization and no update (the R0076
+    // minting subtract is all-planar): its removal is made here. Byte-
+    // identical no-op when no such segment exists (B6).
     {
-        // #169 N56: the KV15b sub-resolution collapse is a COMPLIANT always-on
-        // Yang §4.3 operation ("remove a point too close to another on the same
-        // loop") — it collapses an intersection-curve segment below the
-        // scale-relative model-coincidence resolution (both endpoints on the
-        // curve ⇒ faithful redundant-sample removal). Retightened from the
-        // absolute floor and un-gated (was `weld_enabled("subres")`); recovers
-        // R0076/R0088/F0078/F0079/F0084, 0 WRONG. Byte-identical no-op when no
-        // such segment exists (B6).
-        let kv15b_collapsed = {
+        let kv15b_collapsed = !has_conic && {
             let mut attr_vec = std::mem::take(&mut attribution.attributions);
             let c = collapse_subresolution_intersection_segments_with_bounds(
                 mesh,
@@ -946,6 +941,10 @@ pub(crate) fn reconstruct_topology_stage4(
             attribution.attributions = attr_vec;
             c
         };
+        crate::repair_census::log(
+            "s433_model_tolerance_removal_s5",
+            usize::from(kv15b_collapsed),
+        );
         if kv15b_collapsed {
             let remap = compact_unreferenced_verts_with_bounds(
                 mesh,

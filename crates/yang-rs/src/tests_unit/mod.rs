@@ -60,6 +60,7 @@ mod s1_strip_seam_crossing;
 mod s422_gauss_map;
 mod s432_cone_section_step;
 mod s433_generator_stage0;
+mod s433_model_tolerance_removal;
 mod s433_tangent_relocation;
 mod s434_chain_decimate;
 mod s434_output_restore;

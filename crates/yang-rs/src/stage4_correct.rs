@@ -4748,6 +4748,30 @@ fn stage4_relocate_and_correct_inner(
             }
         }
     }
+    // Yang §4.3.3 again (`:535-536`), at the model tolerance: a point of an
+    // intersection curve closer than `TAU_MODEL·(1+scale)` to the next one is
+    // removed here, in optimization, so §4.5.3 and the §4.4.1 update read the
+    // curve without it (ledger N56; the band itself is unsigned).
+    match remove_model_tolerance_curve_points(
+        mesh,
+        &mut attr_vec,
+        &mut side_labels.labels,
+        &mut tri_bounds.bounds,
+        a,
+        b,
+        full_arrangement,
+        Some(&mut *tangential_verts),
+        Some(&mut *vertex_params),
+    ) {
+        Ok(any) => {
+            crate::repair_census::log("s433_model_tolerance_removal_s4", usize::from(any));
+            collapsed_any |= any;
+        }
+        Err(e) => {
+            attribution.attributions = attr_vec;
+            return Err(e);
+        }
+    }
     // A relocated vertex that converged onto a Stage-1 minted junction is one
     // point of the loop with it and is in the mint's class above, whether or
     // not a mesh edge joins the two (§4.3.3, `:535-536`). A relocated point
@@ -4844,13 +4868,6 @@ fn stage4_relocate_and_correct_inner(
     star_probe("after-3c-merge", mesh, attribution);
     nonmanifold_edge_census("after-3c-merge", mesh, attribution);
     coincident_vertex_census("after-3c-merge", mesh);
-    // Points closer than the model tolerance `TAU_MODEL·(1+scale)` and wider
-    // than the same-point band are not removed in Stage 4: the Stage-5
-    // sub-resolution collapse takes the segment between them
-    // (`collapse_subresolution_intersection_segments`, ledger N56). The weld
-    // that took them here as well (N47) is deleted — with it off, every
-    // corpus result and every rotation-sweep line was the same.
-
     // Phase 2b increment 0 (print-only, `YANG_441_UPDATE_CENSUS`): the
     // §4.4.1 per-patch update's outcome at its planned site — after the §4.3
     // dedups, before the unzip / validation repairs.

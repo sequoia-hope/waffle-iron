@@ -1,6 +1,6 @@
 # F2 — the Fig. 11(b) merge as input of the §4.4.1 update's CDT
 
-Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. **The beyond-corner trim is DELETED (§8.15, N112 RESOLVED): nothing runs between the class merge and the §4.5.3 sweep.** Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
+Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. **The beyond-corner trim is DELETED (§8.15, N112 RESOLVED). The removal at the model tolerance is made in Stage 4, right after the class merge and ahead of the §4.5.3 sweep (§8.16); its band is unsigned (N56).** Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
 F2, item "The Fig. 11(b) merge carries the paper's threshold". Ledger: N55
 (the merge), N89 item 7 (threshold), N89 item 1 (the sub-τ collapse).
 Matrix: rows 4.4-13, 4.3-17; finding 5.
@@ -1161,3 +1161,73 @@ sweep. A step that leaves its face is read after Stage 4 by the T2
 certificate and goes to the §4.5.2 loop (N65, N66); making that the
 paper's collection during optimization (`:652-656`) and the Case-IV
 rule-out are F3's.
+
+### 8.16 The removal at the model tolerance moved into optimization (landed 2026-11-29)
+
+§4.3.3 (`:535-536`): "During optimization, we remove a point if it is too
+close to another point on the same loop." Two passes are this sentence: the
+same-point class merge, at roundoff (the ruled threshold, §1), and the
+sub-resolution collapse at the model tolerance `TAU_MODEL·(1+scale)` (N56,
+unsigned), which ran at Stage 5 — after the §4.5.3 sweep and after the
+§4.4.1 update. This section moves the second to the first one's place. It
+does not touch the band.
+
+**Method.** One release binary with a temporary switch (deleted) ran the
+collapse at Stage 5 as before, at both sites, or in Stage 4 only, and
+printed each removal with its site. Counts are sums over every Stage-4 run
+of a case, the natural-density runs the §4.5.2 loop discards included.
+
+| corpus removals | at Stage 5, as before | at both sites | in Stage 4 only (landed) |
+|---|---|---|---|
+| builds with a curved intersection, in Stage 4 | — | 284 (18 cases) | 284 |
+| builds with a curved intersection, at Stage 5 | 254 (14 cases) | 1 (P0007) | — |
+| builds whose intersection curves are all lines, at Stage 5 | 28 (7 cases) | 28 | 28 |
+| corpus `results.json` | — | byte-identical | byte-identical |
+| rotation sweep, lines whose status moves | — | 0 | 0 |
+| rotation sweep, lines differing in hash only | — | 6 (R0095 ×5, R0070 ×1) | 11 (those, and P0007 ×5) |
+
+**What the Stage-4 site takes that Stage 5 did not.** 30 removals in eight
+cases (R0070 14, R0095 5, R0091 3, P0017 2, P0020 2, R0019 2, P0047 1,
+R0061 1), and one in P0007 (8.518e-8): pairs that are within the band when
+the relocation is done and are gone by Stage 5. Whether a pair was in a run the loop discards or was
+taken by a §4.5.3 removal first was not read pair by pair; the emitted
+B-Rep differs in R0095 and R0070 only (hash; status, mesh size and
+geometry distance the same).
+
+**What Stage 5 took that the Stage-4 site does not.** Two pairs, both in
+P0007 (five removals at either site, three of them the same). The §4.5.3
+sweep removes a reversed point beside a corner, and that joins the corner
+to the next two points of the curve, 5.310e-8 and 9.796e-8 from it; Stage 5
+took both into the corner. Stage 4 reads the curve before that edge exists:
+it merges the two points with each other (4.486e-8), and the one left is
+9.796e-8 from the corner when Stage 5 comes. No step of the paper removes a
+point after §4.5.3 for being close; the pair stays, and P0007's result is
+the same (its hash differs, unmoved and under each of the four motions).
+
+**Builds with no optimization.** A build whose intersection curves are all
+exact lines enters neither Stage 4 nor the construct pass (`has_conic`,
+`stage5_topology.rs`), so it has no relocation, no sweep and no update for
+the removal to be ahead of. Its 28 corpus removals (F0069 8, F0072 8,
+R0012 4, R0098 3, P0060 2, R0076 2, R0081 1) are made at the driver, as
+before.
+
+**Landed** (kernel of this commit against §8.15's):
+`remove_model_tolerance_curve_points` reads the curves from the mesh
+(`curve_chains`) and is called in Stage 4 right after the same-point merge;
+the Stage-5 call runs only for a build that did not enter Stage 4.
+| | §8.15 | now |
+|---|---|---|
+| `cargo test -p yang-rs` | 1,544 passed | 1,548 passed (4 new) |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same; `results.json` byte-identical |
+| rotation sweep, 1,870 lines | 1,386 OK / 102 ERR / 8 DIFF | the same counts, no status moves; 11 lines differ in hash only (P0007 ×5, R0095 ×5, R0070 ×1) |
+| prospector seed 6 | 189C / 9E / 2T | the same; no document changes category or signature |
+
+Rewrite tier and always-on harness (689 passed) green; WASM rebuilt.
+`YANG_REPAIR_CENSUS` counts the removal per site
+(`s433_model_tolerance_removal_s4`, `_s5`).
+
+**What it leaves.** The band. "Too close" is ruled as one point within
+roundoff (§1); the removal at `TAU_MODEL·(1+scale)` is wider and unsigned
+(N56, DELEGATED). With both removals at one site, what the wider band is
+needed for can be measured by switching it off there. The lines-only
+builds' removal is not an optimization step of the paper's.

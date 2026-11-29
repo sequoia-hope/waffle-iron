@@ -891,6 +891,60 @@ pub(crate) fn collapse_subresolution_intersection_segments_with_bounds(
     )
 }
 
+/// Yang §4.3.3 (`refs/text/yang2025_hybrid_boolean.txt:535-536`): "During
+/// optimization, we remove a point if it is too close to another point on
+/// the same loop." This is that removal at the model tolerance
+/// `TAU_MODEL·(1+scale)`, made in Stage 4 as soon as the relocation is done
+/// and the points that are one point within roundoff are merged — ahead of
+/// the §4.5.3 sweep and of the §4.4.1 update, which both read the curves
+/// without the removed point.
+///
+/// The curves are read from the mesh as it stands
+/// ([`super::reversal::curve_chains`]); the pairs and the containment rule
+/// are [`collapse_subresolution_intersection_segments_ex_with_bounds`]'s. An
+/// error is the chain reading's own, the one the sweep would stop on next.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn remove_model_tolerance_curve_points(
+    mesh: &mut Mesh,
+    attribution: &mut Vec<Option<TriangleAttribution>>,
+    side_labels: &mut Vec<TriangleSideLabel>,
+    tri_bounds: &mut Vec<f64>,
+    a: &BRep,
+    b: &BRep,
+    full_arrangement: bool,
+    tangential_verts: Option<&mut std::collections::BTreeSet<u32>>,
+    vertex_params: Option<&mut crate::param_surface::carried::VertexParamMap>,
+) -> Result<bool, YangError> {
+    let map = TriangleAttributionMap {
+        attributions: std::mem::take(attribution),
+    };
+    let sl_map = TriangleSideLabelMap {
+        labels: if full_arrangement {
+            std::mem::take(side_labels)
+        } else {
+            Vec::new()
+        },
+    };
+    let read = super::reversal::curve_chains(mesh, &map, full_arrangement.then_some(&sl_map), a, b);
+    *attribution = map.attributions;
+    if full_arrangement {
+        *side_labels = sl_map.labels;
+    }
+    let curves = read?.curves;
+    Ok(collapse_subresolution_intersection_segments_ex_with_bounds(
+        mesh,
+        attribution,
+        side_labels,
+        tri_bounds,
+        &curves,
+        a,
+        b,
+        full_arrangement,
+        tangential_verts,
+        vertex_params,
+    ))
+}
+
 #[allow(clippy::too_many_arguments, dead_code)]
 pub(crate) fn collapse_subresolution_intersection_segments_ex(
     mesh: &mut Mesh,
