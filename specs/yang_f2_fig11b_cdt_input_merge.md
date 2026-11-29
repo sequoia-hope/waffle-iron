@@ -1,6 +1,6 @@
 # F2 — the Fig. 11(b) merge as input of the §4.4.1 update's CDT
 
-Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. **The beyond-corner trim is DELETED (§8.15, N112 RESOLVED). The removal at the model tolerance is made in Stage 4, right after the class merge and ahead of the §4.5.3 sweep (§8.16); its band is unsigned (N56).** Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
+Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. **The beyond-corner trim is DELETED (§8.15, N112 RESOLVED). The removal at the model tolerance is made in Stage 4, right after the class merge and ahead of the §4.5.3 sweep (§8.16); its band is unsigned (N56) and measured (§8.17): off, P0007 is WRONG and three cases stop loudly.** Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
 F2, item "The Fig. 11(b) merge carries the paper's threshold". Ledger: N55
 (the merge), N89 item 7 (threshold), N89 item 1 (the sub-τ collapse).
 Matrix: rows 4.4-13, 4.3-17; finding 5.
@@ -1231,3 +1231,58 @@ roundoff (§1); the removal at `TAU_MODEL·(1+scale)` is wider and unsigned
 (N56, DELEGATED). With both removals at one site, what the wider band is
 needed for can be measured by switching it off there. The lines-only
 builds' removal is not an optimization step of the paper's.
+
+### 8.17 The band of the removal at the model tolerance, measured (2026-11-29; nothing landed)
+
+**Method.** One release binary of §8.16's kernel with a temporary switch
+(deleted): the removal at `TAU_MODEL·(1+scale)` on as landed, off for the
+builds that enter Stage 4, or off for every build. One line per removal.
+
+**What it takes.** 312 corpus removals in 25 cases (284 in Stage 4, 28 at
+the Stage-5 driver). 275 join two points that carry the same two surfaces,
+37 join a two-surface point and a three-surface corner (the corner's
+position is kept). By distance: 1 in
+the 1e-10 decade, 17 in 1e-9, 263 in 1e-8, 28 in 1e-7, 3 above (cases far
+from the origin, where `1+scale` widens the band); none is within the
+same-point band.
+
+| the removal | `cargo test -p yang-rs` | corpus | rotation sweep |
+|---|---|---|---|
+| on (landed) | 1,548 passed | 360C / 0W / 9E / 5EE / 0T | 1,386 OK / 102 ERR / 8 DIFF |
+| off where Stage 4 runs | 1,548 passed | 356C / **1W** / 12E / 5EE / 0T | 1,377 OK / 111 ERR / 8 DIFF; two reference builds more in error |
+| off everywhere | 1,548 passed | the same file as the row above | not run |
+
+The four corpus cases, with the removal off:
+
+- **P0007 — WRONG.** The body is emitted; 112 of its 38,734 render
+  triangles are degenerate (`no_degenerate_triangles`). All four of its
+  motions stop loudly.
+- **P0005, R0085 — ERROR**, kernel-v2 `TessellationFailed`, "patch triangle
+  collapsed at render precision". P0005 fails under all four motions too,
+  R0085 under the one motion that passed (its other three stop already).
+- **R0019 — ERROR**, kernel-v2 `TessellationFailed`, "patch triangle below
+  render resolution (area < 1e-12, height < 4 f32 ulps)". Its five sweep
+  lines hold with other hashes; why the sweep's build of it passes was not
+  read.
+
+No kernel test reads the removal's effect on a whole build: the suite is
+the same with it off.
+
+**The lines-only builds.** With the removal off for them as well the corpus
+file is byte-identical to the row above: their 28 removals (F0069, F0072,
+R0012, R0098, P0060, R0076, R0081) change no corpus result. That is not a
+"no customer" finding — the rotation sweep and seed 6 were not run in that
+mode.
+
+**What the paper gives.** §4.3.3 does not say how close is "too close"
+(`:535-536`). §5 says "The distance tolerance in our paper is uniformly set
+to d_p and is specified as 10⁻⁷ in our experiments" (`:743-745`), and d_p is
+where both optimizations stop (`:535-537`): two points of one curve closer
+than d_p are not told apart by the optimization that placed them.
+`TAU_MODEL` is 1e-7, and §4.3.4's bounds already read d_p as
+`TAU_MODEL·(1+scale)` (N58). Read that way the band is the paper's own
+tolerance and not a second, wider threshold beside the ruled one; the
+ruling of 2026-11-25 (§1) was made on Fig. 11(b)'s "too close", the merge
+"to improve the mesh quality" (`:562-563`). This reading is the owner's to
+sign (N56).
+
