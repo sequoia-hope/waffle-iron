@@ -341,8 +341,11 @@ copies of the owner edge (per-loop fan-out, proven by the P3a fixtures).
   moved×minted survivor pin and the minted×minted loudness pin); fmt +
   clippy clean; WASM bundle rebuilt. Gate-ON: R0061 ERROR (loud,
   next-layer), F0082 ERROR (unchanged, inc-4b's target).
-- **inc-4b — beyond-corner conformal trim. SHIPPED always-on (2026-07-19);
-  "greens F0082" REFUTED by measurement — F0082 is a deeper class (below).**
+- **inc-4b — beyond-corner conformal trim. DELETED 2026-11-28 (ledger N112
+  RESOLVED, with `PierceProvenance`, `MintProvenance` and
+  `resolve_trim_beyond`). The text below is the record of what shipped
+  2026-07-19; "greens F0082" REFUTED by measurement — F0082 is a deeper
+  class (below).**
   Premises measured on live F0082 via `YANG_P3B_TRIM_PROBE`: the phantom
   (mesh v917, moved) IS mesh-edge-adjacent to the mint (v919) at d=2.76e-3,
   beyond the wall by 1.29e-3.

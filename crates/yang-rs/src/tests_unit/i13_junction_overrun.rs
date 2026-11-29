@@ -413,7 +413,7 @@ fn n89_item3_sweep_visits_and_corrects_all_hyperbola_prism_cone_loop() {
     use crate::brep::TriangleSideLabel;
     use crate::stage4_correct::{compute_phase_a, sweep_reversed_intersections};
     use crate::{InputId, Mesh, TriangleAttribution, TriangleAttributionMap};
-    use std::collections::{BTreeMap, HashSet};
+    use std::collections::HashSet;
 
     let a = vertical_unit_slope_cone_brep();
     let b = planes_carrier_brep(&[
@@ -536,7 +536,7 @@ fn n89_item3_sweep_visits_and_corrects_all_hyperbola_prism_cone_loop() {
         0.1,
         &HashSet::new(),
         &entry_pos,
-        &BTreeMap::new(),
+        &std::collections::BTreeSet::new(),
         false,
         None,
     )
@@ -583,7 +583,7 @@ fn n89_item3_sweep_visits_and_corrects_all_parabola_lens_loop() {
     use crate::brep::TriangleSideLabel;
     use crate::stage4_correct::{compute_phase_a, sweep_reversed_intersections};
     use crate::{InputId, Mesh, TriangleAttribution, TriangleAttributionMap};
-    use std::collections::{BTreeMap, HashSet};
+    use std::collections::HashSet;
 
     let a = vertical_unit_slope_cone_brep();
     let s2_inv = std::f64::consts::FRAC_1_SQRT_2;
@@ -668,7 +668,7 @@ fn n89_item3_sweep_visits_and_corrects_all_parabola_lens_loop() {
         0.2,
         &HashSet::new(),
         &entry_pos,
-        &BTreeMap::new(),
+        &std::collections::BTreeSet::new(),
         false,
         None,
     )

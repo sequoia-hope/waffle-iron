@@ -506,8 +506,8 @@ fn smoke_corpus_boundary_categories() {
         // mints the cone-rim × plane junction on the revolve's rim polyline
         // only, so the arrangement mints its own crossing an ULP-twin away
         // (2.4e-13 at magnitude 2.3e3); the twin, relocated onto the
-        // hyperbola, must collapse INTO the mint at the §4.3 moved×minted
-        // weld — which knows mints by bit-key, and the rim-junction path
+        // hyperbola, must be merged INTO the mint by the same-point class
+        // merge — which knows mints by bit-key, and the rim-junction path
         // never registered its points (`minted_junction_keys`; spec
         // `yang_rim_junction_insertion` "Mint registration"). The case was
         // CORRECT only while the best-effort float parse left the twin

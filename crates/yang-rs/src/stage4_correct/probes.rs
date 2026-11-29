@@ -150,27 +150,6 @@ pub(crate) fn nonmanifold_edge_census(
     });
 }
 
-/// Same census over a raw per-triangle attribution slice — the shape the
-/// Stage-4 interior passes carry (`attr_vec`), so the four passes between
-/// `after-reloc` and `before-3c-merge` can each be checkpointed (P0020's
-/// bisect, 2026-10-03). Byte-identical when `YANG_NM_EDGE_PROBE` is unset.
-pub(crate) fn nonmanifold_edge_census_attrs(
-    tag: &str,
-    mesh: &crate::Mesh,
-    attrs: &[Option<TriangleAttribution>],
-) {
-    if std::env::var_os("YANG_NM_EDGE_PROBE").is_none() {
-        return;
-    }
-    nonmanifold_edge_census_with(tag, mesh, &|t| {
-        attrs
-            .get(t as usize)
-            .copied()
-            .flatten()
-            .map(|a| (a.input, a.face))
-    });
-}
-
 pub(crate) fn nonmanifold_edge_census_with(
     tag: &str,
     mesh: &crate::Mesh,

@@ -95,8 +95,10 @@ like this. the fixes must be principled. the principles are the paper."*
   (`YANG_NM_EDGE_PROBE=1` prints the over-covered edges after each Stage-4
   pass). `repair_fan_cluster`'s folds on P0020 were absent after relocation
   and made by the beyond-corner trim's index-rewriting merges (152 merges,
-  three folds, 2026-11-24, ledger N58): the answer was the update replacing
-  lapping triangles by the CDT of their boundary, not a second repair.
+  three folds, 2026-11-24, ledger N58). The trim is deleted (2026-11-28,
+  N112): 427 of its 454 corpus collapses took points of the intersection
+  that were never out of their face. Count what a pass takes by KIND before
+  reading its name as its customer.
 - **The d(T) budget refuses a part as it refuses the whole patch.** A local
   rebuild of triangles that lap over each other cannot be held to
   `min(old max, d_ε)`: the triangles it replaces certify nothing. Carry the
@@ -159,8 +161,9 @@ like this. the fixes must be principled. the principles are the paper."*
   Stage 5 by the sub-resolution collapse alone (N56). Do not add a
   position-only weld back. Two vertices of one LINE-pinch point (the entry split's per-sheet
   copies, `pinch_sheets`) are never put in one class: the loop passes that
-  point once per sheet. Read what a pass takes pair by pair (`taken`,
-  `pass-took` lines of `YANG_FIG11B_CENSUS`) before proposing to retire it.
+  point once per sheet. Read what a pass takes pair by pair (`taken` lines
+  of `YANG_FIG11B_CENSUS`) before proposing to retire it. Nothing runs
+  between the class merge and the §4.5.3 sweep; do not add a pass there.
 - **The Stage-4 ENTRY pinch split separates line pinches only.** A vertex is
   split there only when one of its edges holds four triangles; a point pinch
   (two closed fans at one vertex) stays one vertex through Stage 4 and is

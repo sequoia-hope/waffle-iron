@@ -73,8 +73,7 @@ fn wrap(mut t: f64) -> f64 {
 }
 
 /// A support plane in normalized Hesse form: `sd(p) = n·p + d`, `n` the
-/// unit OUTWARD normal of the solid that owns the face (the inc-4b
-/// [`crate::boolean::junction`] convention).
+/// unit OUTWARD normal of the solid that owns the face.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EnvPlane {
     /// Unit outward normal.

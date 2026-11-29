@@ -32,7 +32,7 @@ pub(crate) fn sweep_reversed_intersections(
     d_eps: f64,
     moved: &std::collections::HashSet<u32>,
     entry_pos: &[[f64; 3]],
-    minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
+    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     full_arrangement: bool,
     mut tangential_verts: Option<&mut std::collections::BTreeSet<u32>>,
 ) -> Result<bool, YangError> {
@@ -103,7 +103,7 @@ pub(crate) fn sweep_reversed_intersections(
                 .iter()
                 .enumerate()
                 .filter(|(_, p)| {
-                    minted_junction_keys.contains_key(&[
+                    minted_junction_keys.contains(&[
                         p.x().to_bits(),
                         p.y().to_bits(),
                         p.z().to_bits(),

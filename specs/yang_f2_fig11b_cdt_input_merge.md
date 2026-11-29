@@ -1,6 +1,6 @@
 # F2 — the Fig. 11(b) merge as input of the §4.4.1 update's CDT
 
-Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
+Status: increment 0 DONE, increment 1 landed with it (2026-11-25); §8 (2026-11-26): the classes sorted by paper statement; the line pinch RULED (§8.3) and read per sheet by the harness; **increment 2a LANDED (§8.6): the N55 scan is deleted and the classes are merged in its place, all at once**; increment 3 (the sub-τ collapse re-censused) is recorded with it. Increment 4 (the classes merged ahead of the §4.5.3 sweep) is MEASURED and not landed (§8.7): it moves one case, P0053, to a loud ERROR that the next sub-step of the Stage-4 split answers. **The beyond-corner trim is DELETED (§8.15, N112 RESOLVED): nothing runs between the class merge and the §4.5.3 sweep.** Then 2b (the classes as the update's CDT input, with N106). Roadmap: `docs/yang_faithfulness_roadmap.md`
 F2, item "The Fig. 11(b) merge carries the paper's threshold". Ledger: N55
 (the merge), N89 item 7 (threshold), N89 item 1 (the sub-τ collapse).
 Matrix: rows 4.4-13, 4.3-17; finding 5.
@@ -1080,3 +1080,84 @@ during optimization (N56, N81). The owner's ruling of 2026-11-25 reads "too
 close" as the same point within roundoff and leaves a wider threshold to a
 later, separately measured increment; the sub-resolution collapse is that
 wider threshold as it stands today.
+
+### 8.15 The beyond-corner trim retired (landed 2026-11-28)
+
+The trim was the one pass left between the class merge and the §4.5.3
+sweep, and the item was to make it the paper's out-of-domain rule-out
+(§4.3.3, `:528-532`). Read take by take, it was not a rule-out.
+
+**Method.** A print-only census in the kernel of §8.14 (deleted) printed,
+for every collapse the trim made, whether the vertex was past the mint's
+plane before its relocation and whether its relocation step crossed a
+crease of a face it carries (`boundary_crease_crossed`, the test of the
+T2 certificate). Then the trim was limited to the second kind, and switched
+off, in one binary (switches deleted).
+
+| what the trim took, corpus | collapses | cases |
+|---|---|---|
+| a vertex past the mint's plane before it was relocated | 427 | P0020 271, P0053 123, P0044 14, P0058 8, P0029 3, P0047 2, P0052 2, P0055 2, P0051, P0054 one each |
+| a vertex its relocation step carried past the plane (every one a crease-crossing step) | 27 | R0061 19, P0005 5, P0055, P0057, R0016 one each |
+
+The first row is points of the mesh intersection. In P0020, P0053 and
+P0044 all 408 carry the face of the plane they lie on: read on P0020, `v280`
+carries cylinder A2 and plane B86 and lies on their curve between the mints
+on creases B85/B86 and B86/B87 — inside its face on both operands. The trim
+collapsed it onto a mint because its verdict, resolved from the pierce-time
+convexity and the boolean operation, allowed a collapse past that mint's
+other plane. Why the verdict allowed it there was not read; the paper has
+no step that reads the operation.
+
+| | trim on | limited to the second row | off |
+|---|---|---|---|
+| corpus `results.json` | — | byte-identical | byte-identical |
+| rotation sweep, 1,870 lines | 1,386 OK / 102 ERR / 8 DIFF | no status moves; 10 lines differ in hash | no status moves; 15 lines differ in hash, mesh or geometry distance (P0005, P0020, P0058, five each) |
+
+**Who takes the second row.** The paper's own steps.
+
+- R0061 (19): the §4.5.3 sweep makes 32 removals for 13. A point its step
+  carried past a junction along the curve is a reversed point of its chain
+  (`:746-751`).
+- P0005 (5): the natural density records a failure (a degenerate triangle,
+  `RelocationDiverged`), the first refinement fails again and the §4.5.2
+  loop adopts at the second (`YANG_452_PROBE`); 4 sweep calls for 2, 16
+  removals for 0, 5.0 s for 4.1 s.
+- P0057 (1): the boundary certificate reads the step in the natural run
+  (T2: `v22 left B:5 across edge 29`) and the §4.5.2 loop adopts at its
+  first refinement, as it did before for another reason (an over-covered
+  edge the trim left).
+- R0016: 4 removals for 3. P0055 builds without a failure and with the same
+  sweep removals; what takes its one point was not read.
+
+P0020's natural run records one failure for two: the non-manifold mesh it
+stopped on with the trim (13 over-covered edges) was made by the trim, and
+the region the loop refines is 6 faces of B for 34.
+
+**Landed** (kernel of this commit against §8.14's): `trim_beyond_corner_phantoms*`
+and its call are deleted, with the per-mint plane data only it read
+(`PierceProvenance`, `MintProvenance`, `resolve_trim_beyond`,
+`owner_trim_planes`); the Stage-1 mints reach Stage 4 as a set of
+positions. Its 10 unit tests are deleted with it
+(`tests_unit/p3b_beyond_corner_trim.rs`). Ledger N112 RESOLVED (debt 75).
+
+| | §8.14 | now |
+|---|---|---|
+| `cargo test -p yang-rs` | 1,554 passed | 1,544 passed (the 10 deleted) |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same; `results.json` byte-identical |
+| rotation sweep, 1,870 lines | 1,386 OK / 102 ERR / 8 DIFF | the same counts, no status moves; 15 lines differ in hash, mesh or geometry distance |
+| §4.5.3 removals, corpus / sweep | 2,412 / 12,091 | 2,453 / 12,274 |
+| prospector seed 6 | 189C / 9E / 2T | the same; no document changes category or signature |
+
+**The folds.** The lapping triangles `rebuild_patch_folds` replaced inside the update
+(ledger N2, 2026-11-24) were the trim's. On the kernel before, the part rebuild ran on P0020 unmoved and under each
+of the four rigid motions, and was refused once on R0050 under one motion
+(a natural run the loop discards). Now it rebuilds nothing on the corpus or
+the rotation sweep; R0050's refusal is unchanged. `rebuild_patch_folds` has
+no customer on those two nets (seed 6 was not censused); retiring it is its
+own increment.
+
+**What it leaves.** Nothing runs between the class merge and the §4.5.3
+sweep. A step that leaves its face is read after Stage 4 by the T2
+certificate and goes to the §4.5.2 loop (N65, N66); making that the
+paper's collection during optimization (`:652-656`) and the Case-IV
+rule-out are F3's.

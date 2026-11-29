@@ -125,7 +125,7 @@ fn the_sweep_corrects_a_reversal_on_a_patch_whose_boundary_is_not_a_loop() {
         1.0,
         &HashSet::new(),
         &entry_pos,
-        &BTreeMap::new(),
+        &std::collections::BTreeSet::new(),
         false,
         None,
     )
@@ -327,7 +327,7 @@ fn the_next_point_of_a_reversal_is_the_next_one_along_the_tangent() {
         1.0,
         &HashSet::new(),
         &entry_pos,
-        &BTreeMap::new(),
+        &std::collections::BTreeSet::new(),
         false,
         None,
     )

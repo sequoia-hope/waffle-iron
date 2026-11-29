@@ -1073,7 +1073,7 @@ pub(crate) fn stage4_relocate_and_correct(
     vertex_params: &mut crate::param_surface::carried::VertexParamMap,
     a: &BRep,
     b: &BRep,
-    minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
+    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
 ) -> Result<(Vec<(u32, f64)>, bool), YangError> {
     let mut dummy_tv = std::collections::BTreeSet::new();
@@ -1101,7 +1101,7 @@ pub(crate) fn stage4_relocate_and_correct_ex(
     vertex_params: &mut crate::param_surface::carried::VertexParamMap,
     a: &BRep,
     b: &BRep,
-    minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
+    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
     full_arrangement: bool,
     tangential_verts: &mut std::collections::BTreeSet<u32>,
@@ -1364,7 +1364,7 @@ fn stage4_relocate_and_correct_inner(
     vertex_params: &mut crate::param_surface::carried::VertexParamMap,
     a: &BRep,
     b: &BRep,
-    minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
+    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
     pinch_sheets: &std::collections::BTreeMap<u32, u32>,
     full_arrangement: bool,
@@ -4715,7 +4715,7 @@ fn stage4_relocate_and_correct_inner(
     // outranks every relocated point ([`reversal::merge_rank`]).
     let same_point_rank = |mesh: &Mesh, v: u32| -> u8 {
         let p = mesh.verts[v as usize];
-        if minted_junction_keys.contains_key(&[p.x().to_bits(), p.y().to_bits(), p.z().to_bits()]) {
+        if minted_junction_keys.contains(&[p.x().to_bits(), p.y().to_bits(), p.z().to_bits()]) {
             3
         } else {
             reversal::merge_rank(&junction_verts, &conic_endpoint, v)
@@ -4748,154 +4748,14 @@ fn stage4_relocate_and_correct_inner(
             }
         }
     }
-    // `YANG_FIG11B_CENSUS` (print-only): how many vertices each pass between
-    // the class merge above and the §4.5.3 sweep still takes.
-    let live_verts = |mesh: &Mesh| -> usize {
-        if !crate::stage4_fig11b::census_on() {
-            return 0;
-        }
-        let mut seen: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-        for t in &mesh.tris {
-            seen.extend(t.iter().copied());
-        }
-        seen.len()
-    };
-    let took = |pass: &str, before: usize, after: usize| {
-        if crate::stage4_fig11b::census_on() && before != after {
-            crate::stage4_fig11b::log(&format!("pass-took\tpass={pass}\tn={}", before - after));
-        }
-    };
     // A relocated vertex that converged onto a Stage-1 minted junction is one
     // point of the loop with it and is in the mint's class above, whether or
-    // not a mesh edge joins the two (§4.3.3, `:535-536`). What is left here
-    // is the beyond-corner trim (N112).
-    let probe_minted_verts: HashSet<u32> = if std::env::var_os("YANG_P3B_FOLD_PROBE").is_some() {
-        mesh.verts
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| {
-                minted_junction_keys.contains_key(&[
-                    p.x().to_bits(),
-                    p.y().to_bits(),
-                    p.z().to_bits(),
-                ])
-            })
-            .map(|(v, _)| v as u32)
-            .collect()
-    } else {
-        HashSet::new()
-    };
-    // Fold probe (read-only, `YANG_P3B_FOLD_PROBE=x,y,z,r`): dump the local
-    // triangle complex near a point BEFORE the moved×minted weld and AFTER
-    // the trim — how the stacked collapses restructure the corner fan (the
-    // lapping triangles the §4.4.1 update then replaces).
-    let fold_probe = |tag: &str,
-                      mesh: &Mesh,
-                      attr: &[Option<TriangleAttribution>],
-                      minted_verts: &HashSet<u32>| {
-        let Ok(spec) = std::env::var("YANG_P3B_FOLD_PROBE") else {
-            return;
-        };
-        let parts: Vec<f64> = spec.split(',').filter_map(|s| s.parse().ok()).collect();
-        let [px, py, pz, pr] = parts.as_slice() else {
-            return;
-        };
-        let near = |v: u32| {
-            let p = mesh.verts[v as usize].as_array();
-            ((p[0] - px).powi(2) + (p[1] - py).powi(2) + (p[2] - pz).powi(2)).sqrt() <= *pr
-        };
-        for (t, tri) in mesh.tris.iter().enumerate() {
-            if !tri.iter().any(|&v| near(v)) {
-                continue;
-            }
-            let flags: Vec<String> = tri
-                .iter()
-                .map(|&v| {
-                    let mut s = format!("v{v}");
-                    if minted_verts.contains(&v) {
-                        s.push('M');
-                    } else if moved.contains(&v) {
-                        s.push('m');
-                    }
-                    s
-                })
-                .collect();
-            eprintln!(
-                "[p3b-fold {tag}] tri {t} {} att={:?} coords {:?}",
-                flags.join(","),
-                attr.get(t).copied().flatten().map(|a| (a.input, a.face)),
-                tri.iter()
-                    .map(|&v| mesh.verts[v as usize])
-                    .collect::<Vec<_>>()
-            );
-        }
-    };
-    fold_probe("pre", mesh, &attr_vec, &probe_minted_verts);
-    if !minted_junction_keys.is_empty() {
-        // P3b inc-4b: beyond-corner conformal trim (band→corridor
-        // beyond-corner phantoms — F0082's 2.76e-3). Mint vertex ids are
-        // resolved here WITH provenance: the class merge above may have
-        // collapsed vertices, but mint coordinates are never mutated.
-        let minted_prov: std::collections::BTreeMap<u32, crate::boolean::MintProvenance> = mesh
-            .verts
-            .iter()
-            .enumerate()
-            .filter_map(|(v, p)| {
-                minted_junction_keys
-                    .get(&[p.x().to_bits(), p.y().to_bits(), p.z().to_bits()])
-                    .map(|prov| (v as u32, *prov))
-            })
-            .collect();
-        // I1c census (probe-only): the TF-8 anchor needs the IDENTITY of the
-        // overshot seam junctions at trim time — minted? moved? neither? —
-        // matched offline by position (ids differ across passes; mint
-        // coordinates never mutate).
-        if std::env::var_os("YANG_P3B_TRIM_PROBE").is_some() {
-            for (&v, prov) in &minted_prov {
-                let p = mesh.verts[v as usize];
-                eprintln!(
-                    "[p3b-minted] v{v} ({:.12}, {:.12}, {:.12}) planes trim_beyond=[{},{}]",
-                    p.x(),
-                    p.y(),
-                    p.z(),
-                    prov.owner_planes[0].trim_beyond,
-                    prov.owner_planes[1].trim_beyond,
-                );
-            }
-            for &v in &moved {
-                let p = mesh.verts[v as usize];
-                eprintln!(
-                    "[p3b-moved] v{v} ({:.12}, {:.12}, {:.12})",
-                    p.x(),
-                    p.y(),
-                    p.z()
-                );
-            }
-        }
-        let live_before_trim = live_verts(mesh);
-        if !minted_prov.is_empty()
-            && trim_beyond_corner_phantoms_ex_with_bounds(
-                mesh,
-                &mut attr_vec,
-                &mut side_labels.labels,
-                &mut tri_bounds.bounds,
-                &moved,
-                &minted_prov,
-                d_eps,
-                full_arrangement,
-                Some(tangential_verts),
-            )
-        {
-            collapsed_any = true;
-        }
-        took("beyond-corner-trim", live_before_trim, live_verts(mesh));
-        nonmanifold_edge_census_attrs("after-beyond-corner-trim", mesh, &attr_vec);
-        // The class merge and the trim rewrite indices: a vertex merged across its
-        // neighbours leaves triangles lapping over each other. The §4.4.1
-        // update replaces them by the CDT of their boundary
-        // (`stage4_construct::rebuild_patch_folds`).
-    }
-    fold_probe("post", mesh, &attr_vec, &probe_minted_verts);
+    // not a mesh edge joins the two (§4.3.3, `:535-536`). A relocated point
+    // that passed a junction along its curve is left to the paper's own
+    // steps: it is a reversed point of the §4.5.3 sweep below (`:746-751`),
+    // and one whose step left its face is a failure the §4.5.2 loop refines
+    // (`boundary_domain_postcondition`, `:652-656`). The beyond-corner trim
+    // that collapsed such points onto the mint here (N112) is deleted.
     s4_lap("before-453-sweep", mesh);
     crate::stage4_fig11b::census(
         "before-453-sweep",

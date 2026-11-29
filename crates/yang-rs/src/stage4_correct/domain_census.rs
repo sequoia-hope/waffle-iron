@@ -56,9 +56,8 @@ use super::*;
 /// This is a POSTCONDITION over the whole stage rather than a check at each
 /// arm: relocation happens at more than a dozen sites here plus
 /// `apply_boundary_relocations`, and every repair that might dissolve the
-/// configuration (the P3b beyond-corner trim, the collapsed-fan
-/// re-triangulation, the reversal sweep, the sub-feature merge) runs before the
-/// end. Only what SURVIVES all of them is a genuine domain violation.
+/// configuration (the same-point class merge, the reversal sweep) runs before
+/// the end. Only what SURVIVES all of them is a genuine domain violation.
 ///
 /// Gate `YANG_S4_CARRIER_DOMAIN`: unset = **ON** (STOP on the first violation,
 /// in deterministic vertex order); `0`/`off` = the dev A/B off-knob; `census` =

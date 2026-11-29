@@ -532,7 +532,7 @@ pub(crate) fn reconstruct_topology_stage4(
     a: &BRep,
     b: &BRep,
     op: BoolOp,
-    minted_junction_keys: &std::collections::BTreeMap<[u64; 3], crate::boolean::MintProvenance>,
+    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
 ) -> Result<ReconstructedTopology, YangError> {
     debug_assert_eq!(

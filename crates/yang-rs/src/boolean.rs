@@ -1104,14 +1104,11 @@ fn boolean_once_timed(
     // P3b inc-4a: bit-keys of every Stage-1 minted junction point actually
     // inserted by ANY Stage-1 mint mechanism below — the §4.3.3 generator
     // boost, the increment-2/4 rim-junction insertion and the P3a conformal
-    // junction sampling — mapped (inc-4b) to the mint's owner-edge trim
-    // provenance (default, i.e. no trim verdict, for rim mints). Threaded
-    // into Stage 4 so the §4.3 coincident weld can recognize a relocated
-    // vertex converging onto a minted junction (the moved×minted arm;
-    // survivor = the mint) and the beyond-corner trim can test the owner
-    // planes. Empty when no mint happened.
-    let mut minted_junction_keys: std::collections::BTreeMap<[u64; 3], MintProvenance> =
-        std::collections::BTreeMap::new();
+    // junction sampling. Threaded into Stages 4 and 5, which read a vertex
+    // at one of these positions as a Stage-1 minted junction. Empty when no
+    // mint happened.
+    let mut minted_junction_keys: std::collections::BTreeSet<[u64; 3]> =
+        std::collections::BTreeSet::new();
 
     // (−1) Yang §4.3.3 GENERATOR tangency, BEFORE Stage 0 (spec
     // `yang_433_tangent_point_mesh_update.md` §12). Two parallel-axis
@@ -1140,11 +1137,7 @@ fn boolean_once_timed(
             .chain(boost.face_b.values())
             .flatten()
         {
-            minted_junction_keys
-                .entry([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()])
-                .or_insert(MintProvenance {
-                    owner_planes: [MintTrimPlane::default(); 2],
-                });
+            minted_junction_keys.insert([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()]);
         }
         // §13: the crossing arm's rim-density demand and the §13.2
         // oblique-frame interior splices ride along as STANDING state
@@ -1235,22 +1228,16 @@ fn boolean_once_timed(
             // polyline with the partner facet an ULP-twin away (the §4a
             // record: "the inserted rim vertex ULP-twins the arrangement's
             // own crossing vertex"; R0017: 2.4e-13 at magnitude 2.3e3).
-            // Stage 4 relocates the twin onto the curve and the §4.3
-            // moved×minted weld collapses it INTO the mint (survivor = the
-            // mint, N54) — but only for mints it knows by bit-key. The P3a
+            // Stage 4 relocates the twin onto the curve and the same-point
+            // class merge joins it with the mint (survivor = the mint, N55)
+            // — but only for mints it knows by bit-key. The P3a
             // path registers its mints here; the rim-junction path did not,
             // so its twin survived as a zero-length mesh edge into the
             // §4.4.1(a) unzip (`degenerate_no_longedge`). Register every
             // inserted point (junctions and their §4b coaxial propagations
-            // alike — all exact ring samples, the P3a rim-mirror precedent)
-            // with default provenance: no trim verdict, the beyond-corner
-            // trim fails closed on them.
+            // alike — all exact ring samples, the P3a rim-mirror precedent).
             for p in map_a.values().chain(map_b.values()).flatten() {
-                minted_junction_keys
-                    .entry([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()])
-                    .or_insert(MintProvenance {
-                        owner_planes: [MintTrimPlane::default(); 2],
-                    });
+                minted_junction_keys.insert([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()]);
             }
             Some((
                 {
@@ -1327,11 +1314,7 @@ fn boolean_once_timed(
                 }
             }
             for p in &eip.mints {
-                minted_junction_keys
-                    .entry([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()])
-                    .or_insert(MintProvenance {
-                        owner_planes: [MintTrimPlane::default(); 2],
-                    });
+                minted_junction_keys.insert([p.x().to_bits(), p.y().to_bits(), p.z().to_bits()]);
             }
         }
         if jo.is_empty() && eip.is_empty() {
@@ -1382,22 +1365,11 @@ fn boolean_once_timed(
                 .chain(jo.rim_b.values())
             {
                 for p in pts {
-                    let key = [p.x().to_bits(), p.y().to_bits(), p.z().to_bits()];
-                    // inc-4b: resolve the pierce-time geometric verdicts into
-                    // zero-content flags for THIS op (see resolve_trim_beyond).
-                    let prov = match jo.provenance.get(&key) {
-                        Some(pp) => MintProvenance {
-                            owner_planes: pp.owner_planes.map(|pl| MintTrimPlane {
-                                n: pl.n,
-                                d: pl.d,
-                                trim_beyond: resolve_trim_beyond(op, pp.owner, pl.material_beyond),
-                            }),
-                        },
-                        None => MintProvenance {
-                            owner_planes: [MintTrimPlane::default(); 2],
-                        },
-                    };
-                    minted_junction_keys.insert(key, prov);
+                    minted_junction_keys.insert([
+                        p.x().to_bits(),
+                        p.y().to_bits(),
+                        p.z().to_bits(),
+                    ]);
                 }
             }
             Some((

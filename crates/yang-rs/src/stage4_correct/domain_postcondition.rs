@@ -279,8 +279,8 @@ pub(crate) fn relocation_domain_postcondition(
     // Census-only: the FACE-level picture the §4-I10 measurements need, built
     // ONCE (one pass over the triangles) rather than per query.
     //
-    // Two uses. (1) inc-4b's trim eligibility is `patches(v) subset-of
-    // patches(q)` — a collapse v -> q reroutes every patch incident to v onto q.
+    // Two uses. (1) The subset reading `patches(v) subset-of patches(q)` —
+    // a collapse v -> q reroutes every patch incident to v onto q.
     // (2) the paper's §4.5 strategy selector needs to walk the intersection
     // CURVE, and a vertex is on that curve exactly when its incident attributed
     // patches span BOTH inputs.

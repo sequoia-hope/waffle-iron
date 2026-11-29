@@ -180,8 +180,8 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N78 | RESOLVED (2026-10-03 night, P0020; the edge-pinch arm reads its §0a certificate at Stage-4 ENTRY only, always-on since the two-gate corpus proof 324C/0W/22E/5EE/0T over 351 — its `YANG_EDGE_PINCH_ENTRY_ONLY=0|off` kill switch deleted 2026-10-16; the §4.5.3 collapse still minting an over-2 edge is its second remediation, no customer) | the edge-pinch split ran at a second site where the pinch was Stage 4's own (§N78 below) |
 | N79 | RESOLVED (2026-10-04, `error_oct4.waffle`) | Stage 0 welded a near-coplanar pair's VERTICES onto the shared plane but left face B's stored plane and rim circle on its own (row added 2026-10-17, matrix L-3) |
 | N80 | OPEN (2026-10-16, matrix O-1; 2026-10-27: I1 plumbing, pre-I3 cost measurement, and I3a full-arrangement primitives landed; 2026-10-28/30: I3b customer #3 `b2_pipe::s_bend` `17/17` green under reproducible uncommitted I3b trial after Step 1 `N81` decimation/seam-merge re-site; I3b `boolean_once` flip gated on F2 `N2` Fig. 11(a) + pre-CDT 2D relabelling) | Inside/outside classification runs BEFORE §4.3 optimization and §4.4.1 updating, on the raw arrangement — the paper trims both meshes, then classifies (`:574-579`) |
-| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed at Stage 5, after the update, by the sub-resolution collapse alone, N56); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
-| N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
+| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed at Stage 5, after the update, by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED, so nothing runs between the class merge and the §4.5.3 sweep); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
+| N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2; 2026-11-28: a mint carries no plane data to Stage 4 — the collapse that read it is deleted, N112 — and reaches it as one of a set of positions) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
 | N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
 | N85 | OPEN (2026-10-16, matrix U-1; 2026-10-27: Step-1 census landed + Step-3 switch measured at `356C / 0W / 13E / 5EE / 0T`, stopped & reverted on 4 `SUPPORTED_CORRECT → ERROR` regressions `F0084, P0007, P0046, R0032` gated on F2/F3 + Stage-4 readback lockstep; spec `yang_41_deps_from_bbox.md`) | d_ε is scaled per operand by its circle-rim AABB, not the B-Rep model's AABB (`:391-395`) |
@@ -211,7 +211,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N109 | OPEN (2026-11-17; F5b, F2, F4) | Vertex parameter coordinates (F5a, `param_surface/carried.rs`) come from the closed-form inverse `AnalyticInverse::inverse` — Stage-1 and Stage-0 vertices on their faces, and every vertex Stage 4/5 moves or appends — not from Stage 1's sampled (u, v) (§4.1 `:371-374`); §4.2.3's barycentric step (`:510-519`) interpolates from them. Exact for the analytic instances; a B-spline has no closed-form inverse |
 | N110 | OPEN (2026-11-17; F3) | Stage 6 `envelope_prepass` (`stage5_envelope.rs`) classifies osculating cylinder bands by plane half-space signs, rewrites cycles without updating mesh triangles, and emits `env_extra_faces` no kept mesh patch produced (§4.4.2 `:583-596` finds faces from triangles only; §4.5.2/§4.5.4 refine instead) |
 | N111 | OPEN (2026-11-17; F2, F6) | `merge_same_plane_patches` also merges coaxial same-sense CYLINDER patches across original B-Rep edges by `TAU_WORK` geometry match (`SurfKey::Cyl`), dropping seam curves §4.4.2 keeps (`:586-590`) |
-| N112 | OPEN (2026-11-17; F2, F3) | `trim_beyond_corner_phantoms` (Stage 4) edge-collapses relocated vertices that overshot a corner onto Stage-1 minted junctions, instead of §4.3's domain rule-out or §4.5.2 refinement (`:528-532`, `:635-677`) |
+| N112 | **RESOLVED 2026-11-28** (the collapse DELETED, roadmap F2: 427 of its 454 corpus collapses took a point of the mesh intersection that was past the mint's plane before it was relocated — in the three largest cases a point of the curve inside its face, between two junctions — and its test read the boolean operation; the other 27 are steps that left their face, which the §4.5.3 sweep removes as reversed points or the §4.5.2 loop refines; with it off every corpus result and every rotation-sweep status is the same) | `trim_beyond_corner_phantoms` (Stage 4) edge-collapsed relocated vertices past a corner onto Stage-1 minted junctions, instead of §4.3's domain rule-out or §4.5.2 refinement (`:528-532`, `:635-677`) |
 | N113 | **RESOLVED 2026-11-21** (run absorption, group absorption and corner re-homing DELETED, roadmap F2: six measured builds applied them and each emits a bit-identical body without them) | `run_absorption_attempt` (Stage 5 fold-merge; I13d run / I13e group absorption, then `rehome_attempt`) rebuilt fans around boundary folds left by relocate-in-place; the paper updates each patch by one parameter-domain CDT (§4.4.1 `:557-563`) |
 | N114 | OPEN (2026-11-17; F2, F1, F7) | I6.5 collapsed-wedge dedup (`boolean.rs` `wedge_seen` / `wedge_reject_reason`) drops a duplicate welded post-flip triangle instead of `NonManifoldInput`; the paper has no post-keep dedup (F0016 depends on it with P3a on) |
 | N115 | OPEN (2026-11-17; F2, F6) | Stage 0 amendment-2 fold-revert (`stage0/mod.rs`, `nary.rs`, `settle_rim_chain_order`) moves exact on-curve mints back OFF the curve onto chords when a flip would invert an overlay triangle; §4.5.5 overlays before discretization (`:724-729`) |
@@ -225,7 +225,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
 
-**OPEN count (2026-11-28, later — N47 RESOLVED: the coincident relocated-vertex weld deleted, F2): 37 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 76 items of paper-compliance debt. Earlier 2026-11-28 (N121 RESOLVED: the PR-KV9 junction-twin collapse deleted, F2): 37 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 77 items of paper-compliance debt. Earlier 2026-11-21 (N113 RESOLVED: run absorption, group absorption and corner re-homing deleted, F2): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-18 (N122 ledgered: the §4.4.1 domain chart's seams, degenerate edges and Delaunay metric, F2 increment 2): 39 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 79 items of paper-compliance debt. Earlier 2026-11-17, later (N119–N121 ledgered: the I6.6 pleat cancellation, the KV10/KV15 post-Stage-2 near-welds, the PR-KV9 junction-twin collapse; N113, N116, N117 and N25 amended): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-17 (N110–N118 ledgered: nine live mechanisms the matrix re-audit found with no entry — the Stage-6 envelope prepass, the cylinder patch merge, two Stage-4/5 fold repairs, the I6.5 wedge dedup, four Stage-0 reconciliation passes): 35 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. Earlier 2026-11-17 (N109 ledgered: vertex parameter coordinates from a closed-form inverse, F5a increment 3): 26 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 66 items of paper-compliance debt. Earlier 2026-11-15 (N108 ledgered: a crossing disc pair has no §4.5.5 overlay): 25 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-11-14 (N107 ledgered with the T9 curve-domain certificate): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-11-13 (N87 RESOLVED, both transits deleted): 23 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-11-06 (F2 — N41 RESOLVED, its cancellation retired): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-31 (F2 Step 2 rework — N106 ledgered): 24 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-10-30 (F2 Step 1 review fixes — N58 reopened, N105 ledgered): 23 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-30 (N104 ledgered — the Stage-3 typing gap behind N100 item 3's three measured cases): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (F4 Step 3 — N92 RESOLVED; after user sign-offs N24 PERMANENT, N103 PROPOSED → OPEN): 20 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 61 items of paper-compliance debt. Earlier 2026-10-27 (after the user's sign-offs: N24 PERMANENT, N103 PROPOSED → OPEN): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (after N98 RESOLVED): 20 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after N103 ledgered): 21 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 64 items of paper-compliance debt (N103 is the coincident-cylinder Stage 0 — an existing extension of §4.5.5, newly ledgered, not new code). Earlier 2026-10-27 (after N99 RESOLVED): 21 standing (the 19 below + N98, N100) + 40 DELEGATED (N13, N15, N17, N99 RESOLVED) + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after the literature check): 22 standing (the 19 below + N98, N99, N100) + 40 DELEGATED (N13, N15, N17 RESOLVED) + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-27 (D14 reopened by the user): 19 standing (the 18 below + D14) + 43 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt (unchanged total; D14 moved DELEGATED → OPEN). At 2026-10-17: 18 standing (N2, N74; N62 and N68 reopened; N80–N93 from the compliance matrix) + 44 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Before the matrix catch-up:** 2 standing + 44 DELEGATED + 1 PROPOSED = 47 items of paper-compliance debt (re-graded 2026-10-14 under A15.7; the DELEGATED set is N5, N9–N47, N55–N57 and D14 — N62 RESOLVED 2026-10-14 by the one §4.5.2 loop; the PROPOSED one is N64).** Pre-2026-10-14 text of this line: **OPEN count: 2** (N78 RESOLVED 2026-10-03 night; N77 is TAKEN and RESOLVED-but-GATED 2026-10-03 night — P0019 component-wise seam anchoring, flip owes a corpus run; **N78 is TAKEN, added 2026-10-03 night-later** — the edge-pinch arm runs at a SECOND site where the pinch is Stage 4's own, not the arrangement's; remediation BUILT and GATED OFF (`YANG_EDGE_PINCH_ENTRY_ONLY=1`), P0020 and its lineage both convert, flip owes a corpus run; the next free number is **N79**. N77 reserved elsewhere. N76 is TAKEN and RESOLVED 2026-10-03 night; N69 RESOLVED-pending-corpus; N74, added 2026-10-03 night — the Stage-6 pinch-sheet emission gap, netted loud at the consumer; N68 RESOLVED 2026-10-03 late night; N2 — its remit includes the §4.5.4 removal half transferred from N6 at the 2026-07-17 user-ratified closure; N60 RESOLVED 2026-08-26 — and N67, added 2026-10-03 with its remediation tracked in `specs/yang_p0013_tip_land_under_the_chord.md` §4 P3). **N69 moved OPEN → RESOLVED-pending-corpus 2026-10-03 late** — the §5 ray-graze remediation is landed always-on; what is outstanding is its `full_corpus_categorized` proof, not the capability. Capability gaps that are roadmap milestones, not deviations: M8 coplanar residue (task #130), M5 degree-4 SSI, KV6 revolve tail, #137 grazing-corner epic.
+**OPEN count (2026-11-28, later still — N112 RESOLVED: the beyond-corner collapse deleted, F2): 36 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. Earlier 2026-11-28 (N47 RESOLVED: the coincident relocated-vertex weld deleted, F2): 37 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 76 items of paper-compliance debt. Earlier 2026-11-28 (N121 RESOLVED: the PR-KV9 junction-twin collapse deleted, F2): 37 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 77 items of paper-compliance debt. Earlier 2026-11-21 (N113 RESOLVED: run absorption, group absorption and corner re-homing deleted, F2): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-18 (N122 ledgered: the §4.4.1 domain chart's seams, degenerate edges and Delaunay metric, F2 increment 2): 39 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 79 items of paper-compliance debt. Earlier 2026-11-17, later (N119–N121 ledgered: the I6.6 pleat cancellation, the KV10/KV15 post-Stage-2 near-welds, the PR-KV9 junction-twin collapse; N113, N116, N117 and N25 amended): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-17 (N110–N118 ledgered: nine live mechanisms the matrix re-audit found with no entry — the Stage-6 envelope prepass, the cylinder patch merge, two Stage-4/5 fold repairs, the I6.5 wedge dedup, four Stage-0 reconciliation passes): 35 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. Earlier 2026-11-17 (N109 ledgered: vertex parameter coordinates from a closed-form inverse, F5a increment 3): 26 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 66 items of paper-compliance debt. Earlier 2026-11-15 (N108 ledgered: a crossing disc pair has no §4.5.5 overlay): 25 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-11-14 (N107 ledgered with the T9 curve-domain certificate): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-11-13 (N87 RESOLVED, both transits deleted): 23 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-11-06 (F2 — N41 RESOLVED, its cancellation retired): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-31 (F2 Step 2 rework — N106 ledgered): 24 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-10-30 (F2 Step 1 review fixes — N58 reopened, N105 ledgered): 23 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-30 (N104 ledgered — the Stage-3 typing gap behind N100 item 3's three measured cases): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (F4 Step 3 — N92 RESOLVED; after user sign-offs N24 PERMANENT, N103 PROPOSED → OPEN): 20 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 61 items of paper-compliance debt. Earlier 2026-10-27 (after the user's sign-offs: N24 PERMANENT, N103 PROPOSED → OPEN): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (after N98 RESOLVED): 20 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after N103 ledgered): 21 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 64 items of paper-compliance debt (N103 is the coincident-cylinder Stage 0 — an existing extension of §4.5.5, newly ledgered, not new code). Earlier 2026-10-27 (after N99 RESOLVED): 21 standing (the 19 below + N98, N100) + 40 DELEGATED (N13, N15, N17, N99 RESOLVED) + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after the literature check): 22 standing (the 19 below + N98, N99, N100) + 40 DELEGATED (N13, N15, N17 RESOLVED) + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-27 (D14 reopened by the user): 19 standing (the 18 below + D14) + 43 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt (unchanged total; D14 moved DELEGATED → OPEN). At 2026-10-17: 18 standing (N2, N74; N62 and N68 reopened; N80–N93 from the compliance matrix) + 44 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Before the matrix catch-up:** 2 standing + 44 DELEGATED + 1 PROPOSED = 47 items of paper-compliance debt (re-graded 2026-10-14 under A15.7; the DELEGATED set is N5, N9–N47, N55–N57 and D14 — N62 RESOLVED 2026-10-14 by the one §4.5.2 loop; the PROPOSED one is N64).** Pre-2026-10-14 text of this line: **OPEN count: 2** (N78 RESOLVED 2026-10-03 night; N77 is TAKEN and RESOLVED-but-GATED 2026-10-03 night — P0019 component-wise seam anchoring, flip owes a corpus run; **N78 is TAKEN, added 2026-10-03 night-later** — the edge-pinch arm runs at a SECOND site where the pinch is Stage 4's own, not the arrangement's; remediation BUILT and GATED OFF (`YANG_EDGE_PINCH_ENTRY_ONLY=1`), P0020 and its lineage both convert, flip owes a corpus run; the next free number is **N79**. N77 reserved elsewhere. N76 is TAKEN and RESOLVED 2026-10-03 night; N69 RESOLVED-pending-corpus; N74, added 2026-10-03 night — the Stage-6 pinch-sheet emission gap, netted loud at the consumer; N68 RESOLVED 2026-10-03 late night; N2 — its remit includes the §4.5.4 removal half transferred from N6 at the 2026-07-17 user-ratified closure; N60 RESOLVED 2026-08-26 — and N67, added 2026-10-03 with its remediation tracked in `specs/yang_p0013_tip_land_under_the_chord.md` §4 P3). **N69 moved OPEN → RESOLVED-pending-corpus 2026-10-03 late** — the §5 ray-graze remediation is landed always-on; what is outstanding is its `full_corpus_categorized` proof, not the capability. Capability gaps that are roadmap milestones, not deviations: M8 coplanar residue (task #130), M5 degree-4 SSI, KV6 revolve tail, #137 grazing-corner epic.
 
 ---
 
@@ -523,8 +523,8 @@ other are replaced inside the §4.4.1 update; `repair_fan_cluster` is
 DELETED (N58).**
 
 - **What a fold is.** Stage 4 merges curve points by rewriting indices
-  (`collapse_vertex`: the moved×mint weld, the beyond-corner trim N112, the
-  §4.5.3 sweep, the Fig. 11(b) merge). A merge that carries a vertex across
+  (`collapse_vertex`: the same-point class merge N55 and the §4.5.3 sweep).
+  A merge that carries a vertex across
   a neighbour it shares with the survivor leaves triangles lapping over
   each other: an edge more than two of one patch's triangles share. The
   patch's net directed boundary is still its boundary; only the
@@ -7563,6 +7563,14 @@ switches are deleted):
   1e-8 to 1e-7 apart, the band of N47; the weld's call after the sweep,
   which took them next, is deleted too (N47 RESOLVED) and the Stage-5
   sub-resolution collapse takes the segment between them (N56).
+- *The beyond-corner collapse is deleted (N112 RESOLVED).* 427 of its 454
+  corpus collapses took a point of the mesh intersection that was past the
+  mint's plane before it was relocated; the other 27 were steps that left
+  their face, and those are reversed points of the §4.5.3 sweep (R0061) or a
+  failure the §4.5.2 loop refines (P0005). Off, no corpus result and no
+  rotation-sweep status moved.
+
+Nothing runs between the class merge and the §4.5.3 sweep.
 
 **State: OPEN** (found 2026-10-16; polyline decimation re-sited 2026-10-28 and switched to forward §4.3.4 2026-10-30).
 
@@ -7736,7 +7744,7 @@ the second strategy" (`:653-657`) — §4.5.2 refinement.
 **Implementation.** `solve_crease_transit` (`stage4_boundary_curve.rs:1560`,
 from the Stage-4 triple block `stage4_correct.rs:10498`) truncates at C_b and
 re-solves the triple on the neighbour; `corner_transit_apply`
-(`stage4_correct.rs:4984`, `stage4_transit.rs` `classify` / `walk_corridor`)
+(`stage4_correct.rs:4844`, `stage4_transit.rs` `classify` / `walk_corridor`)
 transits ACROSS the model corner — "Yang Fig-13(c)'s declined case, made
 deterministic" (`stage4_transit.rs:20-23`). Both run before any bound test,
 so §4.5.1's selector is bypassed (matrix 4.5.1-13), and the transit's
@@ -7816,8 +7824,8 @@ crossed) and the P0008 chord split. State unchanged: OPEN.
 
 Each is OPEN, each small; recorded together so none is invisible.
 
-1. **`collapse_subtauwork_mesh_edges`** (`stage4_correct/collapse.rs:1126`,
-   the #194 collapse; called `stage4_correct.rs:5380` before the
+1. **`collapse_subtauwork_mesh_edges`** (`stage4_correct/collapse.rs:953`,
+   the #194 collapse; called `stage4_correct.rs:5240` before the
    watertightness gate and `stage5_topology.rs:983` after KV15b) merges ANY
    mesh edge shorter than `TAU_WORK·(1 + scale)` — closest paper statement
    §4.4.1(b) merge (`:560-566`). (matrix §4.3 "code with no paper row",
@@ -9861,29 +9869,81 @@ a recorded fast path with a pin. **State: OPEN** (found and built
 
 ### N112 — Stage-4 beyond-corner vertex collapse onto Stage-1 minted junctions (`trim_beyond_corner_phantoms`)
 
-**Amendment (2026-11-24).** `retriangulate_collapsed_fan_regions` is deleted
-(N58): the lapping triangles this collapse leaves are replaced inside the
-§4.4.1 update (N2). Measured on P0020 (the run the §4.5.2 loop adopts):
-152 collapses, 16 of them across a common neighbour of the point and the
-mint, three edges left over-covered on one cylinder patch. The collapse
-itself is unchanged and stays this entry's debt.
+**State:** RESOLVED 2026-11-28 — the collapse is deleted, with the per-mint
+plane data that only it read (`MintProvenance`, `PierceProvenance`,
+`resolve_trim_beyond`, `owner_trim_planes`): the Stage-1 mints reach Stage 4
+as a set of positions. It was OPEN from 2026-11-17 (named by the matrix
+re-audit's out-of-scope list) and never signed.
 
-**What it takes, read on P0005 (2026-11-28; spec `yang_f2_fig11b_cdt_input_merge.md` §8.12).** Beside the
-edge that joins two minted junctions along a face, the arrangement holds a
-second strand of the same curve: a lens of two triangles, four vertices.
-The relocation lands the lens's two tips on the two mints and its two
-middle vertices past the second mint, on the curve beyond the end of the
-face. The tips are §4.3.3's removal and are taken by the same-point
-classes (N55); the middle vertices are solutions outside one parameter
-domain and are what this collapse takes.
+**What it was.** Ahead of the §4.5.3 sweep, for each mesh edge joining a
+Stage-1 minted junction `m` and a relocated vertex `v` with
+`patches(v) ⊆ patches(m)`, `v` was edge-collapsed onto `m` when it lay
+beyond one of the mint's owner planes by more than `TAU_MODEL·(1+scale)`,
+on a second within `TAU_EVAL·(1+scale)`, inside the tangent-plane corridor
+of the face's d_ε, and a flag allowed it. The flag was resolved from the
+pierce-time convexity verdict **and the boolean operation**.
 
-**Paper.** §4.3.3 (`refs/text/yang2025_hybrid_boolean.txt:528-532`) rules out intersection points lacking valid solutions in both parametric domains, §4.5.1–§4.5.2 (`:635-657`, `:659-677`; Fig. 13 `:626-630`) routes corner-gliding boundary failures to local refinement, and §4.4.1 (`:557-564`) updates meshes by trimming and re-CDTing in parametric space.
+**Paper.** §4.3.3 (`refs/text/yang2025_hybrid_boolean.txt:528-532`) regards
+a point with no solution in one of the two parametric domains as a solving
+failure. §4.5 (`:652-656`) collects the pairs that cannot converge within
+their domains and repairs them across the boundary (§4.5.1, `:635-657`) or
+by local refinement (§4.5.2, `:659-677`). §4.5.3 (`:746-751`) removes the
+next point of a reversed one. None of these reads the boolean operation and
+none moves a point onto a junction.
 
-**What the code does.** Immediately before the §4.5.3 sweep (`stage4_correct.rs:4822-4844`), `trim_beyond_corner_phantoms_ex_with_bounds` (`stage4_correct/collapse.rs:598-721`) runs whenever Stage-1 pierce mints (`minted_prov`) are non-empty. Iterating to fixed point over mesh edges `(m, v)` joining a Stage-1 minted vertex `m` (`boolean/junction.rs:154-246`, `boolean.rs:1388-1402`) and a non-minted relocated vertex `v` whose patch set is a subset of `m`'s (`collapse.rs:649`), it collapses `v -> m` via `collapse_vertex_scoped_with_bounds` when some owner plane `k` has `trim_beyond == true` (`resolve_trim_beyond`), `d_i(pv) > TAU_MODEL*(1+scale)`, `|d_j(pv)| <= TAU_EVAL*(1+scale)`, and `dist <= tangent_plane_corridor(d_eps, d_i/dist)` (`:673-712`).
+**What it took** (2026-11-28, the kernel of c268f8ba, a print-only census
+since deleted). 454 collapses on the corpus, in 14 cases: P0020 271, P0053
+123, R0061 19, P0044 14, P0058 8, P0005 5, P0029 3, P0055 3, P0047 2,
+P0052 2, and one each in P0051, P0054, P0057 and R0016.
 
-**How it departs from the paper.** Instead of rejecting out-of-domain crossings during §4.3 optimization or sending corner overshoots to §4.5.2 local refinement, Stage 4 deletes overshot relocated samples by edge-collapsing them onto Stage-1 minted junctions prior to §4.5.3 and CDT, leaving triangles that lap over each other where a sample is carried across a neighbour it shares with the junction; the §4.4.1 update replaces them (N2, `rebuild_patch_folds`).
+| the vertex taken | collapses | what it is |
+|---|---|---|
+| past the mint's plane before it was relocated | 427 | A point of the mesh intersection, not a step that left its face. All 408 in P0020, P0053 and P0044 carry the face of the plane they lie on: a point of the curve inside its face, between two junctions (read on P0020 `v280`: on cylinder A2 and plane B86, between the mints on creases B85/B86 and B86/B87). 7 of the 427 carry no A face. Why the convexity verdict allowed the collapse at these was not read. |
+| carried past the plane by its relocation step | 27: R0061 19, P0005 5, P0055, P0057 and R0016 one each | A step that crossed a crease of its face (`boundary_crease_crossed`): the paper's point with no solution within its domain. On P0005 these are the two middle vertices of the lens beside the edge joining two mints (spec `yang_f2_fig11b_cdt_input_merge.md` §8.12), whose tips are the same-point classes' (N55). |
 
-**Remediation.** Roadmap F2 (`docs/yang_faithfulness_roadmap.md:196-252`): retire Stage-1 pierce mints (`N82`) and post-relocation Stage-4 collapse repairs (`N2`, `N81`) into unified §4.4.1 patch updating, paired with F3 §4.5.2 refinement on corner overshoots. **State: OPEN** (found 2026-11-17: the matrix re-audit's out-of-scope list named it; drafted by a read-only Gemini pass, checked against the code here).
+**Deleted, and who takes the 27.** With the collapse off in one binary the
+corpus `results.json` is byte-identical and no rotation-sweep status moves.
+
+- R0061: the §4.5.3 sweep makes 32 removals for 13 — the 19 are reversed
+  points of their chains.
+- P0005: the natural density records a failure (a degenerate triangle,
+  `RelocationDiverged`) and the §4.5.2 loop adopts at its second refinement;
+  the sweep runs 4 times for 2 and makes 16 removals for 0.
+- P0057: the boundary certificate reads the step in the natural run (T2,
+  `v22 left B:5 across edge 29`; five failures recorded where the collapse
+  left one, an over-covered edge) and the §4.5.2 loop adopts at its first
+  refinement, as before.
+- R0016: 4 sweep removals for 3. P0055 builds without a failure and with the
+  same sweep removals; what takes its one point was not read.
+
+The 427 stay in the mesh as the intersection points they are. P0020's
+natural run records one failure for two: the non-manifold mesh it stopped
+on (13 over-covered edges) was the collapse's own, and the refinement
+region is 6 faces of B for 34.
+
+**The folds went with it.** The lapping triangles the §4.4.1 update rebuilt
+from a patch's own boundary (`rebuild_patch_folds`, N2; 2026-11-24: P0020,
+152 collapses, 16 across a common neighbour of the point and the mint) were
+made by this collapse. On the kernel before, the part rebuild ran on P0020 unmoved and under each
+of the four rigid motions, and was refused once on R0050 under one motion
+(a natural run the loop discards). Now it rebuilds nothing on the corpus or
+the rotation sweep; R0050's refusal is unchanged. `rebuild_patch_folds` has
+no customer on those two nets (seed 6 was not censused); retiring it is its
+own increment.
+
+**Landed** against the kernel of c268f8ba. `cargo test -p yang-rs` 1,544 passed (1,554 less
+the 10 deleted); corpus 360C / 0W / 9E / 5EE / 0T, `results.json`
+byte-identical; rotation sweep 1,386 OK / 102 ERR / 8 DIFF, no line changes
+status (15 differ in hash, mesh or geometry distance: P0005, P0020, P0058,
+five each); §4.5.3 removals 2,453 for 2,412 on the corpus and 12,274 for
+12,091 over the sweep; prospector seed 6 189C / 9E / 2T, no document changes
+category or signature; rewrite tier green (3,600 passed, the 10 fewer);
+always-on harness green (689 passed).
+
+**Tests.** `tests_unit/p3b_beyond_corner_trim.rs` is deleted with the
+function it tested (10 tests: 8 fixtures of the collapse,
+`box_pierce_provenance_is_convex_and_on_plane`,
+`resolve_trim_beyond_pins_the_op_owner_table`).
 
 ### N113 — Post-Stage-4 run- and group-level junction absorption (`run_absorption_attempt`)
 
