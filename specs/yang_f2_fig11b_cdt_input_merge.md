@@ -1377,3 +1377,84 @@ document moving; rewrite tier green (3,592 passed); always-on harness 689
 passed. `construct_conic_chain_out_of_order` fires on no corpus build and
 no sweep line; the per-action counts are those of the census above (3,234
 / 204 corpus, 13,054 / 903 sweep).
+
+### 8.20 The §4.3.4 refinement at its paper site, measured (2026-11-29; a primitive landed, not wired)
+
+§4.3.4 refines "two consecutive points p and q on the optimized
+intersection line" (`:575-593`), in optimization, ahead of the §4.4.1
+update. The kernel refines in the construct pass, after the update, and
+only open `Circle`/`Ellipse` seams of three or more points whose owners are
+planes, cylinders or cones (matrix 4.3-21).
+
+**The primitive.** `stage4_correct/refine.rs::refine_intersection_curves`
+reads the typed curves from the mesh (`curve_chains`), takes the paper's
+midpoints for every edge that carries a closed-form conic
+(`refine_conic_chain` on the pair) and splits the edge in the mesh: each
+triangle on it becomes a fan from its opposite vertex, with its parent's
+attribution, side label and `d(T)`. It needs no chart, so it has none of
+the construct pass's limits: closed rings, two-point arcs and sphere and
+torus seams are refined like any other. It is in the tree with its tests
+(`tests_unit/s434_refine_curves.rs`, three; three more on the split) and is
+called by nothing.
+
+**Measured** in one release binary behind a temporary switch (deleted),
+called after the second same-point merge and right before the update, with
+the inserted points counted as relocated ones:
+
+| | today | every conic edge | chains that close on themselves left out |
+|---|---|---|---|
+| points inserted, corpus | 1,322,115 (construct pass) | 3,892,194 | 3,135,543 |
+| points inserted, rotation sweep | not counted | 11,256,216 | 8,757,320 |
+| construct pass refinements left, corpus / sweep | 204 / 903 seams | 0 / 0 | 0 / 0 |
+| construct pass line collapses, corpus / sweep | 3,234 / 13,054 | 3,312 / 13,595 | 3,320 / 13,600 |
+| `cargo test -p yang-rs` | 1,536 passed | 1,534 passed, 5 failed | 1,539 passed |
+| time in the test binaries (debug) | 251 s | 9,864 s | 3,193 s |
+| corpus | 360C / 0W / 9E / 5EE / 0T | the same categories, 60 details differ | the same categories, 28 details differ |
+| corpus wall time, 12 jobs | 7 min 27 s | 12 min 38 s | 9 min 3 s |
+| rotation sweep | 1,386 OK / 102 ERR / 8 DIFF | 1,385 / 103 / 8: C0056 motion 0 OK → ERR; 408 lines differ in other fields | 1,385 / 103 / 8: the same line; 240 lines differ |
+
+Seed 6 was run in neither mode.
+
+- **The site holds.** With the refinement made in Stage 4 the construct
+  pass has no conic left to refine on the corpus or the sweep, and every
+  corpus category holds.
+- **One sweep line is lost in both modes:** C0056 under motion 0 ends in
+  kernel-v2 `TessellationFailed { FaceId(7), "ring rejected by CDT
+  (degenerate/self-intersecting)" }`. Not read.
+- **Five tests fail with every conic edge refined** (none with closed
+  chains left out): `yr10_stage4_relocate::t1_relocate_on_curve_chord_decreases_watertight`,
+  `yr11_stage4_ellipse::t1_oblique_relocate_on_ellipse_chord_decreases_watertight`
+  and `::t3_oblique_chord_deviation_strictly_decreases`,
+  `yr21_cone_ellipse::oracle2_offcurve_relocate_on_ellipse_watertight`,
+  `yr9_adversary::adv2_conic_is_byte_identical_across_facet_counts`. The
+  last was read: it asserts that a 16-facet mock gives a larger mesh than
+  an 8-facet one, and both refine to the same 24,572 triangles. The other
+  four were not read.
+- **The cost is the density on unit-sized models.** `l < d_p·10³` with
+  `d_p = TAU_MODEL·(1+scale)` is a point every 0.1 mm near the origin: a
+  circle of radius 1 m takes about 12,000 points, one of radius 1 mm about
+  60. The tests' mock cylinders have radius 1. On `adv2`'s box and cylinder
+  the 32-triangle arrangement enters the update with 24,576 triangles; the
+  update takes 28.9 s in a debug build and 1.0 s in release.
+- **Where that time goes** (stack samples of the debug run): the patch CDT
+  in `cherchi_rs::triangulation::cdt_with_interior_constraints`. Two costs,
+  both quadratic in the points of a patch: a linear scan of the handle
+  table for every inserted point, and spade's insertion of each point of a
+  circle outside the hull of the ones before it (`insert_outside_of_convex_hull`
+  → `legalize_edge`). **Landed:** the scan is replaced by a count of the
+  triangulation's vertices before and after the insert, in the four CDT
+  wrappers (28.9 s → 17.5 s on `adv2`; against the commit before,
+  `results.json` is byte-identical, all 1,870 sweep lines are identical
+  and no seed 6 document moves). **Tried, not
+  landed:** loading the points at once (`bulk_load_cdt`) takes it to
+  10.0 s; it changes which of several equal triangulations of cocircular
+  points comes out, so every mesh hash downstream can move, and needs its
+  own gates. What is left after it is spade itself in a debug build.
+
+**What wiring it needs,** in order: the patch CDT's insertion made
+sub-quadratic (the bulk load, gated on corpus, sweep and seed 6); the
+debug test time brought back under CI's limit (the `Rust tests` job is
+cancelled at 120 minutes and takes 49 to 77 today); C0056 under motion 0
+and the four unread tests read; then the call ahead of the update, the
+construct pass's refinement deleted with it, and the audit rows 4.3-21 and
+4.3-25 re-graded.

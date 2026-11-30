@@ -5493,6 +5493,9 @@ fn stage4_relocate_and_correct_inner(
 
 mod reversal;
 pub(crate) use reversal::*;
+mod refine;
+#[cfg(test)]
+pub(crate) use refine::*;
 
 mod validate;
 pub(crate) use validate::*;

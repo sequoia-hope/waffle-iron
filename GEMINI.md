@@ -119,6 +119,13 @@ like this. the fixes must be principled. the principles are the paper."*
   back into a pair-at-a-time `collapse_vertex` scan, and do not reorder or
   re-scope the other `collapse_vertex` passes as a neutral refactor; measure
   F0060 and F0058.
+- **`refine_intersection_curves` (§4.3.4 in Stage 4) is built and NOT
+  wired — do not call it yet.** At the paper's density a circle of radius
+  1 takes about 12,000 points and the patch CDT is quadratic in them: the
+  yang-rs debug tests go from 4 minutes to 2 h 45 and CI's 120-minute
+  limit is hit (measured 2026-11-29,
+  `specs/yang_f2_fig11b_cdt_input_merge.md` §8.20, which lists the work
+  ahead of the wiring).
 - **The construct pass's line collapse looks neutral on the corpus and is
   not.** Off, every corpus category and seed 6 hold, and R0085 under one
   rotation stops at its third operation: its second result keeps collinear

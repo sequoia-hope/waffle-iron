@@ -64,6 +64,7 @@ mod s433_model_tolerance_removal;
 mod s433_tangent_relocation;
 mod s434_chain_decimate;
 mod s434_output_restore;
+mod s434_refine_curves;
 mod s43_curve_domain;
 mod s43_tangency_newton;
 mod s441_fig11b_classes;

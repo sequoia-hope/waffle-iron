@@ -144,10 +144,13 @@ pub fn cdt_polygon_with_holes(
             return Ok(h);
         }
         let p = verts[idx as usize];
+        let before = cdt.num_vertices();
         let h = cdt.insert(spade_point(p)).map_err(map_insertion_error)?;
         // If spade merged this into an already-used handle, two distinct caller
         // indices are coincident -> degenerate constraint graph.
-        if handle_of.contains(&Some(h)) {
+        // Every vertex of `cdt` went in through this closure, so a handle
+        // that is not new belongs to another caller index.
+        if cdt.num_vertices() == before {
             return Err(CdtError::DuplicateVertex);
         }
         handle_of[idx as usize] = Some(h);
@@ -580,8 +583,11 @@ pub fn cdt_polygon_with_holes_keep_interior(
             return Ok(h);
         }
         let p = verts[idx as usize];
+        let before = cdt.num_vertices();
         let h = cdt.insert(spade_point(p)).map_err(map_insertion_error)?;
-        if handle_of.contains(&Some(h)) {
+        // Every vertex of `cdt` went in through this closure, so a handle
+        // that is not new belongs to another caller index.
+        if cdt.num_vertices() == before {
             return Err(CdtError::DuplicateVertex);
         }
         handle_of[idx as usize] = Some(h);
@@ -790,8 +796,11 @@ fn cdt_refined_impl(
             return Ok(h);
         }
         let p = verts[idx as usize];
+        let before = cdt.num_vertices();
         let h = cdt.insert(spade_point(p)).map_err(map_insertion_error)?;
-        if handle_of.contains(&Some(h)) {
+        // Every vertex of `cdt` went in through this closure, so a handle
+        // that is not new belongs to another caller index.
+        if cdt.num_vertices() == before {
             return Err(CdtError::DuplicateVertex);
         }
         handle_of[idx as usize] = Some(h);
@@ -1045,8 +1054,11 @@ pub fn cdt_with_interior_constraints(
             return Ok(h);
         }
         let p = verts[idx as usize];
+        let before = cdt.num_vertices();
         let h = cdt.insert(spade_point(p)).map_err(map_insertion_error)?;
-        if handle_of.contains(&Some(h)) {
+        // Every vertex of `cdt` went in through this closure, so a handle
+        // that is not new belongs to another caller index.
+        if cdt.num_vertices() == before {
             return Err(CdtError::DuplicateVertex);
         }
         handle_of[idx as usize] = Some(h);
