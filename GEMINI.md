@@ -119,13 +119,17 @@ like this. the fixes must be principled. the principles are the paper."*
   back into a pair-at-a-time `collapse_vertex` scan, and do not reorder or
   re-scope the other `collapse_vertex` passes as a neutral refactor; measure
   F0060 and F0058.
-- **`refine_intersection_curves` (§4.3.4 in Stage 4) is built and NOT
-  wired — do not call it yet.** At the paper's density a circle of radius
-  1 takes about 12,000 points and the patch CDT is quadratic in them: the
-  yang-rs debug tests go from 4 minutes to 2 h 45 and CI's 120-minute
-  limit is hit (measured 2026-11-29,
-  `specs/yang_f2_fig11b_cdt_input_merge.md` §8.20, which lists the work
-  ahead of the wiring).
+- **§4.3.4 is made in Stage 4** (`stage4_correct/refine.rs`
+  `refine_intersection_curves`, called right before the §4.4.1 update):
+  every mesh edge on a circle or an ellipse is split at the paper's
+  midpoints, with no limit on the points of an edge. A circle of radius 1
+  takes about 12,000 points, so a Stage-4 test on unit cylinders is slow by
+  design; do not add a cap or an early stop to speed it up (the old 4,096
+  cap left corpus edges unrefined without saying so). A point the
+  refinement adds must go into `relocations` with its curve parameter, or
+  emission gives it the source of an input vertex. The construct pass's own
+  refinement finds nothing left to refine
+  (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.22).
 - **Debug builds of the kernel crates are optimized** (`opt-level = 3` in
   the workspace `Cargo.toml` `dev` profile, for `cad-primitives`,
   `nurbs-rs`, `cherchi-rs`, `ssi-rs`, `yang-rs`, `kernel-v2`, `spade`,

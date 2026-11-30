@@ -555,11 +555,14 @@ fn adv2_conic_is_byte_identical_across_facet_counts() {
          N=8={bits8:?} N=16={bits16:?}"
     );
 
-    // Sanity: the N=16 mesh genuinely differs from N=8 (more vertices), so the
-    // byte-equality above is a real cross-mesh invariant, not a trivial pass.
+    // Sanity: the N=16 mock genuinely differs from the N=8 one (more
+    // vertices), so the byte-equality above is a real cross-mesh invariant,
+    // not a trivial pass. Read on the meshes handed in: §4.3.4 refines both
+    // rims to one density, so the results need not differ in size.
     assert!(
-        r16.as_mesh().num_verts() > r8.as_mesh().num_verts(),
-        "adv2: the N=16 mock must yield a strictly larger mesh than N=8 \
+        hand_built_tube_arrangement_n(16).mesh.num_verts()
+            > hand_built_tube_arrangement_n(8).mesh.num_verts(),
+        "adv2: the N=16 mock must be a strictly larger mesh than N=8 \
          (else the independence claim is vacuous)"
     );
 }

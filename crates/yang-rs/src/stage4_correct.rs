@@ -4868,6 +4868,31 @@ fn stage4_relocate_and_correct_inner(
     star_probe("after-3c-merge", mesh, attribution);
     nonmanifold_edge_census("after-3c-merge", mesh, attribution);
     coincident_vertex_census("after-3c-merge", mesh);
+    // Yang §4.3.4 (`refs/text/yang2025_hybrid_boolean.txt:575-593`): midpoints
+    // are inserted between consecutive points of the optimized intersection
+    // line until `h < d_p·10²`, `l < d_p·10³` and `α < π/18` hold. It is the
+    // last step of the optimization, so it runs here: after the §4.3.3
+    // removals, ahead of the §4.4.1 update, which triangulates each patch
+    // against the refined curve. A refined point is an intersection point
+    // with a curve parameter, like a relocated one.
+    {
+        let mut attr_vec = std::mem::take(&mut attribution.attributions);
+        let refined = refine_intersection_curves(
+            mesh,
+            &mut attr_vec,
+            &mut side_labels.labels,
+            &mut tri_bounds.bounds,
+            a,
+            b,
+            full_arrangement,
+            Some(&mut *vertex_params),
+        );
+        attribution.attributions = attr_vec;
+        let new_verts = refined?;
+        crate::repair_census::log("s434_refine_s4", new_verts.len());
+        moved.extend(new_verts.iter().map(|&(v, _)| v));
+        relocations.extend(new_verts);
+    }
     // Phase 2b increment 0 (print-only, `YANG_441_UPDATE_CENSUS`): the
     // §4.4.1 per-patch update's outcome at its planned site — after the §4.3
     // dedups, before the unzip / validation repairs.
@@ -5494,7 +5519,6 @@ fn stage4_relocate_and_correct_inner(
 mod reversal;
 pub(crate) use reversal::*;
 mod refine;
-#[cfg(test)]
 pub(crate) use refine::*;
 
 mod validate;

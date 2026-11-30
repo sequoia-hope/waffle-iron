@@ -1502,3 +1502,97 @@ prospector seed 6 189C / 9E / 2T, no document's category or signature
 moving; `YANG_REPAIR_CENSUS` counts on corpus and sweep unchanged; yang-rs
 1,542 passed; rewrite tier green (3,598 passed) in 413 s on 12 cores, build
 included, for 1,169 s; always-on harness 689 passed.
+
+### 8.22 The §4.3.4 refinement is made in Stage 4 (2026-11-30)
+
+`refine_intersection_curves` is called in Stage 4 for every build that
+enters it, after the §4.3.3 removals and the §4.5.3 sweep and right before
+the §4.4.1 update (`stage4_relocate_and_correct_inner`). Against §8.20's
+measurement three things differ:
+
+- **A refined point is recorded as an intersection point.** The primitive
+  returns each new vertex with its parameter on the curve, and the driver
+  adds it to the relocations it hands to emission, as it does a relocated
+  point. Without that, emission gave a refined point the source of a
+  vertex of an input face, and three of §8.20's five failing tests
+  (`yr10` t1, `yr11` t1, `yr21` oracle 2) read exactly that source.
+- **No limit on the points of an edge.** The paper names none. The
+  construct pass's limit of 4,096 was carried into §8.20's primitive, where
+  an edge over it was left unrefined beside refined neighbours and nothing
+  said so — and it was binding: without it 4,018,808 points are inserted on
+  the corpus for 3,892,194 with it, 11,463,459 on the rotation sweep for
+  11,256,216. `l < d_p·10³` halves with each level, so the recursion ends: a
+  step of 120° on a circle of radius 10 m takes 16,383 points (pinned,
+  `a_long_step_takes_every_midpoint_the_bounds_ask_for`). The most points
+  one edge takes: 13,226 on the corpus, 17,611 on the rotation sweep,
+  19,366 on seed 6.
+- **What is not refined is counted** (`YANG_REPAIR_CENSUS`): an edge on a
+  curve with no periodic parameter — a parabola, a hyperbola, a degree-4
+  curve — as `s434_refine_curve_not_periodic` (33,569 edges over the Stage-4 runs of 67 corpus cases, 138,167 over
+  338 lines of the rotation sweep, 54,004 over 79 documents of seed 6); an edge
+  of a circle or an ellipse whose points have no parameter on it as
+  `s434_refine_edge_declined` (none on the corpus, the rotation sweep or seed 6). Neither stops the build. The
+  first is the open part of N81 and the roadmap's F4 item.
+
+**The other two tests of §8.20.** `yr11` t3 measures a vertex's distance to
+an ellipse as the least over 200,000 samples of it, 3e-5 apart; a refined
+vertex between two samples read 3.25e-6 off a curve it is on. The oracle
+now closes the distance between the nearest sample's neighbours. `yr9`
+adv2 checks that its fixture grows with the facet count by comparing the
+vertex counts of two results; the refinement brings both rims to one
+density, so the check reads the two input meshes.
+
+**C0056 under motion 0, read.** The one line the wiring loses. The result
+has a face whose hole meets its outer loop at exactly one point (the
+cylinder is tangent to the face's boundary there). kernel-v2's render
+tessellation takes each loop as the polygon of its edges' chords; with the
+hole's circle refined, that polygon crosses the outer loop's two edges next
+to the contact, and the CDT refuses the ring: `TessellationFailed
+{ FaceId(7), "ring rejected by CDT (degenerate/self-intersecting)" }`.
+C0056 under motions 1 and 2 stops with the same error before the wiring.
+The boolean's own result passes its gates; the refusal is the render
+tessellation of a tangent contact between two loops of one face (gate 3.7's
+contact matrix, emission, F6).
+
+**Measured** (one release build, `YANG_REPAIR_CENSUS`):
+
+| | corpus | rotation sweep | seed 6 |
+|---|---|---|---|
+| points inserted (`s434_refine_s4`) | 4,018,808 | 11,463,459 | 6,185,601 |
+| conics the construct pass refined (`construct_conic_refine`) | 0 (204 before) | 0 (903 before) | 0 |
+| line seams the construct pass collapsed | 3,312 (3,234 before) | 13,595 (13,054 before) | 9,240 |
+| result | 360C / 0W / 9E / 5EE / 0T | 1,385 OK / 103 ERR / 8 DIFF (1,386 / 102 / 8 before) | 189C / 9E / 2T |
+
+The counts are sums over every Stage-4 run of a case, the natural runs the
+§4.5.2 loop discards included. On the corpus 60 detail strings differ (the
+on-surface maximum and where it is read). On the sweep one line changes
+status, C0056 under motion 0; of the 408 other lines that differ, 136 differ in
+`hash` alone, 268 in `mesh`, `geo` or `diag` as well or instead (one in the
+last digit of `vol`), and 4 in the text of their error only. On seed 6 no document's category or signature moves. Against
+§8.20's switch with the limit of 4,096, lifting the limit changes no corpus
+detail string and one sweep hash (P0029 under one motion).
+
+**One STEP fixture moved.** `step-import/tests/fixtures/analytic/drilled_block.step`
+is the exporter's file for a block with a bore, pinned byte for byte
+(`si5_analytic::analytic_fixtures_match_the_exporter`). The body has the
+same seven faces; the bore's two circles are cut at another point (at
+−89.3° of the bore, −79.1° before), and the faces are written in another
+order. Where a closed circle with no vertex of an input on it is cut is
+read from the ring's samples (N81, open), and the ring has other samples
+now. Regenerated; the ingest tests that read it pass.
+
+**Cost.** On 12 cores: the rewrite tier takes 1,233 s (413 s before, the
+build included in both), the yang-rs test binaries 475 s (67 s), the
+release corpus 540 s of wall (445 s). The slowest binaries are
+`f6_ellipse_coplanar` (188 s), `m8_swiss_cheese_chain` (159 s) and
+`yr14_through_hole` (142 s), in the patch CDT's two quadratic costs of
+§8.21, which are not changed.
+
+**Left for the next landing:** the construct pass's refinement
+(`SeamAction::RefineConic`, `I5_INSERT_CAP`), which has no conic left to
+refine; audit row 4.3-25 is re-graded with it.
+
+**Gates of the landing:** yang-rs 1,543 passed (1 new); corpus, sweep and
+seed 6 as in the table; WASM rebuilt; rewrite tier green (3,599 passed);
+always-on harness 689 passed with the fixture regenerated (688 and the
+fixture pin before).

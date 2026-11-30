@@ -36,7 +36,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.438e-14 m, rel 4.204e-16, solids 2 at (-7.825335e1, -2.176489e1, -5.708287e0); mesh_on_surface: plane rel 4.640e-16, chord ratio 8.700e-1 at (-5.101946e1, 1.805727e1, -1.604973e1), solids 2; exact_vs_mesh: exact 1.539764604e4 mesh 1.537755598e4 rel -1.305e-3 bound_ratio 5.793e-2 (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.836e-14 m, rel 4.889e-16, solids 2 at (-7.826389e1, -2.174036e1, -5.395625e0); mesh_on_surface: plane rel 4.898e-16, chord ratio 8.700e-1 at (-5.101946e1, 1.805727e1, -1.604973e1), solids 2; exact_vs_mesh: exact 1.539764604e4 mesh 1.537755598e4 rel -1.305e-3 bound_ratio 5.793e-2 (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "R0006",
       "status": "pass"
     },
@@ -54,7 +54,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.160e-20 m, rel 2.049e-16, solids 4 at (-6.162141e-5, -4.467508e-5, 1.231731e-4); mesh_on_surface: plane rel 3.174e-16, chord ratio 2.884e0 at (-6.214513e-5, -1.976575e-5, 1.303262e-4), solids 4; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+4 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.223e-20 m, rel 2.109e-16, solids 4 at (-7.277191e-5, -2.148186e-5, 1.353418e-4); mesh_on_surface: plane rel 2.652e-16, chord ratio 2.884e0 at (-6.214513e-5, -1.976575e-5, 1.303262e-4), solids 4; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+4 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "R0009",
       "status": "pass"
     },
@@ -132,7 +132,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 1.919e-16, solids 1 at (-1.326965e-1, -1.926359e-1, -3.202051e-3); mesh_on_surface: plane rel 1.439e-16, chord ratio 8.700e-1 at (-9.296099e-2, -1.030423e-1, 1.770860e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 1.919e-16, solids 1 at (-1.326965e-1, -1.926359e-1, -3.202051e-3); mesh_on_surface: plane rel 1.439e-16, chord ratio 8.700e-1 at (-6.826709e-2, -1.335898e-1, 1.382467e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "R0022",
       "status": "pass"
     },
@@ -228,7 +228,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 9.526e-14 m, rel 7.068e-15, solids 2 at (-8.100816e0, -6.604501e0, 1.092395e1); mesh_on_surface: plane rel 4.284e-16, chord ratio 8.700e-1 at (-5.022904e0, -1.018959e1, 1.352006e1), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 9.526e-14 m, rel 7.068e-15, solids 2 at (-8.100816e0, -6.604501e0, 1.092395e1); mesh_on_surface: plane rel 4.284e-16, chord ratio 8.700e-1 at (-6.786386e0, -9.412188e0, 1.451633e1), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
       "id": "R0038",
       "status": "pass"
     },
@@ -240,7 +240,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 7.105e-15 m, rel 2.750e-16, solids 1 at (-3.400196e1, -2.914926e1, 1.734819e1); mesh_on_surface: plane rel 2.750e-16, chord ratio 8.700e-1 at (-3.410267e1, 1.879987e1, 7.818934e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 7.105e-15 m, rel 2.750e-16, solids 1 at (-3.400196e1, -2.914926e1, 1.734819e1); mesh_on_surface: plane rel 2.750e-16, chord ratio 8.700e-1 at (-2.464370e1, 2.887328e1, -9.712228e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "R0040",
       "status": "pass"
     },
@@ -486,7 +486,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.601e-13 m, rel 1.160e-12, solids 1 at (1.361852e-1, 2.982676e-1, 2.148816e-1); mesh_on_surface: plane rel 1.160e-12, chord ratio 8.699e-1 at (2.826218e-1, 9.953085e-5, -1.152691e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.561e-13 m, rel 6.961e-13, solids 1 at (1.185608e-1, 1.336433e-1, 7.259229e-2); mesh_on_surface: plane rel 6.953e-13, chord ratio 8.699e-1 at (2.826218e-1, 9.953085e-5, -1.152691e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "R0081",
       "status": "pass"
     },
@@ -594,13 +594,13 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.276e-15 m, rel 2.094e-16, solids 1 at (-9.715965e-1, -6.722187e0, 8.823108e0); mesh_on_surface: plane rel 2.401e-16, chord ratio 8.700e-1 at (1.115468e0, -4.867141e0, 8.911483e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-15 m, rel 2.043e-16, solids 1 at (-1.971248e0, -3.283739e0, 6.467136e0); mesh_on_surface: plane rel 2.043e-16, chord ratio 8.700e-1 at (1.383037e0, -5.521400e0, 8.525331e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "R0099",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 3.155e-12 m, rel 1.405e-14, solids 1 at (-2.171127e2, -4.638886e2, 8.557440e1); mesh_on_surface: plane rel 3.638e-16, chord ratio 8.605e-1 at (-1.935320e2, -2.590274e2, 1.552072e2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 1 checked, 2 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.336e-12 m, rel 5.948e-15, solids 1 at (-2.340893e2, -4.582869e2, 8.023662e1); mesh_on_surface: plane rel 3.006e-16, chord ratio 8.605e-1 at (-1.935320e2, -2.590274e2, 1.552072e2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 1 checked, 2 not covered, 0 violation(s)",
       "id": "R0100",
       "status": "pass"
     },
@@ -756,25 +756,25 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (-2.384806e-2, -8.455884e-2, 4.567872e-1); mesh_on_surface: plane rel 1.110e-16, chord ratio 8.700e-1 at (-8.173975e-2, -3.200182e-2, 5.742216e-1), solids 1; exact_vs_mesh: exact 1.310669072e-1 mesh 1.310557605e-1 rel -8.505e-5 bound_ratio 6.646e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (-6.212458e-2, 6.212458e-2, 4.567872e-1); mesh_on_surface: plane rel 1.110e-16, chord ratio 8.700e-1 at (1.033287e-2, -8.717072e-2, 6.916559e-1), solids 1; exact_vs_mesh: exact 1.310669072e-1 mesh 1.310557607e-1 rel -8.504e-5 bound_ratio 6.646e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0026",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (1.152920e-1, -1.868261e-2, 2.365304e-1); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.046733e-1, -5.158535e-2, 4.717398e-1), solids 1; exact_vs_mesh: exact 5.878723618e-2 mesh 5.876750747e-2 rel -3.356e-4 bound_ratio 1.898e-3; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (8.258716e-2, -8.258716e-2, 2.365304e-1); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (4.683499e-2, -1.068833e-1, 3.541351e-1), solids 1; exact_vs_mesh: exact 5.878723618e-2 mesh 5.876750755e-2 rel -3.356e-4 bound_ratio 1.898e-3; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0027",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (-7.314203e-2, -5.274288e-2, 4.650933e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (-7.960511e-2, -4.219540e-2, 5.644004e-1), solids 1; exact_vs_mesh: exact 7.628277223e-2 mesh 7.627284290e-2 rel -1.302e-4 bound_ratio 8.399e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 0.000e0 m, rel 0.000e0, solids 1 at (-1.746388e-1, -2.113680e-1, 4.650933e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (2.656565e-3, -9.005758e-2, 6.637075e-1), solids 1; exact_vs_mesh: exact 7.628277223e-2 mesh 7.627284301e-2 rel -1.302e-4 bound_ratio 8.399e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0028",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (-8.202810e-2, -9.960014e-3, 2.948653e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (-8.162768e-2, -1.236357e-2, 3.944176e-1), solids 1; exact_vs_mesh: exact 6.113867746e-2 mesh 6.113450106e-2 rel -6.831e-5 bound_ratio 4.138e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (6.870481e-2, 4.590708e-2, 2.948653e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (8.217964e-2, -7.902095e-3, 3.446415e-1), solids 1; exact_vs_mesh: exact 6.113867746e-2 mesh 6.113450106e-2 rel -6.831e-5 bound_ratio 4.138e-4; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0029",
       "status": "pass"
     },
@@ -786,31 +786,31 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (1.120047e-1, 1.054344e-1, 3.817683e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (1.452462e-1, 5.023803e-2, 2.751146e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (9.449693e-3, 1.535323e-1, 3.817683e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (1.314634e-1, -7.960953e-2, 2.751146e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0031",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (6.234053e-3, -1.101766e-1, 5.548470e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (4.031643e-3, 1.101831e-1, 3.366091e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (4.200172e-3, -1.102729e-1, 5.548470e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (-9.903379e-2, 4.846527e-2, 4.457281e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0032",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (7.024020e-3, 1.110479e-1, 4.762037e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (7.005226e-2, 8.632570e-2, 3.439451e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (-8.370486e-2, 7.331081e-2, 4.762037e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (-4.993227e-2, -9.932881e-2, 4.100744e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0033",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (5.304851e-2, 1.537288e-1, 3.421649e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (1.474994e-1, 6.815140e-2, 2.742569e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (-1.363790e-1, 8.858587e-2, 3.421649e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (-1.347913e-2, 1.619228e-1, 2.063490e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0034",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.388e-17 m, rel 1.388e-17, solids 1 at (8.478156e-2, 8.516936e-2, 3.362934e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (-4.281347e-2, -1.121768e-1, 1.936223e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (-1.199004e-1, 8.100715e-3, 1.222868e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (5.672994e-2, -1.058222e-1, 1.936223e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0035",
       "status": "pass"
     },
@@ -864,7 +864,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (1.658020e-1, -4.002815e-1, 0.000000e0); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (2.067546e-1, -3.498695e-1, 2.742271e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (2.017114e-1, -3.514729e-1, 4.193642e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (2.334048e-1, -3.380283e-1, 2.742271e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0044",
       "status": "pass"
     },
@@ -876,31 +876,31 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.631e-16 m, rel 1.631e-16, solids 1 at (-4.434952e-2, -3.466164e-1, -5.199049e-2); mesh_on_surface: plane rel 1.631e-16, chord ratio 8.566e-1 at (-1.906985e-2, -3.165096e-1, -1.427884e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.631e-16 m, rel 1.631e-16, solids 1 at (-4.434952e-2, -3.466164e-1, -5.199049e-2); mesh_on_surface: plane rel 1.631e-16, chord ratio 8.549e-1 at (-1.906498e-2, -3.165041e-1, -1.427795e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0046",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.943e-16 m, rel 1.943e-16, solids 1 at (-5.296343e-3, 3.235130e-2, 2.089601e-1); mesh_on_surface: plane rel 1.943e-16, chord ratio 8.590e-1 at (9.621862e-2, 2.727642e-1, 6.137321e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.943e-16 m, rel 1.943e-16, solids 1 at (-2.620802e-2, 5.385735e-2, 2.036556e-1); mesh_on_surface: plane rel 1.943e-16, chord ratio 8.648e-1 at (-1.061145e-1, -8.391593e-2, 2.452305e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0047",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.082e-16 m, rel 2.082e-16, solids 1 at (1.756568e-1, -2.377438e-1, -2.624818e-1); mesh_on_surface: plane rel 2.082e-16, chord ratio 9.353e-1 at (-6.062865e-2, -2.556036e-1, 1.538924e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.082e-16 m, rel 2.082e-16, solids 1 at (1.756568e-1, -2.377438e-1, -2.624818e-1); mesh_on_surface: plane rel 2.082e-16, chord ratio 9.267e-1 at (-6.151635e-2, -2.558132e-1, 1.538389e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0048",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (-2.801125e-1, 4.026055e-2, -1.642223e-2); mesh_on_surface: plane rel 2.220e-16, chord ratio 8.674e-1 at (-1.921263e-1, -1.083102e-1, 3.232253e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.665e-16 m, rel 1.665e-16, solids 1 at (-2.248725e-1, -2.800211e-2, -3.421347e-1); mesh_on_surface: plane rel 1.665e-16, chord ratio 9.191e-1 at (1.720942e-1, -1.407326e-1, -4.960849e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0049",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.498e-16 m, rel 2.498e-16, solids 1 at (-8.006667e-2, -1.483494e-1, 2.158086e-1); mesh_on_surface: plane rel 2.498e-16, chord ratio 9.638e-1 at (-3.237478e-1, 5.396211e-2, -1.160718e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.498e-16 m, rel 2.498e-16, solids 1 at (-1.456927e-1, -9.386467e-2, 2.119093e-1); mesh_on_surface: plane rel 2.776e-16, chord ratio 9.285e-1 at (3.235593e-1, -5.380561e-2, 1.787931e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0050",
       "status": "pass"
     },
@@ -936,7 +936,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.110e-16 m, rel 1.110e-16, solids 1 at (2.993292e-1, 2.005125e-2, -2.993292e-1); mesh_on_surface: plane rel 5.551e-17, chord ratio 9.518e-1 at (-6.487008e-2, 2.926100e-1, -6.487008e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (2.940514e-2, -2.985554e-1, -2.940514e-2); mesh_on_surface: plane rel 5.551e-17, chord ratio 9.524e-1 at (-6.489128e-2, -2.926051e-1, -6.489128e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0056",
       "status": "pass"
     },
@@ -948,7 +948,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 8.327e-17 m, rel 8.327e-17, solids 2 at (-3.568270e-2, -1.967911e-1, -3.568270e-2); mesh_on_surface: plane rel 0.000e0, chord ratio 9.175e-1 at (5.902677e-2, -1.908991e-1, -5.902677e-2), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 8.327e-17 m, rel 8.327e-17, solids 2 at (-1.969742e-1, -3.465805e-2, -1.969742e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 9.523e-1 at (-2.608713e-2, -1.980993e-1, -2.608713e-2), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
       "id": "F0058",
       "status": "pass"
     },
@@ -966,13 +966,13 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.161e-17 m, rel 5.161e-17, solids 1 at (2.883889e-1, -1.267023e-1, 0.000000e0); mesh_on_surface: plane rel 4.456e-17, chord ratio 8.700e-1 at (-9.206836e-2, -3.880754e-2, 6.666667e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.161e-17 m, rel 5.161e-17, solids 1 at (2.883889e-1, -1.267023e-1, 0.000000e0); mesh_on_surface: plane rel 4.456e-17, chord ratio 8.700e-1 at (-2.946003e-3, 9.986956e-2, 1.333333e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0061",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 6.939e-17 m, rel 6.939e-17, solids 1 at (5.994270e-1, -5.106895e-1, 2.000000e-1); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (5.656812e-1, -4.247100e-1, 6.666667e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 6.939e-17 m, rel 6.939e-17, solids 1 at (5.708683e-1, -5.705527e-1, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (5.593834e-1, -5.803506e-1, 6.666667e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "F0062",
       "status": "pass"
     },
@@ -984,7 +984,7 @@
     },
     {
       "category": "ERROR",
-      "detail": "1 auto-union failure(s): Extrude 4: Auto-union failed: kernel error: boolean operation failed: kernel-v2 boolean_union failed: BooleanFailed(\"yang-rs: §4.5.2 local refinement ended with 16 unresolved failure site(s): BoundaryDomainFire×2 CurveLeftDomain×4 IllegalIntersection×6 MissedIntersection×2 ReversalUnresolved×2; first MissedIntersection on faces [(A, 595), (B, 6)]: tris 2485×100 touch within 3.305e-7 at (1.496243e-1, -7.878742e-2, 7.338595e-1); the arrangement joins no triangle pair of their one-rings\"). Body created as standalone.",
+      "detail": "1 auto-union failure(s): Extrude 4: Auto-union failed: kernel error: boolean operation failed: kernel-v2 boolean_union failed: BooleanFailed(\"yang-rs: §4.5.2 local refinement ended with 251 unresolved failure site(s): BoundaryDomainFire×2 CurveLeftDomain×229 IllegalIntersection×16 MissedIntersection×2 ReversalUnresolved×2; first MissedIntersection on faces [(A, 595), (B, 6)]: tris 2485×100 touch within 3.305e-7 at (1.496243e-1, -7.878742e-2, 7.338595e-1); the arrangement joins no triangle pair of their one-rings\"). Body created as standalone.",
       "id": "F0064",
       "status": "error"
     },
@@ -1002,37 +1002,37 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 4.089e-15 m, rel 4.089e-15, solids 1 at (-1.278509e-1, 1.651391e-1, 1.751898e0); mesh_on_surface: plane rel 4.089e-15, chord ratio 8.700e-1 at (1.213121e-1, -4.080727e-2, 1.012325e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 10 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 4.089e-15 m, rel 4.089e-15, solids 1 at (-1.278509e-1, 1.651391e-1, 1.751898e0); mesh_on_surface: plane rel 4.089e-15, chord ratio 8.700e-1 at (3.816953e-3, 1.502629e-1, 1.597222e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 10 checked, 0 not covered, 0 violation(s)",
       "id": "F0067",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 4.987e-17 m, rel 4.987e-17, solids 1 at (2.949807e-1, -4.216550e-2, 1.792371e0); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (-9.648446e-2, -2.349032e-2, 9.204988e-1), solids 1; exact_vs_mesh: exact 4.222568144e-1 mesh 4.222416734e-1 rel -3.586e-5 bound_ratio 2.368e-4; monotonicity: 12 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 4.987e-17 m, rel 4.987e-17, solids 1 at (2.949807e-1, -4.216550e-2, 1.792371e0); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (9.562919e-2, -2.676009e-2, 8.242276e-1), solids 1; exact_vs_mesh: exact 4.222568144e-1 mesh 4.222416732e-1 rel -3.586e-5 bound_ratio 2.368e-4; monotonicity: 12 checked, 0 not covered, 0 violation(s)",
       "id": "F0068",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.204e-17 m, rel 5.204e-17, solids 1 at (-2.918140e-1, -1.306856e-1, 1.806231e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (8.811969e-2, 4.681982e-2, 1.979063e0), solids 1; exact_vs_mesh: exact 1.209058234e0 mesh 1.209051254e0 rel -5.773e-6 bound_ratio 4.944e-5; monotonicity: 15 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.204e-17 m, rel 5.204e-17, solids 1 at (-2.918140e-1, -1.306856e-1, 1.806231e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (5.304393e-2, -8.451933e-2, 2.035185e0), solids 1; exact_vs_mesh: exact 1.209058234e0 mesh 1.209051254e0 rel -5.773e-6 bound_ratio 4.944e-5; monotonicity: 15 checked, 0 not covered, 0 violation(s)",
       "id": "F0069",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (-2.031770e-1, 2.364397e-1, 1.220165e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (2.837769e-1, -1.283987e-1, 1.150111e0), solids 1; exact_vs_mesh: exact 5.686380659e-1 mesh 5.685019044e-1 rel -2.395e-4 bound_ratio 1.443e-3; monotonicity: 15 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (3.057544e-1, 6.081833e-2, 1.220165e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (7.336803e-2, -2.181089e-1, 8.492269e-1), solids 1; exact_vs_mesh: exact 5.686380659e-1 mesh 5.685019040e-1 rel -2.395e-4 bound_ratio 1.443e-3; monotonicity: 15 checked, 0 not covered, 0 violation(s)",
       "id": "F0070",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (3.629658e-2, 1.574588e-1, 2.609313e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (1.473173e-1, 6.605255e-2, 2.667371e0), solids 1; exact_vs_mesh: exact 1.006317693e0 mesh 1.006298959e0 rel -1.862e-5 bound_ratio 1.264e-4; monotonicity: 20 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.776e-17 m, rel 2.776e-17, solids 1 at (-8.977356e-2, -1.343556e-1, 2.609313e0); mesh_on_surface: plane rel 4.441e-16, chord ratio 8.700e-1 at (-9.520785e-3, 1.611666e-1, 2.667371e0), solids 1; exact_vs_mesh: exact 1.006317693e0 mesh 1.006298959e0 rel -1.862e-5 bound_ratio 1.264e-4; monotonicity: 20 checked, 0 not covered, 0 violation(s)",
       "id": "F0071",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 3.221e-15 m, rel 3.221e-15, solids 1 at (-1.468674e-1, -7.761123e-2, 2.404465e0); mesh_on_surface: plane rel 3.218e-15, chord ratio 8.700e-1 at (-1.276071e-1, -2.319900e-2, 1.776262e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 3.221e-15 m, rel 3.221e-15, solids 1 at (-1.468674e-1, -7.761123e-2, 2.404465e0); mesh_on_surface: plane rel 3.218e-15, chord ratio 8.700e-1 at (-1.382442e-1, -8.394838e-2, 1.993548e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
       "id": "F0072",
       "status": "pass"
     },
@@ -1056,7 +1056,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.776e-16 m, rel 2.776e-16, solids 1 at (-1.092310e-1, -1.878310e-2, 4.200278e-1); mesh_on_surface: plane rel 3.001e-16, chord ratio 8.700e-1 at (1.148234e-1, -2.650286e-2, 6.207087e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 5 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.758e-16 m, rel 2.758e-16, solids 1 at (-1.086382e-1, -1.352432e-2, 4.203910e-1); mesh_on_surface: plane rel 2.914e-16, chord ratio 8.700e-1 at (1.148234e-1, -2.650286e-2, 6.207087e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 5 checked, 0 not covered, 0 violation(s)",
       "id": "F0076",
       "status": "pass"
     },
@@ -1086,61 +1086,61 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.019e-13 m, rel 1.019e-13, solids 1 at (4.298452e-1, -4.383163e-1, 2.112711e0); mesh_on_surface: plane rel 1.019e-13, chord ratio 8.700e-1 at (-8.981432e-3, 2.572048e-1, 3.030236e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 12 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.019e-13 m, rel 1.019e-13, solids 1 at (4.298452e-1, -4.383163e-1, 2.112711e0); mesh_on_surface: plane rel 1.019e-13, chord ratio 8.700e-1 at (-6.122209e-2, 2.495385e-1, 2.139766e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 12 checked, 0 not covered, 0 violation(s)",
       "id": "F0081",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 4.244e-14 m, rel 4.244e-14, solids 1 at (2.325505e-1, -1.014002e-1, 1.215135e0); mesh_on_surface: plane rel 1.376e-15, chord ratio 8.700e-1 at (3.327072e-1, -6.659495e-2, 2.165895e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 15 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 4.244e-14 m, rel 4.244e-14, solids 1 at (2.325505e-1, -1.014002e-1, 1.215135e0); mesh_on_surface: plane rel 1.481e-15, chord ratio 8.700e-1 at (3.327072e-1, -6.659495e-2, 2.165895e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 15 checked, 0 not covered, 0 violation(s)",
       "id": "F0082",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 6.887e-16 m, rel 6.887e-16, solids 1 at (-6.874624e-2, 1.774497e-2, 3.209145e-1); mesh_on_surface: plane rel 6.904e-16, chord ratio 8.700e-1 at (6.964650e-2, -2.089495e-3, 2.830834e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 15 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 6.713e-16 m, rel 6.713e-16, solids 1 at (-6.745472e-2, 2.535066e-2, 3.205420e-1); mesh_on_surface: plane rel 6.852e-16, chord ratio 8.700e-1 at (6.964650e-2, -2.089495e-3, 2.830834e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 15 checked, 0 not covered, 0 violation(s)",
       "id": "F0083",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 3.003e-15 m, rel 3.003e-15, solids 1 at (1.205082e-1, -9.141375e-2, 2.821382e0); mesh_on_surface: plane rel 2.985e-15, chord ratio 8.700e-1 at (-4.254370e-2, -6.117357e-2, 2.620408e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 3.032e-15 m, rel 3.032e-15, solids 1 at (1.293795e-1, -1.029082e-1, 2.821322e0); mesh_on_surface: plane rel 3.032e-15, chord ratio 8.700e-1 at (-4.254370e-2, -6.117357e-2, 2.620408e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
       "id": "F0084",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.807e-15 m, rel 1.807e-15, solids 1 at (-2.475296e-2, -1.956890e-1, 2.308052e0); mesh_on_surface: plane rel 1.960e-15, chord ratio 8.700e-1 at (3.635419e-1, 4.093010e-2, 3.613310e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.806e-15 m, rel 1.806e-15, solids 1 at (-2.475296e-2, -1.956890e-1, 2.308052e0); mesh_on_surface: plane rel 1.960e-15, chord ratio 8.700e-1 at (3.635419e-1, 4.093010e-2, 3.613310e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 20 checked, 0 not covered, 0 violation(s)",
       "id": "F0085",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (-4.071908e-2, 1.451283e0, 0.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (1.013821e0, -5.373450e-1, 2.001470e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 6 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (-4.071908e-2, 1.451283e0, 0.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (1.119058e0, -6.174196e-1, 1.000735e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 6 checked, 0 not covered, 0 violation(s)",
       "id": "F0086",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.415702e0, 1.385143e0, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.507743e0, -1.162483e0, 9.856775e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 11 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.415702e0, 1.385143e0, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.128631e0, 1.456228e0, 6.234905e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 11 checked, 0 not covered, 0 violation(s)",
       "id": "F0087",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.246641e0, 2.845377e-1, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (1.278450e-1, -1.235601e0, 7.683606e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 16 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.246641e0, 2.845377e-1, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.002757e0, -4.095271e-1, 4.804366e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 16 checked, 0 not covered, 0 violation(s)",
       "id": "F0088",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.555019e0, 6.958261e-1, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.087908e0, -5.914708e-1, 7.862820e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 21 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.555019e0, 6.958261e-1, 0.000000e0); mesh_on_surface: plane rel 2.776e-17, chord ratio 8.700e-1 at (-1.091141e0, -5.679782e-1, 3.931410e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 21 checked, 0 not covered, 0 violation(s)",
       "id": "F0089",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 4.441e-16 m, rel 4.441e-16, solids 1 at (-1.922402e0, 3.266292e-1, 0.000000e0); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (5.839822e-1, -1.611114e0, 2.419169e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 31 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 4.441e-16 m, rel 4.441e-16, solids 1 at (-1.922402e0, 3.266292e-1, 0.000000e0); mesh_on_surface: plane rel 5.551e-17, chord ratio 8.700e-1 at (6.880525e-1, -1.348196e0, 6.304900e-2), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 31 checked, 0 not covered, 0 violation(s)",
       "id": "F0090",
       "status": "pass"
     },
@@ -1446,13 +1446,13 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (8.246617e-1, -3.159078e-1, 1.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (-3.682774e-1, -4.076868e-1, 1.166667e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (7.820287e-1, -3.888992e-1, 1.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (8.004700e-1, -3.585855e-1, 1.166667e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "C0047",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (1.369175e0, 6.126664e-1, 0.000000e0); mesh_on_surface: plane rel 1.110e-16, chord ratio 8.700e-1 at (-4.993670e-1, -8.661888e-1, 2.666667e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 8 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.220e-16 m, rel 2.220e-16, solids 1 at (5.740251e-1, -1.385819e0, 0.000000e0); mesh_on_surface: plane rel 1.110e-16, chord ratio 8.700e-1 at (4.408700e-1, -8.884222e-1, 6.333333e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 8 checked, 0 not covered, 0 violation(s)",
       "id": "C0048",
       "status": "pass"
     },
@@ -1500,7 +1500,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.110e-16 m, rel 1.110e-16, solids 1 at (-1.950903e-1, -9.807853e-1, 1.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 9.788e-1 at (9.980434e-1, 4.419005e-2, 1.000000e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.110e-16 m, rel 1.110e-16, solids 1 at (-1.950903e-1, -9.807853e-1, 1.000000e0); mesh_on_surface: plane rel 0.000e0, chord ratio 9.788e-1 at (9.980434e-1, -4.419005e-2, 1.000000e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "C0056",
       "status": "pass"
     },
@@ -1530,7 +1530,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.110e-16 m, rel 1.110e-16, solids 1 at (2.858957e-1, -2.797564e-1, 9.000000e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (-3.900895e-1, -8.690184e-2, 9.666667e-1), solids 1; exact_vs_mesh: exact 1.514247659e0 mesh 1.512271961e0 rel -1.305e-3 bound_ratio 2.382e-2; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (-2.982089e-1, 2.665923e-1, 9.000000e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 8.700e-1 at (1.795083e-1, 3.570693e-1, 9.666667e-1), solids 1; exact_vs_mesh: exact 1.514247659e0 mesh 1.512271954e0 rel -1.305e-3 bound_ratio 2.382e-2; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "C0061",
       "status": "pass"
     },
@@ -1542,7 +1542,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 1.665e-16 m, rel 1.665e-16, solids 1 at (-8.475385e-2, -2.805068e-1, 7.604532e-1); mesh_on_surface: plane rel 2.498e-16, chord ratio 4.249e-1 at (-1.225986e-2, -2.040612e-1, 8.930551e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.665e-16 m, rel 1.665e-16, solids 1 at (1.241418e-1, -3.131160e-1, 6.947586e-1); mesh_on_surface: plane rel 2.220e-16, chord ratio 3.758e-1 at (1.599871e-1, 1.796543e-1, 8.388860e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 1 checked, 1 not covered, 0 violation(s)",
       "id": "C0063",
       "status": "pass"
     },
@@ -1578,7 +1578,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (-4.909694e-2, 3.969754e-1, 1.500000e0); mesh_on_surface: plane rel 2.220e-16, chord ratio 8.700e-1 at (1.537981e-1, 3.688738e-1, 5.000000e-1), solids 1; exact_vs_mesh: exact 1.443561824e0 mesh 1.441678355e0 rel -1.305e-3 bound_ratio 2.032e-2; monotonicity: 4 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.110e-16 m, rel 1.110e-16, solids 1 at (2.504299e-1, -3.119052e-1, 1.500000e0); mesh_on_surface: plane rel 2.220e-16, chord ratio 8.700e-1 at (-3.921253e-1, -7.719767e-2, 5.000000e-1), solids 1; exact_vs_mesh: exact 1.443561824e0 mesh 1.441678353e0 rel -1.305e-3 bound_ratio 2.032e-2; monotonicity: 4 checked, 0 not covered, 0 violation(s)",
       "id": "C0069",
       "status": "pass"
     },
@@ -1788,7 +1788,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (1.000000e-1, 3.916942e-2, 1.146875e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 2.230e0 at (1.206843e-1, -3.267550e-1, 3.051833e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 0 checked, 2 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 5.551e-17 m, rel 5.551e-17, solids 1 at (1.000000e-1, 3.916942e-2, 1.146875e-1); mesh_on_surface: plane rel 0.000e0, chord ratio 2.159e0 at (1.195188e-1, -3.272045e-1, 3.051606e-1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 0 checked, 2 not covered, 0 violation(s)",
       "id": "C0104",
       "status": "pass"
     },
@@ -1980,7 +1980,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 8.527e-14 m, rel 2.304e-16, solids 2 at (-2.333785e2, 9.564029e1, 5.900000e0); mesh_on_surface: plane rel 1.224e-16, chord ratio 8.700e-1 at (7.193902e1, -6.933532e1, 1.333333e2), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 1 checked, 2 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 8.527e-14 m, rel 2.304e-16, solids 2 at (-2.333785e2, 9.564029e1, 5.900000e0); mesh_on_surface: plane rel 1.176e-16, chord ratio 8.700e-1 at (7.193902e1, -6.933532e1, 1.333333e2), solids 2; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+2 unmeasured); monotonicity: 1 checked, 2 not covered, 0 violation(s)",
       "id": "P0018",
       "status": "pass"
     },
@@ -2022,7 +2022,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 7.727e-14 m, rel 3.864e-16, solids 1 at (1.239419e1, 9.039639e1, 9.842787e1); mesh_on_surface: plane rel 3.997e-16, chord ratio 9.093e-1 at (-7.381572e1, 7.952536e1, 1.145210e1), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 3 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 7.050e-14 m, rel 3.525e-16, solids 1 at (-1.728072e1, 9.772603e1, 1.247943e2); mesh_on_surface: plane rel 3.786e-16, chord ratio 9.117e-1 at (-7.106362e1, 8.571758e1, 6.863099e0), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 3 not covered, 0 violation(s)",
       "id": "P0025",
       "status": "pass"
     },
@@ -2034,7 +2034,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 8.571e-14 m, rel 1.668e-14, solids 3 at (2.799958e0, 0.000000e0, -3.220218e-1); mesh_on_surface: plane rel 4.860e-16, chord ratio 8.671e-1 at (-2.469461e0, 9.672864e-1, -1.093406e0), solids 3; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+3 unmeasured); monotonicity: 1 checked, 4 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 8.571e-14 m, rel 1.668e-14, solids 3 at (2.799958e0, 0.000000e0, -3.220218e-1); mesh_on_surface: plane rel 4.482e-16, chord ratio 8.671e-1 at (-2.469461e0, 9.672864e-1, -1.093406e0), solids 3; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+3 unmeasured); monotonicity: 1 checked, 4 not covered, 0 violation(s)",
       "id": "P0027",
       "status": "pass"
     },
@@ -2136,7 +2136,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 3.305e-16 m, rel 1.748e-15, solids 3 at (1.681953e-1, 2.124708e-2, -5.247564e-2); mesh_on_surface: plane rel 1.748e-15, chord ratio 8.260e-1 at (1.369988e-1, 1.310750e-1, 3.834032e-2), solids 3; exact_vs_mesh: exact 8.543620859e-5 mesh 8.543621363e-5 rel +5.901e-8 bound_ratio 1.326e-7 (+2 unmeasured); monotonicity: 4 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 3.305e-16 m, rel 1.748e-15, solids 3 at (1.681953e-1, 2.124708e-2, -5.247564e-2); mesh_on_surface: plane rel 1.748e-15, chord ratio 8.349e-1 at (1.666391e-1, 1.260481e-1, -2.696336e-2), solids 3; exact_vs_mesh: exact 8.543620859e-5 mesh 8.543621363e-5 rel +5.901e-8 bound_ratio 1.326e-7 (+2 unmeasured); monotonicity: 4 checked, 0 not covered, 0 violation(s)",
       "id": "P0044",
       "status": "pass"
     },
@@ -2166,13 +2166,13 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 9.085e-14 m, rel 1.514e-12, solids 1 at (1.636753e-2, -1.271031e-2, 7.289693e-3); mesh_on_surface: plane rel 2.313e-16, chord ratio 8.646e-1 at (3.575115e-2, 1.277462e-2, 1.000203e-3), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 9.510e-14 m, rel 1.585e-12, solids 1 at (3.527343e-2, -1.179157e-2, 8.208434e-3); mesh_on_surface: plane rel 2.313e-16, chord ratio 8.656e-1 at (2.392948e-2, 1.075517e-2, 2.715639e-3), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
       "id": "P0049",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 9.770e-14 m, rel 2.715e-15, solids 2 at (-9.330441e0, 1.289253e0, -1.712706e1); mesh_on_surface: plane rel 2.437e-16, chord ratio 8.672e-1 at (4.332372e0, 2.537391e1, -1.762735e1), solids 2; exact_vs_mesh: exact 3.240000000e3 mesh 3.240000000e3 rel +0.000e0 bound_ratio 0.000e0 (+1 unmeasured); monotonicity: 2 checked, 3 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 9.770e-14 m, rel 2.715e-15, solids 2 at (-9.330441e0, 1.289253e0, -1.712706e1); mesh_on_surface: plane rel 2.437e-16, chord ratio 8.697e-1 at (9.869591e0, 2.330760e1, 6.139282e0), solids 2; exact_vs_mesh: exact 3.240000000e3 mesh 3.240000000e3 rel +0.000e0 bound_ratio 0.000e0 (+1 unmeasured); monotonicity: 2 checked, 3 not covered, 0 violation(s)",
       "id": "P0050",
       "status": "pass"
     },
@@ -2214,13 +2214,13 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.385e-18 m, rel 2.004e-16, solids 2 at (-4.638591e-3, -3.008042e-3, 6.557542e-3); mesh_on_surface: plane rel 2.141e-16, chord ratio 9.338e-1 at (-3.898684e-3, -1.411679e-3, 5.083638e-3), solids 2; exact_vs_mesh: exact 4.000000000e-9 mesh 4.000000570e-9 rel +1.425e-7 bound_ratio 3.128e-7 (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.168e-18 m, rel 1.822e-16, solids 2 at (-2.924942e-3, -6.580094e-4, 4.821525e-3); mesh_on_surface: plane rel 1.367e-16, chord ratio 9.338e-1 at (-3.898684e-3, -1.411679e-3, 5.083638e-3), solids 2; exact_vs_mesh: exact 4.000000000e-9 mesh 4.000000570e-9 rel +1.425e-7 bound_ratio 3.128e-7 (+1 unmeasured); monotonicity: 3 checked, 0 not covered, 0 violation(s)",
       "id": "P0057",
       "status": "pass"
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 6.820e-14 m, rel 5.206e-12, solids 1 at (1.323262e-3, 7.673279e-3, 1.044600e-2); mesh_on_surface: plane rel 4.883e-16, chord ratio 9.202e-1 at (-8.567326e-3, 6.937750e-3, 2.543782e-3), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 6.820e-14 m, rel 5.206e-12, solids 1 at (1.323262e-3, 7.673279e-3, 1.044600e-2); mesh_on_surface: plane rel 4.304e-16, chord ratio 9.202e-1 at (-8.567326e-3, 6.937750e-3, 2.543782e-3), solids 1; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+1 unmeasured); monotonicity: 2 checked, 1 not covered, 0 violation(s)",
       "id": "P0058",
       "status": "pass"
     },

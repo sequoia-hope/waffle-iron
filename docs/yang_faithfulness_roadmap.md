@@ -258,10 +258,9 @@ intersected patches.
       its line collapse makes a straight curve one edge of the emitted body
       and goes with F6 — off, R0085 under one motion stops on collinear
       vertices of its own earlier result; its §4.3.4 refinement is the
-      sub-step split's: made in Stage 4 ahead of the update it leaves the
-      pass no conic to refine and holds the corpus, and is not wired until
-      the patch CDT is no longer quadratic in the points it adds, spec
-      §8.20)*,
+      sub-step split's: since 2026-11-30 the refinement is made in Stage 4
+      ahead of the update, the pass has no conic left to refine and its
+      copy is deleted next, spec §8.22)*,
       ~~`remove_doubled_membranes` (N41)~~ *(retired 2026-11-06: the N106
       inc-2 separation subsumes it, with 0 removals on the corpus, seed 6
       and the refusal-off trial; a residual fin is a loud gate failure and a
@@ -357,8 +356,10 @@ intersected patches.
       of its 454 corpus collapses took points of the intersection inside
       their faces, and the 27 steps that left their face are reversed points
       of the §4.5.3 sweep or failures the §4.5.2 loop refines; no trim runs
-      between the class merge and the sweep. Open: the Case-IV
-      rule-out and the §4.3.4 refinement, still after the update. Landed
+      between the class merge and the sweep. Landed 2026-11-30 (spec
+      §8.22): the §4.3.4 refinement is made in Stage 4, after the sweep and
+      ahead of the update, on every mesh edge of a circle or an ellipse.
+      Open: the Case-IV rule-out, still after the update. Landed
       2026-11-28 (spec §8.13): a chain of intersection edges is walked the
       way its curve's tangent `n_A × n_B` points, so "remove its next
       point" follows the two surfaces and no vertex number — a reading of
@@ -435,6 +436,10 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       F4 Step 3 with zero trim-boundary exemption.)*
 - [ ] §4.3.4 refinement for every curve, optimizing from the surfaces'
       parameter midpoints, with no 4096 cap (matrix M-8, N7 amendment).
+      *(Since 2026-11-30 the refinement is made in Stage 4 with no limit on
+      the points of an edge; an edge on a parabola, a hyperbola or a
+      degree-4 curve is not refined — 33,569 edges over the corpus runs,
+      N81.)*
 - [ ] T6 detection floor from the paper's d_ε (N89 item 2).
 - **Re-adjudicate on touch:** N11, N38, N39, N45, N46 (Stage-3 membership
   bands), N29 (exact conic parameters versus the tangent-angle proxy).
@@ -608,3 +613,4 @@ the first known item.
 | 2026-11-29 | F2 "retire the repairs it subsumes": the part rebuild of a d(T)-refused folded patch (`rebuild_patch_folds`) is deleted (N2, N106; spec §8.18). Its folds were the beyond-corner collapse's (N112); censused since, it rebuilt nothing on the corpus, the rotation sweep or seed 6, with one refusal (R0050 under one motion) that changed nothing. A fold on a patch the update leaves stays for the §4.4.3 gate and is counted (`fold_left_on_unrebuilt_patch`: no corpus case, four sweep lines). Sweep 1,870 lines identical, hash included; seed 6 no document moving; yang-rs 1,541 passed (seven tests of the deleted functions gone with them) | 75 | 157 | 360C / 0W / 9E / 5EE / 0T (`results.json` byte-identical) | (this commit) |
 | 2026-11-29 | F2 "retire the repairs it subsumes": the construct pass (`run_construct_passes`) read by action (N2, N81; spec §8.19). Per applied seam on corpus / rotation sweep / seed 6: line collapse 3,234 / 13,054 / 9,238; §4.3.4 refinement of a conic 204 / 903 / 1,340; reorder of a conic 0 / 0 / 0, and no open conic chain reached the pass out of its curve's order. The reorder and `stage4_splice::reorder_cycles_to_curve` are deleted (five tests of the helper gone with it). Kept: the line collapse — off, R0085 under motion 0 stops at its third operation on three collinear vertices of a straight edge (it makes a straight curve one edge of the emitted body, §4.4.2; F6) — and the refinement, the paper's operation at the wrong site (off, no status moves on corpus or sweep). Sweep 1,870 lines identical, hash included; seed 6 no document moving; yang-rs 1,536 passed; rewrite tier green; always-on harness 689 passed | 75 | 157 | 360C / 0W / 9E / 5EE / 0T (`results.json` byte-identical) | (this commit) |
 | 2026-11-29 | F2 sub-step split (N81; spec §8.20): the §4.3.4 refinement at its paper site, measured; a primitive landed, not wired. `stage4_correct/refine.rs::refine_intersection_curves` splits every mesh edge that carries a closed-form conic at the paper's midpoints. Called ahead of the update in one binary (temporary switch, deleted) it leaves the construct pass no conic to refine on the corpus or the sweep; corpus categories hold (60 details differ); sweep 1,385 OK / 103 ERR / 8 DIFF (C0056 motion 0 lost, unread); yang-rs 1,534 passed / 5 failed, its debug test binaries 9,864 s for 251 s. The time is the patch CDT, quadratic in the points of a refined circle (about 12,000 on a radius of 1). Landed with it: the CDT wrappers' duplicate check by vertex count. Gates of the landing (the primitive unwired, the duplicate check in force): sweep 1,870 lines identical, hash included; seed 6 no document moving; yang-rs 1,542 passed (6 new); rewrite tier green; always-on harness 689 passed | 75 | 157 | 360C / 0W / 9E / 5EE / 0T (`results.json` byte-identical) | (this commit) |
+| 2026-11-30 | F2 sub-step split (N81; spec §8.21, §8.22): the §4.3.4 refinement is made in Stage 4, after the §4.5.3 sweep and ahead of the §4.4.1 update. `refine_intersection_curves` splits every mesh edge on a circle or an ellipse at the paper's midpoints, with no limit on the points of an edge (the construct pass's 4,096 was binding: up to 13,226 on one corpus edge), and each new point is emitted as a point of its B-Rep edge. The construct pass has no conic left to refine (204 corpus / 903 sweep before). Not refined, counted: edges on a parabola, a hyperbola or a degree-4 curve (33,569 over the corpus runs). Sweep 1,385 OK / 103 ERR / 8 DIFF: C0056 motion 0 lost to kernel-v2's render tessellation of a hole tangent to its face's outer loop (gate 3.7, F6); seed 6 no document moving; one STEP fixture regenerated (the bore's circles cut at another point). Ahead of it (3a3c0a73, results unchanged): kernel crates optimized in debug builds and the patch chart's seam search shortest first, rewrite tier 413 s for 1,169 s; with the refinement 1,233 s. yang-rs 1,543 passed; rewrite tier green (3,599 passed); always-on harness 689 passed | 75 | 157 | 360C / 0W / 9E / 5EE / 0T (60 detail strings differ) | (this commit) |

@@ -180,7 +180,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N78 | RESOLVED (2026-10-03 night, P0020; the edge-pinch arm reads its §0a certificate at Stage-4 ENTRY only, always-on since the two-gate corpus proof 324C/0W/22E/5EE/0T over 351 — its `YANG_EDGE_PINCH_ENTRY_ONLY=0|off` kill switch deleted 2026-10-16; the §4.5.3 collapse still minting an over-2 edge is its second remediation, no customer) | the edge-pinch split ran at a second site where the pinch was Stage 4's own (§N78 below) |
 | N79 | RESOLVED (2026-10-04, `error_oct4.waffle`) | Stage 0 welded a near-coplanar pair's VERTICES onto the shared plane but left face B's stored plane and rim circle on its own (row added 2026-10-17, matrix L-3) |
 | N80 | OPEN (2026-10-16, matrix O-1; 2026-10-27: I1 plumbing, pre-I3 cost measurement, and I3a full-arrangement primitives landed; 2026-10-28/30: I3b customer #3 `b2_pipe::s_bend` `17/17` green under reproducible uncommitted I3b trial after Step 1 `N81` decimation/seam-merge re-site; I3b `boolean_once` flip gated on F2 `N2` Fig. 11(a) + pre-CDT 2D relabelling) | Inside/outside classification runs BEFORE §4.3 optimization and §4.4.1 updating, on the raw arrangement — the paper trims both meshes, then classifies (`:574-579`) |
-| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED; since 2026-11-29 the removal at the model tolerance is made in Stage 4 right after the class merge, ahead of the sweep and the update, N56 — so between the relocation and the §4.5.3 sweep run §4.3.3's two removals and nothing else; 2026-11-29: the §4.3.4 refinement is built as a split of the mesh edges ahead of the update, `stage4_correct/refine.rs`, measured and not wired — with it the construct pass has no conic left to refine, and the patch CDT is quadratic in the points it adds, spec §8.20); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
+| N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED; since 2026-11-29 the removal at the model tolerance is made in Stage 4 right after the class merge, ahead of the sweep and the update, N56 — so between the relocation and the §4.5.3 sweep run §4.3.3's two removals and nothing else; since 2026-11-30 the §4.3.4 refinement is made in Stage 4 ahead of the update, as a split of every mesh edge on a circle or an ellipse with no limit on its points, `stage4_correct/refine.rs` — the construct pass has no conic left to refine and its copy is deleted next; a parabola, hyperbola or degree-4 edge is not refined; one sweep line lost, C0056 motion 0, to the render tessellation of a tangent contact, spec §8.22); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` open + operand-anchored closed conic runs made vertex-index-independent while `0`-operand-vertex closed intersection circles carry a retained index rule, open debt (`R0021` passes by noise `8.489e-5` vs `band 8.55e-5`; `volume_composition` chord-sagitta deficit needs adjudicating); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
 | N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2; 2026-11-28: a mint carries no plane data to Stage 4 — the collapse that read it is deleted, N112 — and reaches it as one of a set of positions) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
 | N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
@@ -1573,7 +1573,8 @@ rationale.
 stale: §4.3.4 (`:576-592`) is PARTIAL — `stage4_construct.rs:2777`
 `refine_conic_chain` applies the paper's h / l / α test to periodic conics
 (Circle, Ellipse) only; Hyperbola, Parabola and `SurfacePair` chains are
-never refined; above `I5_INSERT_CAP` = 4096 the pass stops; and it steps the
+never refined; above `I5_INSERT_CAP` = 4096 the pass stops (since 2026-11-30 the
+refinement is made in Stage 4 with no limit, N81); and it steps the
 curve's own parameter where the paper optimizes from the two surfaces'
 parameter midpoints (equivalent on an exact conic, not on a `SurfacePair`).
 (2) The signature covers the closed-form SUBSTITUTION. Its consequences at
@@ -7573,31 +7574,65 @@ CDT update after 1D §4.3/§4.5.3 polyline cleanup, retiring pre-CDT 2D
 2. `merge_conic_seam_runs_with_operand_verts` (`crates/yang-rs/src/stage5_seam_merge.rs`) preserves operand `BRepVertex` seam anchors when `>= 2` operand vertices lie on a conic (`b2_pipe::s_bend`'s 4-arc `SeamForm` torus rims and `R0021`'s 4-arc top cap) and anchors single-seam-foot (`1`-operand-vertex) closed `2π` rims at that exact operand vertex oriented by `conic_param` (`signed < 0.0`), with open runs oriented by `point_cmp` (`stage5_seam_merge` 12/12 active pins including `open_run_piece_boundaries_are_invariant_under_vertex_renumbering`, `closed_ring_preserves_operand_seam_anchor_across_vertex_permutations`, and `closed_single_anchor_ring_is_invariant_under_vertex_permutation`). Previously bundled edits in `stage1_tessellate.rs` (`open_curved_arc_twin_maps`) and `kernel-v2` `sphere.rs` were reverted to `main` (zero customers across `yang-rs`, `kernel-v2`, `b2_pipe`, and the 374-case corpus). By contrast, `kernel-v2` `developable.rs:471` IS required by `boolean_chains::curved_holed_lateral_reentry` (reverting `developable.rs` fails `v1 = 8.877923989677653, v2 = 8.698015991659124`, `|v1 - v2 - 0.18| = 9.20e-5 > 1e-9` because `outer_loop` vs `inner_loops` flips on the untouched holed cylinder wall when the decimated window loop ties the 4-arc rims; `b2_pipe` alone passed `17/17` without it): updated 2026-10-30 to use `Result` throughout (loud Pass-1 errors on `Curve::Circle`, `< 2` edges, and on-axis vertices — zero silent `None` fallback), accurate off-axis comment, and red-first unit pin `pinched_ring_patch_tests::holed_barrel_unroll_is_invariant_under_loop_swap_and_rejects_circle_loudly`.
 3. **Retained index rule, open debt on unanchored (`0`-operand-vertex) closed intersection circle phase (`R0021`):** there is no runtime STOP here — `canonical_closed_chain` (`stage5_seam_merge.rs:548`) retains the `u32` `min_by_key` index rule on freshly minted closed intersection circles carrying zero operand `BRepVertex`es (`#[ignore]`d pin `closed_unanchored_ring_is_invariant_under_vertex_permutation`). Replacing `min_by_key` by 3D `point_cmp` on `R0021` Op 2's closed cylinder×plane circle (`chain 23`, 24 chords, no operand vertex) rotates its 4 quarter-arc split points off `v77`, leaving geometric volume unchanged to `< 1 ppm` (`1.162219e-3 → 1.162220e-3`) while shrinking `volume_oracle_doc`'s XY-grid `actual.residual` (`1.50e-9 → 1.74e-10`) and tightening `band` (`8.55e-5 → 8.005e-5`) below `composed`'s fixed `-85 ppm` `RenderMesh` chord-sagitta deficit (`rel = 8.489e-5 > band = 8.005e-5`, `SUPPORTED_CORRECT → SUPPORTED_WRONG`; documented in `docs/yang_tail_triage.md` §"2026-10-28 / 2026-10-30 (Roadmap F2 Step 1 / N81 measurement)"). `R0021` passes today by noise (`8.489e-5` vs `band 8.55e-5`); it is the `volume_composition` chord-sagitta deficit oracle that needs adjudicating (not tuned for). `merge_conic_seam_runs` itself remains in §4.4.2 output restoration (`N60`), and `N81` stays **OPEN** for pre-CDT 2D relabelling, §4.3 optimization order, and construct/fold-merge consolidation.
 
-**Measured (2026-11-29) — the §4.3.4 refinement at its paper site; a
-primitive is built and not wired.** §4.3.4 (`:575-593`) refines the
-optimized intersection line ahead of the §4.4.1 update; the kernel refines
-in the construct pass after it, on open `Circle`/`Ellipse` seams only
-(N2, matrix 4.3-21). `stage4_correct/refine.rs::refine_intersection_curves`
-makes the refinement on the mesh: every edge that carries a closed-form
-conic takes the paper's midpoints and is split, each triangle on it
-becoming a fan from its opposite vertex. Called right before the update in
-one release binary (temporary switch, deleted), it leaves the construct
-pass no conic to refine on the corpus or the rotation sweep; the corpus
-holds at 360C / 0W / 9E / 5EE / 0T; the sweep loses one line (C0056 under
-motion 0, kernel-v2 `TessellationFailed`, not read). It is not wired: with
-every conic edge refined the debug test binaries of yang-rs take 9,864 s
-for 251 s and five tests fail (one read: its premise is a mesh that grows
-with the facet count), because `l < d_p·10³` puts about 12,000 points on a
-circle of radius 1 and the patch CDT is quadratic in them. The table, the
-second mode (closed chains left out) and the order of the work left are in
-`specs/yang_f2_fig11b_cdt_input_merge.md` §8.20. Landed with it: the CDT
-wrappers of `cherchi-rs` find a duplicate point by the triangulation's
-vertex count, not by a scan of the handle table (no result changes).
-Toward the wiring (spec §8.21, 2026-11-29): the kernel crates are optimized
-in debug builds, and the patch chart's search for the shortest clear seam
-of a band or a cap (`stage4_patch_chart`) tries its candidates shortest
-first — the same seam, found without testing every vertex of a refined
-ring against every cycle edge. Gates of that landing, the refinement not wired: corpus `results.json` byte-identical, all 1,870 sweep lines identical, seed 6 unmoved, rewrite tier green in 413 s for 1,169 s.
+**Landed (2026-11-30) — the §4.3.4 refinement is made in Stage 4, ahead of
+the update.** §4.3.4 (`:575-593`) refines the optimized intersection line
+ahead of the §4.4.1 update. `stage4_correct/refine.rs::refine_intersection_curves`
+is called in `stage4_relocate_and_correct_inner` after the §4.3.3 removals
+and the §4.5.3 sweep, right before `update_patches_ex`: every mesh edge that
+carries a `Circle` or an `Ellipse` takes the paper's midpoints and is split,
+each triangle on it becoming a fan from its opposite vertex, and the update
+triangulates the patches against the refined curve. Each new point is
+recorded with its curve parameter and emitted as a point of its B-Rep edge,
+like a relocated point. There is no limit on the points of an edge. The
+construct pass's limit of 4,096 was binding — one edge takes up to 13,226
+points on the corpus and 17,611 on the rotation sweep — and an edge over it
+stayed unrefined beside refined neighbours with nothing said.
+
+Open under this entry after the landing:
+
+1. **A curve with no periodic parameter is not refined:** an edge on a
+   parabola, a hyperbola or a degree-4 curve is left as the relocation made
+   it (`YANG_REPAIR_CENSUS` `s434_refine_curve_not_periodic`: 33,569 edges
+   over the Stage-4 runs of 67 corpus cases, 138,167 over 338 lines of the
+   rotation sweep). Roadmap F4, "§4.3.4 refinement for every curve".
+2. **An edge of a circle or an ellipse whose points have no parameter on it
+   is left as it is** and counted (`s434_refine_edge_declined`), not
+   stopped: none on the corpus, the rotation sweep or seed 6.
+3. **The refinement is made after the §4.5.3 sweep.** The paper does not
+   say on which side of the removal of reversed points it runs; made before
+   it, the midpoints of an out-of-order pair would be points of the
+   backtrack. A reading, unsigned.
+4. **The construct pass's own refinement is still in the build**
+   (`stage5_topology/construct.rs`, `SeamAction::RefineConic`, 4,096 limit).
+   It has no conic left to refine: `construct_conic_refine` is zero on the
+   corpus (204 before), the rotation sweep (903 before) and seed 6. Its
+   deletion is the next landing.
+5. **Cost.** `l < d_p·10³` puts about 12,000 points on a circle of radius 1,
+   and the patch CDT is quadratic in the points of a patch (spade's
+   insertion of a circle's points one by one; the hole test of each
+   triangle's centroid against the whole hole loop). The rewrite tier takes
+   1,233 s for 413 s on 12 cores, the yang-rs test binaries 475 s for 67 s,
+   the release corpus 540 s of wall for 445 s. Not changed here (slow and
+   correct first, N67); the debug builds of the kernel crates are optimized
+   and the patch chart's seam search tries its candidates shortest first so
+   that CI's suites stay inside their limit (spec §8.21).
+
+Measured (spec `specs/yang_f2_fig11b_cdt_input_merge.md` §8.22): corpus
+360C / 0W / 9E / 5EE / 0T, 60 detail strings differing; rotation sweep
+1,385 OK / 103 ERR / 8 DIFF for 1,386 / 102 / 8 — one line lost, C0056
+under motion 0; seed 6 189C / 9E / 2T with no document's category or
+signature moving. C0056 under motion 0 stops in kernel-v2's render
+tessellation, not in the boolean: its result has a face whose hole meets
+the outer loop at one point, the chord polygons of the two loops cross
+beside that point once the hole's circle is refined, and the CDT refuses
+the ring (`TessellationFailed { FaceId(7), "ring rejected by CDT" }`).
+C0056 under motions 1 and 2 stops with that error before the landing. It is
+a customer of gate 3.7's contact matrix and of emission (F6). One STEP
+fixture moved (`step-import/tests/fixtures/analytic/drilled_block.step`,
+regenerated): the same seven faces, the bore's two circles cut at another
+point — where a closed circle with no vertex of an input on it is cut is
+read from the ring's samples (item 3 of the 2026-10-28/30 progress above,
+open), and the ring has other samples now.
 
 **Measured (2026-11-26) — where the §4.3.3 removal is made today.** A
 print-only census of every pair of points that are one point within roundoff

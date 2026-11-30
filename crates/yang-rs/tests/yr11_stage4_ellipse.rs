@@ -628,10 +628,7 @@ fn dist_to_ellipse_sampled(x: [f64; 3], ell: &ssi_rs::SsiCurve) -> f64 {
     else {
         panic!("dist_to_ellipse_sampled: not an ellipse");
     };
-    let mut best = f64::INFINITY;
-    let samples = 200_000usize;
-    for k in 0..samples {
-        let t = 2.0 * std::f64::consts::PI * (k as f64) / (samples as f64);
+    let dist_at = |t: f64| {
         let pe = eval_ellipse_point(
             center.as_array(),
             normal.as_array(),
@@ -640,9 +637,31 @@ fn dist_to_ellipse_sampled(x: [f64; 3], ell: &ssi_rs::SsiCurve) -> f64 {
             *minor_radius,
             t,
         );
-        best = best.min(norm(sub(x, pe)));
+        norm(sub(x, pe))
+    };
+    let samples = 200_000usize;
+    let step = 2.0 * std::f64::consts::PI / (samples as f64);
+    let (mut best, mut best_t) = (f64::INFINITY, 0.0_f64);
+    for k in 0..samples {
+        let t = step * (k as f64);
+        let d = dist_at(t);
+        if d < best {
+            (best, best_t) = (d, t);
+        }
     }
-    best
+    // The samples are 3e-5 apart on a unit ellipse, so a point of the curve
+    // between two of them reads up to 1.6e-5 off. Close the distance between
+    // the nearest sample's neighbours.
+    let (mut lo, mut hi) = (best_t - step, best_t + step);
+    for _ in 0..200 {
+        let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
+        if dist_at(m1) <= dist_at(m2) {
+            hi = m2;
+        } else {
+            lo = m1;
+        }
+    }
+    best.min(dist_at(0.5 * (lo + hi)))
 }
 
 // =========================================================================

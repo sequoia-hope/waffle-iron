@@ -1,11 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
-/// The most points one intersection edge takes before the refinement of
-/// that edge is declined (the runaway backstop the construct pass used per
-/// seam).
-const EDGE_INSERT_CAP: u64 = 4096;
-
 /// Yang §4.3.4 (`refs/text/yang2025_hybrid_boolean.txt:575-593`): "for two
 /// consecutive points p and q on the optimized intersection line … the
 /// optimization results in an intersection m between p and q", and while
@@ -21,11 +16,19 @@ const EDGE_INSERT_CAP: u64 = 4096;
 /// patches the edge bounds against the refined curve; a patch it leaves
 /// keeps the fan.
 ///
+/// The paper puts no limit on the points of an edge and neither does this:
+/// `l < d_p·10³` halves with every level, so the recursion ends.
+///
+/// Not refined, and counted in `YANG_REPAIR_CENSUS`: an edge on a curve
+/// with no periodic parameter (parabola, hyperbola, a degree-4 curve —
+/// `s434_refine_curve_not_periodic`), and an edge of a circle or an ellipse
+/// whose points have no parameter on it (`s434_refine_edge_declined`).
+///
 /// A fan triangle takes its parent's attribution, side label and `d(T)`.
-/// Returns the vertices inserted, which are intersection points like the
-/// relocated ones.
+/// Returns each vertex inserted with its parameter on the curve
+/// ([`super::reversal::conic_param`]): an intersection point like the
+/// relocated ones, recorded the way they are.
 #[allow(clippy::too_many_arguments)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn refine_intersection_curves(
     mesh: &mut Mesh,
     attribution: &mut Vec<Option<TriangleAttribution>>,
@@ -35,7 +38,7 @@ pub(crate) fn refine_intersection_curves(
     b: &BRep,
     full_arrangement: bool,
     vertex_params: Option<&mut crate::param_surface::carried::VertexParamMap>,
-) -> Result<Vec<u32>, YangError> {
+) -> Result<Vec<(u32, f64)>, YangError> {
     use std::collections::BTreeMap;
     let map = TriangleAttributionMap {
         attributions: std::mem::take(attribution),
@@ -57,9 +60,15 @@ pub(crate) fn refine_intersection_curves(
     // Per edge `(lo, hi)`: the inserted vertices in order from `lo` to `hi`.
     let mut inserts: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
     let mut points: Vec<Point3> = Vec::new();
+    let mut params: Vec<f64> = Vec::new();
     let first_new = u32::try_from(mesh.verts.len()).expect("mesh vertex count fits u32");
+    let (mut not_periodic, mut declined, mut most) = (0usize, 0usize, 0usize);
     for (&(lo, hi), curve) in &curves {
         if matches!(curve, Curve::LineSegment) {
+            continue;
+        }
+        if !super::reversal::conic_param_periodic(curve) {
+            not_periodic += 1;
             continue;
         }
         let base = first_new + u32::try_from(points.len()).expect("insert count fits u32");
@@ -68,21 +77,34 @@ pub(crate) fn refine_intersection_curves(
             &[lo, hi],
             curve,
             base,
-            EDGE_INSERT_CAP,
+            u64::MAX,
         ) else {
+            declined += 1;
             continue;
         };
         if pts.is_empty() {
             continue;
         }
+        let Some(ts) = pts
+            .iter()
+            .map(|&p| super::reversal::conic_param(curve, p))
+            .collect::<Option<Vec<f64>>>()
+        else {
+            declined += 1;
+            continue;
+        };
+        most = most.max(pts.len());
+        params.extend(ts);
         inserts.insert((lo, hi), refined[1..refined.len() - 1].to_vec());
         points.extend_from_slice(&pts);
     }
+    crate::repair_census::log("s434_refine_curve_not_periodic", not_periodic);
+    crate::repair_census::log("s434_refine_edge_declined", declined);
+    crate::repair_census::log("s434_refine_edge_most_points", most);
     if inserts.is_empty() {
         return Ok(Vec::new());
     }
-    let new_verts: Vec<u32> =
-        (first_new..first_new + u32::try_from(points.len()).expect("fits u32")).collect();
+    let new_verts: Vec<(u32, f64)> = (first_new..).zip(params).collect();
     mesh.verts.extend_from_slice(&points);
     if let Some(vp) = vertex_params {
         vp.push_bare(points.len());
@@ -114,7 +136,6 @@ pub(crate) fn refine_intersection_curves(
 /// `tri` with every edge that has inserted vertices split: a fan from the
 /// vertex opposite the first such edge, and each fan triangle split again
 /// on the edges of `tri` it still holds whole. The winding is `tri`'s.
-#[cfg_attr(not(test), allow(dead_code))]
 fn split_triangle(
     tri: [u32; 3],
     inserts: &std::collections::BTreeMap<(u32, u32), Vec<u32>>,
