@@ -127,9 +127,9 @@ like this. the fixes must be principled. the principles are the paper."*
   design; do not add a cap or an early stop to speed it up (the old 4,096
   cap left corpus edges unrefined without saying so). A point the
   refinement adds must go into `relocations` with its curve parameter, or
-  emission gives it the source of an input vertex. The construct pass's own
-  refinement finds nothing left to refine
-  (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.22).
+  emission gives it the source of an input vertex. It is the one site of
+  the refinement: the construct pass collapses line seams and nothing else
+  (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.22, §8.23).
 - **Debug builds of the kernel crates are optimized** (`opt-level = 3` in
   the workspace `Cargo.toml` `dev` profile, for `cad-primitives`,
   `nurbs-rs`, `cherchi-rs`, `ssi-rs`, `yang-rs`, `kernel-v2`, `spade`,

@@ -72,13 +72,9 @@ pub(crate) fn refine_intersection_curves(
             continue;
         }
         let base = first_new + u32::try_from(points.len()).expect("insert count fits u32");
-        let Some((pts, refined)) = crate::stage4_construct::refine_conic_chain(
-            &mesh.verts,
-            &[lo, hi],
-            curve,
-            base,
-            u64::MAX,
-        ) else {
+        let Some((pts, refined)) =
+            crate::stage4_construct::refine_conic_chain(&mesh.verts, &[lo, hi], curve, base)
+        else {
             declined += 1;
             continue;
         };

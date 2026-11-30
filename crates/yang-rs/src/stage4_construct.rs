@@ -2420,26 +2420,22 @@ pub(crate) fn census_conic_seam_density(
     Some(out)
 }
 
-/// I5-1 — the §4.3.4 refinement itself (spec §4-I5; always on): run the
-/// paper's midpoint recursion over an ordered
-/// open conic chain, producing the on-curve points to insert and the
-/// refined chain.
+/// The §4.3.4 refinement of an ordered open chain on a circle or an ellipse
+/// (`refs/text/yang2025_hybrid_boolean.txt:575-593`): the paper's midpoint
+/// recursion between each two consecutive points, with no limit on the
+/// points it inserts.
 ///
 /// Returns `(new_points, refined)` where `refined` interleaves the existing
 /// chain indices with `base + k` references into `new_points` (parameter
-/// order; endpoints preserved — junctions are never inserted past).
-/// `new_points` may be empty (the chain already meets the paper's
-/// acceptance — the caller keeps its shipped behavior). `None` declines
-/// LOUDLY-at-the-caller: a missing conic parameter, or the recursion
-/// exceeding `budget` inserts (the I2e-precedent runaway backstop) or the
-/// depth guard — the caller falls back to the reorder-only action and logs;
-/// the shipped coarse chain is the pre-I5 status quo, not a silent wrong.
+/// order; endpoints preserved). `new_points` is empty when the chain already
+/// meets the three bounds. `None`: the curve has no periodic parameter, a
+/// point has no parameter on it, or the recursion reached its depth guard
+/// (32 levels, beyond any curve: `l` halves with each level).
 pub(crate) fn refine_conic_chain(
     verts: &[Point3],
     chain: &[u32],
     curve: &Curve,
     base: u32,
-    budget: u64,
 ) -> Option<(Vec<Point3>, Vec<u32>)> {
     use crate::stage4_correct::conic_param;
     let pi = std::f64::consts::PI;
@@ -2470,7 +2466,6 @@ pub(crate) fn refine_conic_chain(
         }
         refined.push(va);
         let before = new_points.len() as u64;
-        let mut remaining = budget.saturating_sub(before);
         let mut capped = false;
         // In-order traversal: left half, midpoint, right half — so the
         // points land in `new_points` already in parameter order and the
@@ -2482,7 +2477,6 @@ pub(crate) fn refine_conic_chain(
             ta + d,
             pb,
             I5_SIM_DEPTH_MAX,
-            &mut remaining,
             &mut capped,
             &mut new_points,
         )?;
@@ -2508,7 +2502,6 @@ fn collect_inserts_rec(
     tb: f64,
     pb: Point3,
     depth: u32,
-    budget: &mut u64,
     capped: &mut bool,
     out: &mut Vec<Point3>,
 ) -> Option<()> {
@@ -2521,14 +2514,13 @@ fn collect_inserts_rec(
     ) {
         return Some(());
     }
-    if depth == 0 || *budget == 0 {
+    if depth == 0 {
         *capped = true;
         return Some(());
     }
-    *budget -= 1;
-    collect_inserts_rec(curve, ta, pa, tm, m, depth - 1, budget, capped, out)?;
+    collect_inserts_rec(curve, ta, pa, tm, m, depth - 1, capped, out)?;
     out.push(m);
-    collect_inserts_rec(curve, tm, m, tb, pb, depth - 1, budget, capped, out)?;
+    collect_inserts_rec(curve, tm, m, tb, pb, depth - 1, capped, out)?;
     Some(())
 }
 

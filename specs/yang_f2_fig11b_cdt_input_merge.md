@@ -1596,3 +1596,44 @@ refine; audit row 4.3-25 is re-graded with it.
 seed 6 as in the table; WASM rebuilt; rewrite tier green (3,599 passed);
 always-on harness 689 passed with the fixture regenerated (688 and the
 fixture pin before).
+
+### 8.23 The construct pass's refinement is deleted (2026-11-30)
+
+With §8.22 landed, `run_construct_passes` refined no conic: zero applied
+refinements (`construct_conic_refine`) on the corpus (204 before §8.22),
+the rotation sweep (903), seed 6, and the test suites of yang-rs and
+kernel-v2 (2,457 tests run with `YANG_REPAIR_CENSUS`). Stage 4 refines
+every edge of a circle or an ellipse before the update, so each chain the
+pass read already met the three bounds.
+
+Deleted: the pass's conic action (`SeamAction::RefineConic`, the enum with
+it), its limit of 4,096 points a seam (`I5_INSERT_CAP`), the truncation of
+appended points whose batch did not apply, `stage4_splice::
+splice_refined_run_into_cycles` (called by it alone), and the insert
+budget of `refine_conic_chain` (its one caller, `refine_intersection_curves`,
+passed none). The pass collapses line seams and leaves a seam on any other
+curve alone. `construct_conic_chain_out_of_order` still counts an open
+conic chain that reaches the pass out of its curve's order, read only when
+the census is on.
+
+Tests: the two tests of the deleted splice go with it
+(`splice_replaces_the_run_forward_and_reversed`,
+`splice_leaves_non_carriers_and_refuses_scattered_runs`).
+`refine_declines_over_budget_and_skips_a_dense_chain` tested the budget
+that is gone: it is now
+`refine_takes_every_midpoint_of_a_quarter_arc_and_skips_a_dense_chain` — a
+quarter of the unit circle takes 6,057 points and then meets the bounds
+(between the full trees of twelve and thirteen halvings, `d_p` carrying
+the largest coordinate of each three points).
+
+Audit row 4.3-25 ("we continue to insert midpoints between pm and mq") is
+FAITHFUL: no site leaves a seam at zero inserts above a limit. Matrix
+not-faithful 157 → 156.
+
+**Gates of the landing:** yang-rs 1,541 passed (1,543 less the two
+deleted); corpus 360C / 0W / 9E / 5EE / 0T with `results.json`
+byte-identical; rotation sweep 1,385 OK / 103 ERR / 8 DIFF, all 1,870 lines
+identical, hash included; seed 6 189C / 9E / 2T, no document's category or
+signature moving; `YANG_REPAIR_CENSUS` counts on corpus and sweep
+unchanged; WASM rebuilt; rewrite tier green (3,597 passed, 1,237 s);
+always-on harness 689 passed.

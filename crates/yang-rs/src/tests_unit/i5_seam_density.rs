@@ -186,15 +186,13 @@ fn census_takes_the_short_arc_across_the_branch_cut() {
     assert!(!census.capped);
 }
 
-// ---- I5-1: the refine + splice primitives -------------------------------
+// ---- The §4.3.4 refinement of a chain -----------------------------------
 
 use crate::stage4_construct::refine_conic_chain;
-use crate::stage4_splice::{splice_refined_run_into_cycles, Side};
 
 #[test]
 fn refine_densifies_a_short_arc_to_the_paper_criterion() {
-    // One 0.1-rad pair on the unit circle: sparse today, refinable well
-    // under the 4096 cap.
+    // One 0.1-rad pair on the unit circle: sparse.
     let c = unit_circle();
     let ts = [0.0, 0.1];
     let verts: Vec<Point3> = ts
@@ -202,8 +200,7 @@ fn refine_densifies_a_short_arc_to_the_paper_criterion() {
         .map(|&t| conic_eval(&c, t).expect("on-circle"))
         .collect();
     let chain: Vec<u32> = vec![0, 1];
-    let (pts, refined) =
-        refine_conic_chain(&verts, &chain, &c, 2, 4096).expect("short arc refines");
+    let (pts, refined) = refine_conic_chain(&verts, &chain, &c, 2).expect("short arc refines");
     assert!(!pts.is_empty(), "0.1 rad must demand inserts");
     assert_eq!(refined[0], 0);
     assert_eq!(*refined.last().unwrap(), 1);
@@ -235,48 +232,32 @@ fn refine_densifies_a_short_arc_to_the_paper_criterion() {
 }
 
 #[test]
-fn refine_declines_over_budget_and_skips_a_dense_chain() {
+fn refine_takes_every_midpoint_of_a_quarter_arc_and_skips_a_dense_chain() {
     let c = unit_circle();
-    // Quarter arc: needs ~3k inserts — a budget of 10 must decline.
+    // Quarter arc of the unit circle: the paper names no most number of
+    // points, and the chain takes every midpoint the three bounds ask for.
+    // Twelve halvings leave pieces of 0.38 mm and thirteen 0.19 mm; `l`,
+    // half a piece, is held under `d_p·10³`: 0.2 mm at the arc's ends and
+    // 0.17 mm in its middle (`d_p` carries the largest coordinate of the
+    // three points). The ends stop at twelve and the middle goes to
+    // thirteen, so the count lies between the two full trees.
     let sparse: Vec<Point3> = [0.0, std::f64::consts::FRAC_PI_2]
         .iter()
         .map(|&t| conic_eval(&c, t).expect("on-circle"))
         .collect();
-    assert!(refine_conic_chain(&sparse, &[0, 1], &c, 2, 10).is_none());
+    let (pts, refined) = refine_conic_chain(&sparse, &[0, 1], &c, 2).expect("quarter arc");
+    assert!(pts.len() > (1 << 12) - 1 && pts.len() < (1 << 13) - 1);
+    assert_eq!(pts.len(), 6057);
+    let mut pool = sparse.clone();
+    pool.extend_from_slice(&pts);
+    let census =
+        census_conic_seam_density(&pool, &refined, &c, false).expect("refined chain censuses");
+    assert_eq!(census.fail_any, 0, "refined chain still fails: {census:?}");
     // Paper-dense chain: refines to ZERO inserts, chain unchanged.
     let dense: Vec<Point3> = (0..3)
         .map(|k| conic_eval(&c, 1e-4 * f64::from(k)).expect("on-circle"))
         .collect();
-    let (pts, refined) = refine_conic_chain(&dense, &[0, 1, 2], &c, 3, 4096).expect("dense ok");
+    let (pts, refined) = refine_conic_chain(&dense, &[0, 1, 2], &c, 3).expect("dense ok");
     assert!(pts.is_empty());
     assert_eq!(refined, vec![0, 1, 2]);
-}
-
-#[test]
-fn splice_replaces_the_run_forward_and_reversed() {
-    // Forward: cycle traverses the run as [1,2,3].
-    let cycles = vec![vec![0, 1, 2, 3, 4, 5]];
-    let ordered = vec![1, 2, 3];
-    let refined = vec![1, 10, 2, 11, 3];
-    let out = splice_refined_run_into_cycles(&cycles, &ordered, &refined, Side::A)
-        .expect("forward splice");
-    assert_eq!(out, vec![vec![1, 10, 2, 11, 3, 4, 5, 0]]);
-    // Reversed: cycle traverses the run as [3,2,1] — the splice must insert
-    // the refined chain in the cycle's own direction.
-    let cycles_r = vec![vec![0, 3, 2, 1, 5]];
-    let out_r = splice_refined_run_into_cycles(&cycles_r, &ordered, &refined, Side::A)
-        .expect("reversed splice");
-    assert_eq!(out_r, vec![vec![3, 11, 2, 10, 1, 5, 0]]);
-}
-
-#[test]
-fn splice_leaves_non_carriers_and_refuses_scattered_runs() {
-    // Non-carrier cycle (shares one junction vertex only) passes through.
-    let cycles = vec![vec![0, 1, 2, 3, 4, 5], vec![1, 8, 9]];
-    let out = splice_refined_run_into_cycles(&cycles, &[1, 2, 3], &[1, 10, 3], Side::A)
-        .expect("splice with bystander");
-    assert_eq!(out[1], vec![1, 8, 9]);
-    // Scattered membership (run not contiguous in the cycle) refuses.
-    let scattered = vec![vec![1, 8, 2, 9, 3]];
-    assert!(splice_refined_run_into_cycles(&scattered, &[1, 2, 3], &[1, 10, 3], Side::A).is_err());
 }
