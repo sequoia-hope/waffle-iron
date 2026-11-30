@@ -126,6 +126,13 @@ like this. the fixes must be principled. the principles are the paper."*
   limit is hit (measured 2026-11-29,
   `specs/yang_f2_fig11b_cdt_input_merge.md` §8.20, which lists the work
   ahead of the wiring).
+- **Debug builds of the kernel crates are optimized** (`opt-level = 3` in
+  the workspace `Cargo.toml` `dev` profile, for `cad-primitives`,
+  `nurbs-rs`, `cherchi-rs`, `ssi-rs`, `yang-rs`, `kernel-v2`, `spade`,
+  `robust`). Debug assertions and overflow checks are still on. Do not
+  remove the block to get a faster compile: CI's debug suites depend on it
+  to finish inside 120 minutes (spec §8.21). To step through unoptimized
+  code, override one package locally and do not commit it.
 - **The construct pass's line collapse looks neutral on the corpus and is
   not.** Off, every corpus category and seed 6 hold, and R0085 under one
   rotation stops at its third operation: its second result keeps collinear

@@ -871,30 +871,41 @@ pub(crate) fn domain_chart(
             let (wa, wb) = (&walks[wa_i], &walks[wb_i]);
             let wind_a = if ax == 0 { wa.wind.0 } else { wa.wind.1 };
             // Shortest clear seam: for each vertex of A, the three vertices of
-            // B nearest along the wrap axis.
-            let mut best: Option<(f64, usize, usize, Uv)> = None;
+            // B nearest along the wrap axis; of the clear ones the shortest,
+            // and on a tie the first in that order. The candidates are tried
+            // shortest first, so the first clear one is it.
+            let mut cands: Vec<(f64, usize, usize, Uv)> = Vec::new();
             for (ia, &pa) in wa.pts.iter().enumerate() {
-                let mut cand: Vec<(f64, usize, Uv)> = wb
-                    .pts
-                    .iter()
-                    .enumerate()
-                    .map(|(ib, &pb)| {
-                        let k = ((coord(pa, ax) - coord(pb, ax)) / p).round();
-                        let q = shifted(pb, ax, k * p);
-                        ((coord(q, ax) - coord(pa, ax)).abs(), ib, q)
-                    })
-                    .collect();
-                cand.sort_by(|x, y| x.0.total_cmp(&y.0));
-                for &(_, ib, pb) in cand.iter().take(3) {
-                    let len = ((pb.x() - pa.x()).powi(2) + (pb.y() - pa.y()).powi(2)).sqrt();
-                    if best.is_some_and(|bb| bb.0 <= len) {
-                        continue;
-                    }
-                    if seam_clear(&walks, ctx.period, pa, pb, &[wa.verts[ia], wb.verts[ib]]) {
-                        best = Some((len, ia, ib, pb));
+                // The three nearest, a tie going to the lower index of B.
+                let mut near: Vec<(f64, usize, Uv)> = Vec::with_capacity(4);
+                for (ib, &pb) in wb.pts.iter().enumerate() {
+                    let k = ((coord(pa, ax) - coord(pb, ax)) / p).round();
+                    let q = shifted(pb, ax, k * p);
+                    let key = (coord(q, ax) - coord(pa, ax)).abs();
+                    let at = near
+                        .iter()
+                        .position(|n| key.total_cmp(&n.0).is_lt())
+                        .unwrap_or(near.len());
+                    if at < 3 {
+                        near.insert(at, (key, ib, q));
+                        near.truncate(3);
                     }
                 }
+                for (_, ib, pb) in near {
+                    let len = ((pb.x() - pa.x()).powi(2) + (pb.y() - pa.y()).powi(2)).sqrt();
+                    cands.push((len, ia, ib, pb));
+                }
             }
+            cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+            let best = cands.into_iter().find(|&(_, ia, ib, pb)| {
+                seam_clear(
+                    &walks,
+                    ctx.period,
+                    wa.pts[ia],
+                    pb,
+                    &[wa.verts[ia], wb.verts[ib]],
+                )
+            });
             let (_, ia, ib, pb) = best.ok_or(DomainRefusal::NoSeam)?;
             let pa = wa.pts[ia];
             let fixed = on_seam(pa, pb);
@@ -938,17 +949,25 @@ pub(crate) fn domain_chart(
             let d = *covered.iter().next().ok_or(DomainRefusal::Cycles)?;
             let v_d = f64::from_bits(d);
             let we = &walks[enc[0]];
-            let mut best: Option<(f64, usize)> = None;
-            for (i, &pa) in we.pts.iter().enumerate() {
-                let len = (pa.y() - v_d).abs();
-                if best.is_some_and(|bb| bb.0 <= len) {
-                    continue;
-                }
-                let foot = Point2::new(pa.x(), v_d);
-                if seam_clear(&walks, ctx.period, pa, foot, &[we.verts[i]]) {
-                    best = Some((len, i));
-                }
-            }
+            // The shortest clear seam, the first vertex on a tie: tried
+            // shortest first, the first clear one is it.
+            let mut order: Vec<(f64, usize)> = we
+                .pts
+                .iter()
+                .enumerate()
+                .map(|(i, &pa)| ((pa.y() - v_d).abs(), i))
+                .collect();
+            order.sort_by(|x, y| x.0.total_cmp(&y.0));
+            let best = order.into_iter().find(|&(_, i)| {
+                let pa = we.pts[i];
+                seam_clear(
+                    &walks,
+                    ctx.period,
+                    pa,
+                    Point2::new(pa.x(), v_d),
+                    &[we.verts[i]],
+                )
+            });
             let (_, i) = best.ok_or(DomainRefusal::NoSeam)?;
             let pa = we.pts[i];
             let foot = Point2::new(pa.x(), v_d);

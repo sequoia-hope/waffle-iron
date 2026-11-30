@@ -51,3 +51,25 @@ resolver = "2"
 # See .cargo/config.toml for WASM-specific settings.
 [profile.release]
 panic = "unwind"
+
+# The kernel stack and the triangulation crates under it are optimized in
+# debug builds. `cargo test` keeps its debug assertions and overflow checks;
+# what it loses is the unoptimized run time of the geometry (the patch CDT is
+# about 28 times slower unoptimized), which decides whether CI's debug suites
+# finish inside their limit.
+[profile.dev.package.cad-primitives]
+opt-level = 3
+[profile.dev.package.nurbs-rs]
+opt-level = 3
+[profile.dev.package.cherchi-rs]
+opt-level = 3
+[profile.dev.package.ssi-rs]
+opt-level = 3
+[profile.dev.package.yang-rs]
+opt-level = 3
+[profile.dev.package.kernel-v2]
+opt-level = 3
+[profile.dev.package.spade]
+opt-level = 3
+[profile.dev.package.robust]
+opt-level = 3

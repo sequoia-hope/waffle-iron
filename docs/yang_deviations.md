@@ -7593,6 +7593,11 @@ second mode (closed chains left out) and the order of the work left are in
 `specs/yang_f2_fig11b_cdt_input_merge.md` §8.20. Landed with it: the CDT
 wrappers of `cherchi-rs` find a duplicate point by the triangulation's
 vertex count, not by a scan of the handle table (no result changes).
+Toward the wiring (spec §8.21, 2026-11-29): the kernel crates are optimized
+in debug builds, and the patch chart's search for the shortest clear seam
+of a band or a cap (`stage4_patch_chart`) tries its candidates shortest
+first — the same seam, found without testing every vertex of a refined
+ring against every cycle edge. Gates of that landing, the refinement not wired: corpus `results.json` byte-identical, all 1,870 sweep lines identical, seed 6 unmoved, rewrite tier green in 413 s for 1,169 s.
 
 **Measured (2026-11-26) — where the §4.3.3 removal is made today.** A
 print-only census of every pair of points that are one point within roundoff

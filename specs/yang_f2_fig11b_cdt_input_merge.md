@@ -1451,10 +1451,54 @@ Seed 6 was run in neither mode.
   points comes out, so every mesh hash downstream can move, and needs its
   own gates. What is left after it is spade itself in a debug build.
 
-**What wiring it needs,** in order: the patch CDT's insertion made
-sub-quadratic (the bulk load, gated on corpus, sweep and seed 6); the
-debug test time brought back under CI's limit (the `Rust tests` job is
-cancelled at 120 minutes and takes 49 to 77 today); C0056 under motion 0
-and the four unread tests read; then the call ahead of the update, the
-construct pass's refinement deleted with it, and the audit rows 4.3-21 and
-4.3-25 re-graded.
+**What wiring it needs,** in order: the debug test time brought back
+under CI's limit (the `Rust tests` job is cancelled at 120 minutes; §8.21);
+C0056 under motion 0 and the four unread tests read; then the call ahead of
+the update, the construct pass's refinement deleted with it, and the audit
+rows 4.3-21 and 4.3-25 re-graded.
+
+### 8.21 The cost of the refinement at its site, in debug builds (2026-11-29)
+
+CI's `test` job runs the kernel crates' suites unoptimized. On `4646ce44`
+it takes 61 minutes where `./scripts/test.sh rewrite` takes 1,169 s here on
+12 cores. Measured with §8.20's switch back in the working tree (every
+conic edge refined, the inserted points recorded with their curve
+parameter), nothing of it committed:
+
+| debug build | `cargo test -p yang-rs`, test binaries | rewrite tier, wall | rewrite tier, test binaries |
+|---|---|---|---|
+| as CI builds it today, refinement off | 251 s | 1,169 s | 1,154 s |
+| the same, refinement on (§8.20) | 9,864 s | not run | not run |
+| `cherchi-rs`, `spade`, `robust` optimized, refinement on | 1,228 s | 3,357 s | 3,329 s |
+| every kernel crate optimized, refinement on | not run alone | 1,704 s (the rebuild included) | 1,613 s |
+
+- **The CDT crates alone are not enough.** Optimized, they take the five
+  tests of §8.20 from 38–226 s each to 8–18 s, and the tier still triples.
+- **Where the rest went** (stack samples of kernel-v2's
+  `s195_rim_plane_local_graze`, 512 s of the 3,329 and 322 s with every
+  crate optimized): all in `stage4_patch_chart::seam_clear`. The chart of a
+  band or a cap looks for the shortest seam that meets no cycle edge. It
+  tested its candidates in vertex order, each against every cycle edge on
+  every period copy, keeping the shortest clear one so far: a candidate was
+  tested whenever it was shorter than the best found before it.
+  **Landed:** the candidates are tried shortest first and the first clear
+  one is taken. It is the same seam (the shortest clear candidate, the
+  first in the search order on a tie); the test takes 31 s.
+- **Landed with it:** `cad-primitives`, `nurbs-rs`, `cherchi-rs`, `ssi-rs`,
+  `yang-rs`, `kernel-v2`, `spade` and `robust` are built at `opt-level = 3`
+  in the `dev` profile (workspace `Cargo.toml`). Debug assertions and
+  overflow checks stay on.
+- **Not landed:** the next slowest binary, `yr14_through_hole` (140 s), is
+  in the patch CDT: spade's insertion of each point of a circle outside the
+  hull of the ones before it (7 of 12 stack samples) and the hole test of
+  each triangle's centroid against the whole hole loop
+  (`centroid_in_polygon_exact`, 4 of 12). Both are quadratic in the points
+  of a patch; neither is changed.
+
+**Gates of the landing** (the refinement not wired, as before): corpus
+360C / 0W / 9E / 5EE / 0T with `results.json` byte-identical; rotation sweep
+1,386 OK / 102 ERR / 8 DIFF, all 1,870 lines identical, hash included;
+prospector seed 6 189C / 9E / 2T, no document's category or signature
+moving; `YANG_REPAIR_CENSUS` counts on corpus and sweep unchanged; yang-rs
+1,542 passed; rewrite tier green (3,598 passed) in 413 s on 12 cores, build
+included, for 1,169 s; always-on harness 689 passed.
