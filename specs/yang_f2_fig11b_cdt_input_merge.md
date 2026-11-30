@@ -1677,6 +1677,11 @@ from the build before §8.22 (`3a3c0a73`) and the build after §8.23
   out to another 0.58 mm in (1.00 mm) — an edge that passes over a vertex. Neither edge
   is an intersection edge, all three vertices are older than the
   refinement's, and no triangle of the build has more than one refined
-  edge. Why the chain reads so with the refinement and not without was
-  not read; it is the first thing to read under this milestone's
-  refusal-class item.
+  edge. With the refined points kept out of the set of relocated vertices
+  the update reads (a second temporary switch, deleted) the natural run
+  fails the same way, 21 failures and the same refusals: the cause is not
+  the Fig. 11(a) reading taking a refined point for a relocated one. The
+  older planner at the same site already refuses nine of the build's plane
+  patches on their cycles as refined (six boundaries changed, three CDT
+  failures). Why was not read; it is the first thing to read under this
+  milestone's refusal-class item.
