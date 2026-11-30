@@ -217,8 +217,9 @@ intersected patches.
       updates: 14,887 rebuilt; 1,263 refused on the d(T) budget (165
       cases); 376 as crossing cycles (37 cases); 22 mixed attributions, 16
       boundary mismatches and 4 of 5 moved degenerate triangles in F0072,
-      whose natural run the §4.5.2 loop now refines (unread); 5 CDT
-      duplicate vertices, 1 chart refusal.)*
+      whose natural run the §4.5.2 loop now refines — a junction relocated
+      past two vertices of the other operand's crease, which the Fig. 11(a)
+      chain reading declines; 5 CDT duplicate vertices, 1 chart refusal.)*
 - [ ] **The patch chart is the face's parameter domain** (F5a's interface),
       for every surface: whole-patch sphere and torus charts exist, and a
       cone apex is a point of the domain, not an `ApexInPatch` refusal

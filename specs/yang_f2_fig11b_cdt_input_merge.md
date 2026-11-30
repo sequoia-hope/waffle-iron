@@ -1668,20 +1668,29 @@ from the build before §8.22 (`3a3c0a73`) and the build after §8.23
   natural run before; now the natural run has 21 failures — three plane
   patches at `z = 2.1237` whose cycles cross, and output loops folding back
   along one line — the §4.5.2 loop refines twice (6 failures, then none)
-  and the result is adopted, CORRECT with every oracle. The update reads 12
-  folds of a boundary chain in that plane in the natural run (32 over the
-  case's runs). Read with a temporary probe (deleted): each fold is on a
-  straight boundary line that runs inward from a relocated point of a
-  circle of radius 0.16188; the chain goes from that point to an
-  unrelocated vertex 1.28 mm in (1.36 mm at the other sites), then back
-  out to another 0.58 mm in (1.00 mm) — an edge that passes over a vertex. Neither edge
-  is an intersection edge, all three vertices are older than the
-  refinement's, and no triangle of the build has more than one refined
-  edge. With the refined points kept out of the set of relocated vertices
-  the update reads (a second temporary switch, deleted) the natural run
-  fails the same way, 21 failures and the same refusals: the cause is not
-  the Fig. 11(a) reading taking a refined point for a relocated one. The
-  older planner at the same site already refuses nine of the build's plane
-  patches on their cycles as refined (six boundaries changed, three CDT
-  failures). Why was not read; it is the first thing to read under this
-  milestone's refusal-class item.
+  and the result is adopted, CORRECT with every oracle. **Read**
+  (temporary probes, deleted): the update reads 12 folds of a boundary
+  chain in that plane in the natural run (32 over the case's runs), and
+  each is one configuration. B's crease between its top face and a tooth
+  flank is a straight line that crosses a circle of radius 0.16188 drawn
+  on A's coplanar face (the boundary of two faces of an earlier result).
+  The junction of the crease with that circle is made by the arrangement
+  where the crease meets the circle's chord, and the relocation moves it
+  onto the circle: more than 1.28 mm out along the crease, past two
+  vertices of the crease that lie between the chord and the arc (0.58 mm
+  and 1.28 mm inside the circle). The chain then runs junction → far
+  vertex → near vertex → on outward through the junction's own position.
+  The update's Fig. 11(a) chain reading (`seed_fig11a_chain_folds`)
+  declines it as `not-a-relocated-point`: it reads a fold whose passed
+  vertex is the relocated one, and here the relocated point is the end of
+  the chain and has passed two vertices. The fold is made by the
+  relocation, ahead of the refinement in the same run (the refinement only
+  splits the circle's edge beside it; no triangle of the build has more
+  than one refined edge, and keeping the refined points out of the
+  update's set of relocated vertices changes nothing). The same build
+  without the refinement has other vertex numbers at these faces: its
+  operand is the result of the case's earlier booleans, which the
+  refinement tessellates otherwise. That this is why the natural run
+  passed before was not verified. A relocated junction that passes two or
+  more chain vertices is a customer of this milestone's refusal-class
+  item.

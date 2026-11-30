@@ -7623,9 +7623,14 @@ Open under this entry after the landing:
    §4.5.2 loop refines twice and the result is adopted, CORRECT. The
    update census (spec §8.24) shows no other case changing its number of
    runs; crossing-cycle refusals rise in six cases and d(T) refusals fall
-   in 17. Each fold is a boundary edge that passes over a vertex, on a straight
-   line inward from a relocated rim point; why it reads so with the
-   refinement was not read (spec §8.24).
+   in 17. Each fold is a junction the relocation moved out along a
+   crease of the other operand, past two vertices of that crease (from a
+   circle's chord onto the circle, more than 1.28 mm); the update's
+   Fig. 11(a) chain reading takes one passed vertex and declines two. The
+   relocation makes it, ahead of the refinement in the same run; the
+   build's operand is an earlier result the refinement tessellates
+   otherwise, which was not verified as the reason the run passed before
+   (spec §8.24).
 
 Measured (spec `specs/yang_f2_fig11b_cdt_input_merge.md` §8.22): corpus
 360C / 0W / 9E / 5EE / 0T, 60 detail strings differing; rotation sweep
