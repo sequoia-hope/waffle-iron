@@ -7617,6 +7617,15 @@ Open under this entry after the landing:
    correct first, N67); the debug builds of the kernel crates are optimized
    and the patch chart's seam search tries its candidates shortest first so
    that CI's suites stay inside their limit (spec §8.21).
+6. **One natural run fails that did not.** F0072's union was adopted from
+   its natural run; with the refinement that run has 21 illegal
+   intersections (crossing cycles and folds on three plane patches), the
+   §4.5.2 loop refines twice and the result is adopted, CORRECT. The
+   update census (spec §8.24) shows no other case changing its number of
+   runs; crossing-cycle refusals rise in six cases and d(T) refusals fall
+   in 17. Each fold is a boundary edge that passes over a vertex, on a straight
+   line inward from a relocated rim point; why it reads so with the
+   refinement was not read (spec §8.24).
 
 Measured (spec `specs/yang_f2_fig11b_cdt_input_merge.md` §8.22): corpus
 360C / 0W / 9E / 5EE / 0T, 60 detail strings differing; rotation sweep

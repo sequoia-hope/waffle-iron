@@ -211,7 +211,14 @@ intersected patches.
       refusals, 7 plans keeping a moved degenerate triangle, 1 chart
       refusal. Where a d(T) refusal leaves in place a chain vertex that a
       relocated junction passed (P0027 moved rigidly), the update's chain
-      reading takes it out by a local fan rebuild (N2).)*
+      reading takes it out by a local fan rebuild (N2). Census 2026-11-30
+      with the §4.3.4 refinement ahead of the update (spec
+      `specs/yang_f2_fig11b_cdt_input_merge.md` §8.24), 16,575 patch
+      updates: 14,887 rebuilt; 1,263 refused on the d(T) budget (165
+      cases); 376 as crossing cycles (37 cases); 22 mixed attributions, 16
+      boundary mismatches and 4 of 5 moved degenerate triangles in F0072,
+      whose natural run the §4.5.2 loop now refines (unread); 5 CDT
+      duplicate vertices, 1 chart refusal.)*
 - [ ] **The patch chart is the face's parameter domain** (F5a's interface),
       for every surface: whole-patch sphere and torus charts exist, and a
       cone apex is a point of the domain, not an `ApexInPatch` refusal

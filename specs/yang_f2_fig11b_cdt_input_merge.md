@@ -1637,3 +1637,46 @@ identical, hash included; seed 6 189C / 9E / 2T, no document's category or
 signature moving; `YANG_REPAIR_CENSUS` counts on corpus and sweep
 unchanged; WASM rebuilt; rewrite tier green (3,597 passed, 1,237 s);
 always-on harness 689 passed.
+
+### 8.24 The update's outcomes with the refinement wired, censused (2026-11-30)
+
+`YANG_441_UPDATE_CENSUS` over the corpus, every Stage-4 run of every case,
+from the build before §8.22 (`3a3c0a73`) and the build after §8.23
+(`51cf8aef`); both runs give the `results.json` of their gates.
+
+| outcome of one patch update | before | after |
+|---|---|---|
+| patch updates | 16,371 | 16,575 |
+| rebuilt | 14,711 | 14,887 |
+| refused on the d(T) budget (N106) | 1,282 in 170 cases | 1,263 in 165 cases |
+| refused, cycles cross (a recorded T3 site) | 349 in 35 cases | 376 in 37 cases |
+| refused, mixed attribution | 22 | 22 |
+| refused, boundary mismatch | 0 | 16, all F0072 |
+| refused, CDT duplicate vertex | 5 | 5 |
+| refused, plan keeps a moved degenerate triangle | 1 | 5 (F0072: 4) |
+| refused, chart (lattice) | 1 | 1 |
+| Stage-4 runs | 570 | 574 |
+
+- **The d(T) refusals fall in 17 cases and rise in two** (F0072 10 → 14,
+  P0049 7 → 8); five cases lose their last one (C0044, F0061, F0062,
+  P0028, R0099).
+- **Crossing cycles rise in six cases:** F0064 0 → 2, F0072 0 → 8, P0047
+  1 → 2, P0061 6 → 16, P0062 3 → 8, R0070 19 → 20. All but F0064 (the open
+  ERROR row) end CORRECT as before.
+- **F0072 is the one case whose number of runs changes** (10 → 14, 302 s →
+  322 s alone). Its union of 51 intersected patches was adopted from the
+  natural run before; now the natural run has 21 failures — three plane
+  patches at `z = 2.1237` whose cycles cross, and output loops folding back
+  along one line — the §4.5.2 loop refines twice (6 failures, then none)
+  and the result is adopted, CORRECT with every oracle. The update reads 12
+  folds of a boundary chain in that plane in the natural run (32 over the
+  case's runs). Read with a temporary probe (deleted): each fold is on a
+  straight boundary line that runs inward from a relocated point of a
+  circle of radius 0.16188; the chain goes from that point to an
+  unrelocated vertex 1.28 mm in (1.36 mm at the other sites), then back
+  out to another 0.58 mm in (1.00 mm) — an edge that passes over a vertex. Neither edge
+  is an intersection edge, all three vertices are older than the
+  refinement's, and no triangle of the build has more than one refined
+  edge. Why the chain reads so with the refinement and not without was
+  not read; it is the first thing to read under this milestone's
+  refusal-class item.
