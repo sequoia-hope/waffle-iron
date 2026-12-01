@@ -102,7 +102,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | D13 | HISTORICAL | Gauss-map check uses triangle-normal dot product, not Theorem 4.1 cones |
 | D14 | OPEN (reopened by the user 2026-10-27; resolved by roadmap F5a — the surface interface and carried parameter coordinates — and F5b's first non-analytic instance) | No NURBS / Bézier surface support; only analytic primitives. The analytic-only code is inventoried in `docs/audits/f5a_surface_matches.md` (2026-11-17, F5a increment 4): the class-(c) closed forms (implicit evaluation, projection, per-type bounds, closed-form curves) a B-spline instance cannot take, and the class-(b) rules still narrowed by surface type, each named against the milestone that answers it |
 | N1 | RESOLVED | Stage-2 labels taken from the C++ sidecar, not a native arrangement |
-| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted; 2026-11-29: the part rebuild of a d(T)-refused patch, `rebuild_patch_folds`, deleted — it rebuilt nothing on corpus, sweep or seed 6; the construct pass's conic reorder deleted — no chain reached it out of curve order on those three nets; its line collapse stands in for emission and stays; its §4.3.4 refinement is deleted, the refinement being made in Stage 4, N81; 2026-12-01: the Fig. 11(a) chain reading takes a point relocated past two or more chain vertices, customer F0072); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
+| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted; 2026-11-29: the part rebuild of a d(T)-refused patch, `rebuild_patch_folds`, deleted — it rebuilt nothing on corpus, sweep or seed 6; the construct pass's conic reorder deleted — no chain reached it out of curve order on those three nets; its line collapse stands in for emission and stays; its §4.3.4 refinement is deleted, the refinement being made in Stage 4, N81; 2026-12-01: the Fig. 11(a) chain reading takes a point relocated past two or more chain vertices, customer F0072 — the split of the stretched edge at the passed vertices is a reading of `:561-562`, signed by the owner the same day); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
 | N3 | RESOLVED | §4.5.3 collinear/degenerate-tangent treated as healthy (logic inversion) |
 | N4 | RESOLVED | Face provenance via centroid-proximity, not §4.2.3 barycentric implicit mapping |
 | N5 | DELEGATED (A) | Stage-1 discretization bypasses the unified §4.1 d_ε-iterate + §4.1.2 CDT framework |
@@ -669,7 +669,9 @@ selector `stage4_fold_risk.rs` and the construct/merge alternation are gone
   natural run is adopted again (10 Stage-4 runs for 14). Nothing else on
   the corpus, the rotation sweep or seed 6 changes: F0072's detail string,
   and the hash of four of its five sweep lines. **The second split is a
-  reading, unsigned:** Fig. 11(a)'s sentence names the edge that contains
+  reading, signed by the owner 2026-12-01** ("your fig 11a reading is
+  approved", in reply to the reading put in prose with the cite):
+  Fig. 11(a)'s sentence names the edge that contains
   `q`; splitting `(q, p₁)` at the chain vertices it now contains is the
   same operation on the edge the relocation moved. With three or more
   passed vertices the d(T)-refused holder's local fan arm is not taken
@@ -7738,7 +7740,7 @@ that the patch-loop walk had refused; P0007 is the walk direction.
 chain (2,376 of 2,376 on the corpus; 11,868 of 11,899 over the rotation
 sweep, the rest on C0043). A chain of intersection edges is walked the way
 its curve's tangent `n_A × n_B` points (N29 amendment of 2026-11-28, a
-reading of `:736-742`, unsigned); the chains come in the order of their
+reading of `:736-742`, signed by the owner the same day); the chains come in the order of their
 patch sets, and one with no tangent is walked from its lowest-numbered end.
 
 **The classes merged right after the relocation (2026-11-28; spec §8.10).**

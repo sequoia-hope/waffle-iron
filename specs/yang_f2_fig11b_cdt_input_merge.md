@@ -1227,8 +1227,8 @@ Rewrite tier and always-on harness (689 passed) green; WASM rebuilt.
 (`s433_model_tolerance_removal_s4`, `_s5`).
 
 **What it leaves.** The band. "Too close" is ruled as one point within
-roundoff (§1); the removal at `TAU_MODEL·(1+scale)` is wider and unsigned
-(N56, DELEGATED). With both removals at one site, what the wider band is
+roundoff (§1); the removal at `TAU_MODEL·(1+scale)` is wider, and its
+reading as the paper's d_p is signed by the owner (2026-11-30, N56). With both removals at one site, what the wider band is
 needed for can be measured by switching it off there. The lines-only
 builds' removal is not an optimization step of the paper's.
 
@@ -1800,7 +1800,8 @@ edges straight boundary-curve edges, and a vertex of that one curve (no
 third boundary edge at it). A split already in the map with other points
 declines the reading (`other-split`).
 
-**A reading, unsigned.** The paper's sentence names one edge, the one that
+**A reading, signed by the owner 2026-12-01** ("your fig 11a reading is
+approved"). The paper's sentence names one edge, the one that
 contains `q`. The split of `(q, p₁)` at the vertices it contains is the
 same operation read on the edge the relocation moved: after the move that
 constrained edge contains chain vertices, and it is split at them. Without
