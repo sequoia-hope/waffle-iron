@@ -130,6 +130,15 @@ like this. the fixes must be principled. the principles are the paper."*
   emission gives it the source of an input vertex. It is the one site of
   the refinement: the construct pass collapses line seams and nothing else
   (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.22, §8.23).
+- **A CDT constraint is added while its ends are neighbours.**
+  `cherchi_rs::cdt_with_interior_constraints` inserts each boundary vertex
+  and joins it to the one before it at once. Do not go back to "insert
+  every vertex, then add the loops": one long edge beside a refined circle
+  then takes seconds inside spade (7 s measured), and P0061 went from 10 s
+  to 223 s that way. After any change that adds mesh points, compare the
+  PER-CASE corpus times, not the run's wall time, and check the smoke
+  gate's pins against their 60 s rule
+  (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.25).
 - **Debug builds of the kernel crates are optimized** (`opt-level = 3` in
   the workspace `Cargo.toml` `dev` profile, for `cad-primitives`,
   `nurbs-rs`, `cherchi-rs`, `ssi-rs`, `yang-rs`, `kernel-v2`, `spade`,

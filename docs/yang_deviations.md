@@ -7612,14 +7612,22 @@ Open under this entry after the landing:
    before), seed 6 or the kernel test suites. `refine_conic_chain` takes no
    limit on the points it inserts. The pass is the line collapse alone.
 5. **Cost.** `l < d_p·10³` puts about 12,000 points on a circle of radius 1,
-   and the patch CDT is quadratic in the points of a patch (spade's
-   insertion of a circle's points one by one; the hole test of each
-   triangle's centroid against the whole hole loop). The rewrite tier takes
-   1,233 s for 413 s on 12 cores, the yang-rs test binaries 475 s for 67 s,
-   the release corpus 540 s of wall for 445 s. Not changed here (slow and
-   correct first, N67); the debug builds of the kernel crates are optimized
-   and the patch chart's seam search tries its candidates shortest first so
-   that CI's suites stay inside their limit (spec §8.21).
+   and the patch CDT is slow on them. Per case the wiring cost far more
+   than the corpus run's wall time showed (540 s for 445 s on 12 jobs):
+   P0061 went from 9.6 s to 222.8 s release, P0062 5.5 s to 105.7 s,
+   P0029, P0028 and P0031 to 71–79 s, and CI's smoke gate timed out on
+   P0061 two pushes later; five pins left that gate (97ea4387). Measured
+   (spec §8.25): the time was the construct pass's line collapse forcing
+   two long straight boundary edges through a finished triangulation of
+   30,000 points, 7 s an edge inside the CDT library, a dozen times a
+   build. Since 2026-12-01 `cdt_with_interior_constraints` adds each
+   boundary edge as its second end goes in: P0061 takes 63 s, P0062 35 s,
+   and no result on the corpus, the rotation sweep or seed 6 changes. Still
+   slow: the insertion of a row of points marched along another (P0028,
+   P0029, P0031, the debug suites — rewrite tier 1,244 s for 413 s before
+   the wiring, CI's `test` job 87 of 120 minutes). Slow and correct first
+   (N67); the debug builds of the kernel crates are optimized and the patch
+   chart's seam search tries its candidates shortest first (spec §8.21).
 6. **One natural run fails that did not.** F0072's union was adopted from
    its natural run; with the refinement that run has 21 illegal
    intersections (crossing cycles and folds on three plane patches), the

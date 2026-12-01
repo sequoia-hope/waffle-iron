@@ -1694,3 +1694,84 @@ from the build before §8.22 (`3a3c0a73`) and the build after §8.23
   passed before was not verified. A relocated junction that passes two or
   more chain vertices is a customer of this milestone's refusal-class
   item.
+
+### 8.25 What the refinement costs a case, and the patch CDT's constraints (2026-12-01)
+
+**Missed at the wiring.** §8.22 gave the corpus run's wall time on 12 jobs
+(540 s for 445 s). Per case, release, on the dev box, the build before the
+wiring against the one after:
+
+| case | before | after |
+|---|---|---|
+| P0061 | 9.6 s | 222.8 s |
+| P0062 | 5.5 s | 105.7 s |
+| P0029 | 15.0 s | 78.8 s |
+| P0028 | 0.6 s | 78.0 s |
+| P0031 | 2.0 s | 71.1 s |
+| P0050 | 19.7 s | 58.0 s |
+| all 374, summed | 3,650 s | 4,489 s |
+
+These are cases with circles a metre or two across (about 12,000 points a
+circle of radius 1 m). The first five are pins of CI's smoke gate, which
+allows 300 s of CPU a pin on cores about half as fast: P0061 passed on
+5777b0b7 and 51cf8aef and timed out on the three docs-only pushes after
+them. The five pins left the gate under its own rule that a pin is cheap
+(97ea4387); CI's `test` job takes 87 of its 120 minutes.
+
+**Where P0061's time goes.** Stack samples: 13 of 16 in the construct
+pass's line collapse (`rebuild_patch_planar_bounded` →
+`cdt_with_interior_constraints`), 3 in the §4.4.1 update's patch CDT. Timed
+by phase inside the CDT wrapper, one cylinder patch of 21,138 outer and
+8,884 hole points takes 1 s to insert, 0.3 s to classify and **10.6 s to
+constrain**, twelve times over (the pass tries the patch in two passes, each
+with two seeded retries, and declines it every time on the d(T) budget).
+Of its 30,022 boundary edges two are not edges of the unconstrained
+triangulation: the long straight sides the collapse has just made, with
+densely sampled curves on both sides. Forcing one such edge through the
+finished triangulation takes 7.2 s inside the CDT library (measured on the
+dumped input, outside the kernel); the other 30,020 take 5 ms together.
+
+**Tried, not the cause:** the order of insertion. Inserting a patch's
+points in loop order is quadratic for two rows of collinear points (2.4 s
+for 16,000 a row, 7 ms interleaved), and a spread-out order halves
+P0061's small builds, but its large ones are unchanged.
+
+**Landed:** `cdt_with_interior_constraints` adds each boundary edge as its
+second end goes in — loop by loop, then the interior vertices, then the
+interior constraints — so a constraint is added while its ends are
+neighbours. The dumped patch builds in 0.5 s for 10.8 s. The checks on the
+vertices (a coordinate the triangulation cannot hold; two indices at one
+position) are made ahead of the build, in the order the vertices go in, so
+they keep their place ahead of a constraint that cannot be added. The
+triangulation is the constrained Delaunay triangulation of the same input;
+where four or more points are cocircular the choice among equal
+triangulations can differ from the one the old order made.
+
+**Measured** against the commit before, one release build each: corpus
+360C / 0W / 9E / 5EE / 0T with `results.json` byte-identical; rotation
+sweep 1,385 OK / 103 ERR / 8 DIFF, all 1,870 lines identical, hash
+included; seed 6 189C / 9E / 2T, no document's category or signature
+moving; `YANG_REPAIR_CENSUS` counts unchanged. No triangulation the three
+nets read changed. P0061 takes 63.0 s (222.8 s), P0062 34.7 s (105.7 s);
+P0029, P0028, P0031 and P0050 are within a few seconds of where they were
+(74, 68, 66 and 56 s), on a machine under other load.
+
+**Not landed: the order of insertion.** Stack samples of P0028 after the
+change: 9 of 10 in the update's patch CDT inserting vertices (spade's
+`insert_outside_of_convex_hull` → `legalize_edge`, and its point location).
+A second row of points marched along a first one re-flips the whole fan
+between them at each step. Measured outside the kernel on the same
+library: 16,000 points a row, 2.3 s in loop order; with four far corners
+inserted first, 2.0 s (the growing hull is not the cause); with the
+vertices in the order of their longer boundary edge and equal lengths
+spread out, 0.46 s — and half the triangles differ, the two diagonals of a
+rectangle being equal. On the two dumped patches of P0061 that order
+gives the same triangulation in 0.2 s for 0.6 s; on a band with uneven,
+wavy rows it gives the same triangulation in the same time. It changes
+which of equal triangulations is made and is not a clear gain; it stays a
+measured option. The five pins stay out of the smoke gate: three of them
+are still over its 60 s.
+
+**Gates of the landing:** cherchi-rs triangulation tests 35 passed (2 new);
+yang-rs 1,541 passed; corpus, sweep and seed 6 as above; WASM rebuilt;
+rewrite tier green (3,599 passed, 1,244 s); always-on harness 689 passed.

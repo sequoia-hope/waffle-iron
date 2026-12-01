@@ -1042,7 +1042,39 @@ pub fn cdt_with_interior_constraints(
         return Err(CdtError::DegenerateInput);
     }
 
-    // ---- 2. Insert boundary, interior, then constraint-endpoint verts. --
+    // ---- 2. Vertex checks, in the order the vertices go in: a coordinate
+    // the triangulation cannot hold, then two caller indices at one
+    // position. Made ahead of the build so that neither waits behind a
+    // constraint of an earlier loop.
+    {
+        let mut seen: std::collections::HashMap<[u64; 2], u32> = std::collections::HashMap::new();
+        let all = outer
+            .iter()
+            .chain(holes.iter().flatten())
+            .chain(interior.iter())
+            .chain(constraints.iter().flatten());
+        for &idx in all {
+            let p = spade_point(verts[idx as usize]);
+            spade::validate_vertex(&p).map_err(map_insertion_error)?;
+            // `+ 0.0` reads -0.0 as 0.0, the way the triangulation compares.
+            let key = [(p.x + 0.0).to_bits(), (p.y + 0.0).to_bits()];
+            if *seen.entry(key).or_insert(idx) != idx {
+                return Err(CdtError::DuplicateVertex);
+            }
+        }
+    }
+
+    // ---- 3. Build. Each boundary vertex is inserted and joined to the one
+    // before it at once, loop by loop; then the interior vertices; then the
+    // interior constraints.
+    //
+    // A constraint is added while its ends are neighbours in the
+    // triangulation. Added after every vertex is in, an edge the
+    // triangulation does not hold has to be forced through all the triangles
+    // across it, and one long edge beside a densely sampled curve — a
+    // straight side of a patch whose other sides are refined circles —
+    // takes seconds (7 s measured for one edge among 31,581 vertices; the
+    // whole build takes 0.5 s this way).
     let mut cdt: ConstrainedDelaunayTriangulation<SpadePoint2<f64>> =
         ConstrainedDelaunayTriangulation::new();
     let mut handle_of: Vec<Option<FixedVertexHandle>> = vec![None; n_verts];
@@ -1064,23 +1096,6 @@ pub fn cdt_with_interior_constraints(
         handle_of[idx as usize] = Some(h);
         Ok(h)
     };
-    for &idx in outer {
-        insert_vertex(&mut cdt, &mut handle_of, idx)?;
-    }
-    for hole in holes {
-        for &idx in hole {
-            insert_vertex(&mut cdt, &mut handle_of, idx)?;
-        }
-    }
-    for &idx in interior {
-        insert_vertex(&mut cdt, &mut handle_of, idx)?;
-    }
-    for e in constraints {
-        insert_vertex(&mut cdt, &mut handle_of, e[0])?;
-        insert_vertex(&mut cdt, &mut handle_of, e[1])?;
-    }
-
-    // ---- 3. Add boundary loops AND interior constraints as hard edges. --
     let add_edge = |cdt: &mut ConstrainedDelaunayTriangulation<SpadePoint2<f64>>,
                     handle_of: &[Option<FixedVertexHandle>],
                     ia: u32,
@@ -1101,22 +1116,29 @@ pub fn cdt_with_interior_constraints(
         Ok(())
     };
     let add_loop = |cdt: &mut ConstrainedDelaunayTriangulation<SpadePoint2<f64>>,
-                    handle_of: &[Option<FixedVertexHandle>],
-                    loop_idx: &[u32]|
+                    handle_of: &mut Vec<Option<FixedVertexHandle>>,
+                    loop_idx: &[u32],
+                    closed: bool|
      -> Result<(), CdtError> {
-        let m = loop_idx.len();
-        for i in 0..m {
-            add_edge(cdt, handle_of, loop_idx[i], loop_idx[(i + 1) % m])?;
+        for (i, &idx) in loop_idx.iter().enumerate() {
+            insert_vertex(cdt, handle_of, idx)?;
+            if closed && i > 0 {
+                add_edge(cdt, handle_of, loop_idx[i - 1], idx)?;
+            }
+        }
+        if closed {
+            add_edge(cdt, handle_of, loop_idx[loop_idx.len() - 1], loop_idx[0])?;
         }
         Ok(())
     };
-    add_loop(&mut cdt, &handle_of, outer)?;
+    add_loop(&mut cdt, &mut handle_of, outer, true)?;
     for hole in holes {
-        if hole.len() >= 2 {
-            add_loop(&mut cdt, &handle_of, hole)?;
-        }
+        // A hole of one vertex is a point, kept and not joined.
+        add_loop(&mut cdt, &mut handle_of, hole, hole.len() >= 2)?;
     }
+    add_loop(&mut cdt, &mut handle_of, interior, false)?;
     for e in constraints {
+        add_loop(&mut cdt, &mut handle_of, e, false)?;
         add_edge(&mut cdt, &handle_of, e[0], e[1])?;
     }
 
@@ -2160,6 +2182,98 @@ mod tests {
         assert!(
             (area.abs() - 9.0).abs() < 1e-12,
             "3x3 square area 9, got {area}"
+        );
+    }
+
+    /// A hole with one long straight side and a densely sampled curve on
+    /// the other, and a column of interior vertices just outside the straight
+    /// side: the straight side is no edge of the Delaunay triangulation of
+    /// all these points. It is a constraint all the same — every edge of
+    /// the hole is in the result, every interior vertex is kept, and the
+    /// triangles cover the square less the hole.
+    #[test]
+    fn a_long_hole_edge_beside_dense_vertices_is_kept() {
+        let n = 400u32;
+        let mut verts = vec![
+            CadPoint2::new(-1.0, -1.0),
+            CadPoint2::new(2.0, -1.0),
+            CadPoint2::new(2.0, 2.0),
+            CadPoint2::new(-1.0, 2.0),
+        ];
+        // The hole: (0, 1) down to (0, 0) in one edge, then back up along a
+        // shallow arc to its right.
+        let hole_first = verts.len() as u32;
+        verts.push(CadPoint2::new(0.0, 1.0));
+        verts.push(CadPoint2::new(0.0, 0.0));
+        for k in 1..n {
+            let y = f64::from(k) / f64::from(n);
+            verts.push(CadPoint2::new(0.01 * (std::f64::consts::PI * y).sin(), y));
+        }
+        let hole: Vec<u32> = (hole_first..verts.len() as u32).collect();
+        // Interior vertices in a column to the left of the long edge.
+        let interior_first = verts.len() as u32;
+        for k in 1..n {
+            verts.push(CadPoint2::new(-0.005, (f64::from(k) + 0.5) / f64::from(n)));
+        }
+        let interior: Vec<u32> = (interior_first..verts.len() as u32).collect();
+        let tris =
+            cdt_with_interior_constraints(&verts, &[0, 1, 2, 3], &[hole.clone()], &interior, &[])
+                .unwrap();
+        for w in 0..hole.len() {
+            let (a, b) = (hole[w], hole[(w + 1) % hole.len()]);
+            assert!(edge_present(&tris, a, b), "hole edge ({a}, {b})");
+        }
+        for &v in &interior {
+            assert!(tris.iter().any(|t| t.contains(&v)), "interior vertex {v}");
+        }
+        let area: f64 = tris
+            .iter()
+            .map(|t| {
+                signed_area(
+                    verts[t[0] as usize],
+                    verts[t[1] as usize],
+                    verts[t[2] as usize],
+                )
+                .abs()
+            })
+            .sum();
+        let hole_area: f64 = (0..hole.len())
+            .map(|w| {
+                let (a, b) = (
+                    verts[hole[w] as usize],
+                    verts[hole[(w + 1) % hole.len()] as usize],
+                );
+                0.5 * (a.x() * b.y() - b.x() * a.y())
+            })
+            .sum::<f64>()
+            .abs();
+        assert!(hole_area > 6.0e-3);
+        assert!(
+            (area - (9.0 - hole_area)).abs() < 1e-12,
+            "area {area}, the square less the hole {}",
+            9.0 - hole_area
+        );
+    }
+
+    /// Two caller indices at one position are refused as a duplicate vertex
+    /// whichever loop holds the second, and ahead of a constraint that
+    /// cannot be added.
+    #[test]
+    fn a_duplicate_vertex_is_reported_ahead_of_a_crossing_constraint() {
+        let verts = vec![
+            CadPoint2::new(0.0, 0.0), // 0
+            CadPoint2::new(2.0, 2.0), // 1
+            CadPoint2::new(2.0, 0.0), // 2
+            CadPoint2::new(0.0, 2.0), // 3: the outer loop 0-1-2-3 crosses itself
+            CadPoint2::new(2.0, 0.0), // 4: at vertex 2's position
+        ];
+        assert_eq!(
+            cdt_with_interior_constraints(&verts, &[0, 1, 2, 3], &[], &[4], &[]),
+            Err(CdtError::DuplicateVertex)
+        );
+        assert_eq!(
+            cdt_with_interior_constraints(&verts, &[0, 1, 2, 3], &[], &[], &[]),
+            Err(CdtError::TriangulationFailed)
         );
     }
 
