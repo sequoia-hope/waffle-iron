@@ -102,7 +102,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | D13 | HISTORICAL | Gauss-map check uses triangle-normal dot product, not Theorem 4.1 cones |
 | D14 | OPEN (reopened by the user 2026-10-27; resolved by roadmap F5a — the surface interface and carried parameter coordinates — and F5b's first non-analytic instance) | No NURBS / Bézier surface support; only analytic primitives. The analytic-only code is inventoried in `docs/audits/f5a_surface_matches.md` (2026-11-17, F5a increment 4): the class-(c) closed forms (implicit evaluation, projection, per-type bounds, closed-form curves) a B-spline instance cannot take, and the class-(b) rules still narrowed by surface type, each named against the milestone that answers it |
 | N1 | RESOLVED | Stage-2 labels taken from the C++ sidecar, not a native arrangement |
-| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted; 2026-11-29: the part rebuild of a d(T)-refused patch, `rebuild_patch_folds`, deleted — it rebuilt nothing on corpus, sweep or seed 6; the construct pass's conic reorder deleted — no chain reached it out of curve order on those three nets; its line collapse stands in for emission and stays, its §4.3.4 refinement waits for its Stage-4 site, N81); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
+| N2 | OPEN — per-patch re-CDT LIVE 2026-10-16 (85 % of intersected patches); refusal classes + repair retirement open (2026-11-24: lapping triangles are replaced inside the update, `repair_fan_cluster` deleted; 2026-11-29: the part rebuild of a d(T)-refused patch, `rebuild_patch_folds`, deleted — it rebuilt nothing on corpus, sweep or seed 6; the construct pass's conic reorder deleted — no chain reached it out of curve order on those three nets; its line collapse stands in for emission and stays; its §4.3.4 refinement is deleted, the refinement being made in Stage 4, N81; 2026-12-01: the Fig. 11(a) chain reading takes a point relocated past two or more chain vertices, customer F0072); apex-interior refusal 2026-10-22 | Stage-4 mesh-updating / CDT absent (relocation-only) |
 | N3 | RESOLVED | §4.5.3 collinear/degenerate-tangent treated as healthy (logic inversion) |
 | N4 | RESOLVED | Face provenance via centroid-proximity, not §4.2.3 barycentric implicit mapping |
 | N5 | DELEGATED (A) | Stage-1 discretization bypasses the unified §4.1 d_ε-iterate + §4.1.2 CDT framework |
@@ -652,6 +652,29 @@ selector `stage4_fold_risk.rs` and the construct/merge alternation are gone
   third makes it a model vertex, and a point relocated past a model vertex
   has left its curve, which the boundary-point certificate reads); `q` was
   relocated in this pass. A curved chain is not read.
+- **A point relocated past two or more chain vertices (2026-12-01, spec
+  `specs/yang_f2_fig11b_cdt_input_merge.md` §8.26).** The chain then walks
+  `q → p₁ → p₂ → … → pⱼ → b` with `q` inside `(pⱼ, b)`. The fold is at
+  `p₁`, and the vertex inside the long edge `(q, p₁)` is the unmoved `p₂`,
+  which the rule above declined (`not-a-relocated-point`). The constrained
+  edge that contains `q` is `(pⱼ, b)` and is split at `q`; the edge
+  `(q, p₁)`, which the relocation stretched over `p₂ … pⱼ`, is split at
+  them; the walk out and back is then edge for edge the same and the
+  hairpin cancel leaves `q → b` in every holder. Each passed vertex is held
+  to the rule of `p`: unmoved, on straight boundary-curve edges, a vertex
+  of that one curve. Customer: F0072, whose union's natural run failed
+  once an earlier result was tessellated otherwise (N81) — a junction of
+  B's crease with a circle on A's coplanar face, moved from the circle's
+  chord onto the circle and past two crease vertices, at 12 sites. The
+  natural run is adopted again (10 Stage-4 runs for 14). Nothing else on
+  the corpus, the rotation sweep or seed 6 changes: F0072's detail string,
+  and the hash of four of its five sweep lines. **The second split is a
+  reading, unsigned:** Fig. 11(a)'s sentence names the edge that contains
+  `q`; splitting `(q, p₁)` at the chain vertices it now contains is the
+  same operation on the edge the relocation moved. With three or more
+  passed vertices the d(T)-refused holder's local fan arm is not taken
+  (its plan removes one vertex an edge) and the patch stops loudly as
+  before.
 - **Measured** (one release binary, the corpus unmoved and under four rigid
   motions, 1,870 builds; counts are census lines, one per cycle and update
   call). 32 seeded (F0064 15, F0067 5, P0027 5, R0050 1, R0070 6). 48 found

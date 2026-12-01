@@ -1775,3 +1775,51 @@ are still over its 60 s.
 **Gates of the landing:** cherchi-rs triangulation tests 35 passed (2 new);
 yang-rs 1,541 passed; corpus, sweep and seed 6 as above; WASM rebuilt;
 rewrite tier green (3,599 passed, 1,244 s); always-on harness 689 passed.
+
+### 8.26 A point relocated past two or more chain vertices (2026-12-01)
+
+§8.24's customer. The §4.4.1 update reads a boundary chain the relocation
+put out of order as Fig. 11(a) (`:561-562`: "We locate the constrained
+edge containing q (the red edge) and split it using q"): a chain that walks
+`q → p → b` with the relocated `q` inside `(p, b)` has `(p, b)` split at
+`q`, and the hairpin `q → p → q` cancels (`seed_fig11a_chain_folds`, N2).
+F0072's junction passes two vertices: the chain walks
+`q → p₁ → p₂ → b` with `q` inside `(p₂, b)`. The fold is at `p₁`; the
+vertex inside the long edge `(q, p₁)` is `p₂`, which no relocation moved,
+and the reading declined it.
+
+**Built.** At a fold whose long edge ends in the relocated point, the
+chain is followed on from the vertex inside it, vertex by vertex along the
+same line, to the edge `(pⱼ, b)` that contains `q`. That edge is split at
+`q`. The long edge `(q, p₁)` is split at the vertices it passes,
+`p₂ … pⱼ`, in order. The walk out is then `q → pⱼ → … → p₂ → p₁` and the
+walk back `p₁ → p₂ → … → pⱼ → q`: edge for edge the same, and the cancel
+that was there takes all of it out, leaving `q → b` in every holder. Each
+passed vertex is held to the rule of the single `p`: not relocated, its
+edges straight boundary-curve edges, and a vertex of that one curve (no
+third boundary edge at it). A split already in the map with other points
+declines the reading (`other-split`).
+
+**A reading, unsigned.** The paper's sentence names one edge, the one that
+contains `q`. The split of `(q, p₁)` at the vertices it contains is the
+same operation read on the edge the relocation moved: after the move that
+constrained edge contains chain vertices, and it is split at them. Without
+it the walk out and the walk back are not the same edges and nothing
+cancels.
+
+**Not built.** With three or more passed vertices the local fan arm of a
+d(T)-refused holder (`rebuild_merge_fan`, N106) is not taken — its plan
+removes one vertex an edge — and such a patch stops loudly as before. No
+measured build has three.
+
+**Measured.** F0072 alone, `YANG_441_UPDATE_CENSUS`: 12 chain folds seeded
+and 12 found already split (the other holder of each), every intersected
+patch of the union rebuilt but the d(T)-refused ones, the natural run
+adopted: 10 Stage-4 runs for 14, CORRECT with every oracle. Against the
+commit before: corpus 360C / 0W / 9E / 5EE / 0T, F0072's detail string the
+one difference; rotation sweep 1,385 OK / 103 ERR / 8 DIFF, no line
+changing status, four of F0072's five lines differing in `hash` (one in
+`geo` too); seed 6 189C / 9E / 2T, no document's category or signature
+moving.
+
+**Gates of the landing:** yang-rs 1,544 passed (3 new); WASM rebuilt; rewrite tier green (3,602 passed); always-on harness 689 passed.

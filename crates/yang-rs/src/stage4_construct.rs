@@ -3112,9 +3112,22 @@ fn collect_fig11a_edge_splits(
 /// the middle vertex must be a vertex of that one boundary curve, with no
 /// third boundary edge at it (a model vertex is not `p`: a point relocated
 /// past one has left its curve).
+///
+/// **A point relocated past two or more vertices.** The chain then walks
+/// `q → p₁ → p₂ → … → pⱼ → b`, `q` inside `(pⱼ, b)` and every `p` between
+/// `p₁` and `q`: the fold is at `p₁`, and the vertex inside the long edge
+/// `(q, p₁)` is the unmoved `p₂`. The constrained edge that contains `q` is
+/// `(pⱼ, b)` and takes `q`; the edge `(q, p₁)` contains `p₂ … pⱼ` and takes
+/// them, so the walk out and back is edge for edge the same and
+/// [`split_cycle_with_hairpin_cancel`] cancels all of it. Each passed vertex
+/// is held to the rule of the one above: unmoved, on straight boundary-curve
+/// edges, and a vertex of that one curve.
+///
 /// Returns, per such edge, `(p, q, seeded)`: the vertex the cancel removes
 /// from the chain, the relocated point that stays, and whether the split is
 /// this reading's own (false: a degenerate triangle had already seeded it).
+/// With three or more passed vertices the edge `(q, p₁)` has no entry: its
+/// split removes more than one vertex.
 fn seed_fig11a_chain_folds<'a>(
     mesh: &Mesh,
     side_labels: Option<&crate::brep::TriangleSideLabelMap>,
@@ -3139,6 +3152,21 @@ fn seed_fig11a_chain_folds<'a>(
             nbrs.entry(e).or_default().insert(s);
         }
     }
+    let tri_ops_of = |k: (u32, u32)| -> [bool; 2] {
+        let mut ops = [false, false];
+        for (ti, t) in mesh.tris.iter().enumerate() {
+            if t.contains(&k.0) && t.contains(&k.1) {
+                match side_labels.and_then(|sl| sl.labels.get(ti)) {
+                    Some(lbl) => {
+                        ops[0] |= lbl.in_operand(crate::brep::InputId::A);
+                        ops[1] |= lbl.in_operand(crate::brep::InputId::B);
+                    }
+                    None => ops = [true, true],
+                }
+            }
+        }
+        ops
+    };
     for c in cycles {
         let n = c.len();
         if n < 3 {
@@ -3164,8 +3192,91 @@ fn seed_fig11a_chain_folds<'a>(
             // The far end of the shorter edge lies inside the longer one.
             let (q, far) = if l1 < l2 { (s, nx) } else { (nx, s) };
             let k = edge_key(e, far);
-            let verdict = if l1 == l2 || !moved.contains(&q) {
+            let verdict = if l1 == l2 || (!moved.contains(&q) && !moved.contains(&far)) {
                 "not-a-relocated-point"
+            } else if !moved.contains(&q) {
+                // The relocated point is the far end of the long edge: it
+                // has passed `e` and `q`, and more of the chain beyond `q`.
+                'past: {
+                    if nbrs.get(&e).is_none_or(|n| n.len() != 2) {
+                        break 'past "model-vertex";
+                    }
+                    let at = |j: isize| c[j.rem_euclid(n as isize) as usize].0;
+                    let (mut j, step): (isize, isize) = if q == nx {
+                        (i as isize + 2, 1)
+                    } else {
+                        (i as isize, -1)
+                    };
+                    let pfar = p3(far);
+                    let mut passed: Vec<u32> = Vec::new();
+                    let mut holds: Option<(u32, u32)> = None;
+                    for _ in 0..n {
+                        let (u, v) = (at(j), at(j + step));
+                        if u == far
+                            || u == e
+                            || moved.contains(&u)
+                            || is_isect(u, v)
+                            || !crate::stage4_correct::tri_is_degenerate(p3(e), p3(u), pfar)
+                            || segment_param(&mesh.verts, e, far, u).is_none()
+                        {
+                            break;
+                        }
+                        if nbrs.get(&u).is_none_or(|n| n.len() != 2) {
+                            break 'past "model-vertex";
+                        }
+                        passed.push(u);
+                        if v != far
+                            && crate::stage4_correct::tri_is_degenerate(p3(u), pfar, p3(v))
+                            && segment_param(&mesh.verts, u, v, far).is_some()
+                        {
+                            holds = Some((u, v));
+                            break;
+                        }
+                        j += step;
+                    }
+                    let Some((u_last, b)) = holds else {
+                        break 'past "not-inside";
+                    };
+                    // The two splits: `far` on the edge that contains it, the
+                    // passed vertices on the long edge, in its key's order.
+                    let k_holds = edge_key(u_last, b);
+                    let mut on_long: Vec<(f64, u32)> = Vec::with_capacity(passed.len());
+                    for &u in &passed {
+                        match segment_param(&mesh.verts, k.0, k.1, u) {
+                            Some(t) => on_long.push((t, u)),
+                            None => break 'past "not-inside",
+                        }
+                    }
+                    on_long.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    if on_long.windows(2).any(|w| w[1].0 <= w[0].0) {
+                        break 'past "not-inside";
+                    }
+                    let long_chain: Vec<u32> = on_long.iter().map(|&(_, u)| u).collect();
+                    let want = [(k_holds, vec![far]), (k, long_chain)];
+                    if want
+                        .iter()
+                        .any(|(key, chain)| splits.get(key).is_some_and(|(c, _)| c != chain))
+                    {
+                        break 'past "other-split";
+                    }
+                    let mut seeded = false;
+                    for (key, chain) in want {
+                        if let std::collections::btree_map::Entry::Vacant(slot) = splits.entry(key)
+                        {
+                            slot.insert((chain, tri_ops_of(key)));
+                            seeded = true;
+                        }
+                    }
+                    out.entry(k_holds).or_insert((u_last, far, seeded));
+                    if passed.len() == 1 {
+                        out.entry(k).or_insert((e, far, seeded));
+                    }
+                    if seeded {
+                        "seeded-past-chain"
+                    } else {
+                        "already-split"
+                    }
+                }
             } else if nbrs.get(&e).is_none_or(|n| n.len() != 2) {
                 "model-vertex"
             } else if segment_param(&mesh.verts, k.0, k.1, q).is_none() {
@@ -3178,19 +3289,7 @@ fn seed_fig11a_chain_folds<'a>(
                     "other-split"
                 }
             } else {
-                let mut ops = [false, false];
-                for (ti, t) in mesh.tris.iter().enumerate() {
-                    if t.contains(&k.0) && t.contains(&k.1) {
-                        match side_labels.and_then(|sl| sl.labels.get(ti)) {
-                            Some(lbl) => {
-                                ops[0] |= lbl.in_operand(crate::brep::InputId::A);
-                                ops[1] |= lbl.in_operand(crate::brep::InputId::B);
-                            }
-                            None => ops = [true, true],
-                        }
-                    }
-                }
-                splits.insert(k, (vec![q], ops));
+                splits.insert(k, (vec![q], tri_ops_of(k)));
                 out.insert(k, (e, q, true));
                 "seeded"
             };
@@ -6551,6 +6650,186 @@ mod tests {
         );
         assert_eq!(folds_back, folds);
         assert_eq!(again, splits);
+    }
+
+    /// A chain along y = 0 walked q → p₁ → p₂ → b, with the relocated q (v0)
+    /// at x = 0.6, p₁ (v1) at 0.2, p₂ (v2) at 0.4 and b (v3) at 1: q has
+    /// passed both and lies inside (p₂, b).
+    fn chain_fold_past_two_mesh() -> (Mesh, Vec<(u32, u32)>) {
+        let mesh = Mesh {
+            verts: vec![
+                Point3::new(0.6, 0.0, 0.0),
+                Point3::new(0.2, 0.0, 0.0),
+                Point3::new(0.4, 0.0, 0.0),
+                Point3::new(1.0, 0.0, 0.0),
+                Point3::new(1.0, 1.0, 0.0),
+                Point3::new(0.2, 1.0, 0.0),
+            ],
+            tris: vec![[0, 1, 5], [1, 2, 5], [2, 3, 4], [2, 4, 5]],
+        };
+        (mesh, vec![(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)])
+    }
+
+    #[test]
+    fn a_relocated_point_past_two_chain_vertices_splits_both_edges() {
+        let (mesh, cycle) = chain_fold_past_two_mesh();
+        let moved: std::collections::HashSet<u32> = [0u32].into();
+        let mut splits: Fig11aSplitMap = BTreeMap::new();
+        let folds = seed_fig11a_chain_folds(
+            &mesh,
+            None,
+            &moved,
+            std::iter::once(&cycle),
+            &|_, _| false,
+            &mut splits,
+        );
+        // The edge that contains q takes q; the edge q's move stretched over
+        // p₂ takes p₂.
+        assert_eq!(
+            splits,
+            BTreeMap::from([
+                ((0, 1), (vec![2], [true, true])),
+                ((2, 3), (vec![0], [true, true])),
+            ])
+        );
+        assert_eq!(
+            folds,
+            BTreeMap::from([((0, 1), (1, 0, true)), ((2, 3), (2, 0, true))])
+        );
+        // The walk out and back cancels edge for edge: q → b → …
+        let mut used = BTreeSet::new();
+        assert_eq!(
+            split_cycle_with_hairpin_cancel(&cycle, [true, true], &splits, &mut used),
+            vec![0, 3, 4, 5]
+        );
+        assert_eq!(used, BTreeSet::from([(0, 1), (2, 3)]));
+        // The holder across the crease walks the chain the other way and
+        // names the same two edges.
+        let back: Vec<(u32, u32)> = cycle.iter().rev().map(|&(s, e)| (e, s)).collect();
+        let mut again: Fig11aSplitMap = BTreeMap::new();
+        let folds_back = seed_fig11a_chain_folds(
+            &mesh,
+            None,
+            &moved,
+            std::iter::once(&back),
+            &|_, _| false,
+            &mut again,
+        );
+        assert_eq!(folds_back, folds);
+        assert_eq!(again, splits);
+        let mut used = BTreeSet::new();
+        assert_eq!(
+            split_cycle_with_hairpin_cancel(&back, [true, true], &again, &mut used),
+            vec![0, 5, 4, 3]
+        );
+    }
+
+    #[test]
+    fn a_relocated_point_past_three_chain_vertices_cancels_the_whole_walk() {
+        // q (v0) at 0.6 past p₁ (v1) at 0.1, p₂ (v2) at 0.25 and p₃ (v3) at
+        // 0.4; b (v4) at 1.
+        let mesh = Mesh {
+            verts: vec![
+                Point3::new(0.6, 0.0, 0.0),
+                Point3::new(0.1, 0.0, 0.0),
+                Point3::new(0.25, 0.0, 0.0),
+                Point3::new(0.4, 0.0, 0.0),
+                Point3::new(1.0, 0.0, 0.0),
+                Point3::new(1.0, 1.0, 0.0),
+                Point3::new(0.1, 1.0, 0.0),
+            ],
+            tris: vec![[0, 1, 6], [1, 2, 6], [2, 3, 6], [3, 4, 5], [3, 5, 6]],
+        };
+        let cycle = vec![(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 0)];
+        let moved: std::collections::HashSet<u32> = [0u32].into();
+        let mut splits: Fig11aSplitMap = BTreeMap::new();
+        let folds = seed_fig11a_chain_folds(
+            &mesh,
+            None,
+            &moved,
+            std::iter::once(&cycle),
+            &|_, _| false,
+            &mut splits,
+        );
+        // The long edge (0, 1) holds p₃ then p₂ from its lower end, q.
+        assert_eq!(
+            splits,
+            BTreeMap::from([
+                ((0, 1), (vec![3, 2], [true, true])),
+                ((3, 4), (vec![0], [true, true])),
+            ])
+        );
+        // Its split removes two vertices, so it names no single one.
+        assert_eq!(folds, BTreeMap::from([((3, 4), (3, 0, true))]));
+        let mut used = BTreeSet::new();
+        assert_eq!(
+            split_cycle_with_hairpin_cancel(&cycle, [true, true], &splits, &mut used),
+            vec![0, 4, 5, 6]
+        );
+    }
+
+    #[test]
+    fn a_point_past_two_vertices_is_not_read_where_the_rule_does_not_hold() {
+        let (mesh, cycle) = chain_fold_past_two_mesh();
+        let seed = |mesh: &Mesh,
+                    moved: &[u32],
+                    cycle: &Vec<(u32, u32)>,
+                    isect: &dyn Fn(u32, u32) -> bool| {
+            let moved: std::collections::HashSet<u32> = moved.iter().copied().collect();
+            let mut splits: Fig11aSplitMap = BTreeMap::new();
+            let folds = seed_fig11a_chain_folds(
+                mesh,
+                None,
+                &moved,
+                std::iter::once(cycle),
+                isect,
+                &mut splits,
+            );
+            (folds, splits)
+        };
+        let nothing = (BTreeMap::new(), BTreeMap::new());
+        // A passed vertex beyond the second was relocated itself: with p₃ at
+        // x = 0.5 between p₂ and b, and moved.
+        let longer = Mesh {
+            verts: vec![
+                Point3::new(0.6, 0.0, 0.0),
+                Point3::new(0.2, 0.0, 0.0),
+                Point3::new(0.4, 0.0, 0.0),
+                Point3::new(0.5, 0.0, 0.0),
+                Point3::new(1.0, 0.0, 0.0),
+                Point3::new(1.0, 1.0, 0.0),
+                Point3::new(0.2, 1.0, 0.0),
+            ],
+            tris: vec![[0, 1, 6], [1, 2, 6], [2, 3, 6], [3, 4, 5], [3, 5, 6]],
+        };
+        let longer_cycle = vec![(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 0)];
+        assert_eq!(
+            seed(&longer, &[0, 3], &longer_cycle, &|_, _| false),
+            nothing
+        );
+        // The edge that contains q is an intersection edge.
+        assert_eq!(
+            seed(&mesh, &[0], &cycle, &|s, e| (s.min(e), s.max(e)) == (2, 3)),
+            nothing
+        );
+        // The second passed vertex is a model vertex: a third boundary edge
+        // meets it.
+        let spur = vec![(2, 4), (4, 5), (5, 2)];
+        let moved: std::collections::HashSet<u32> = [0u32].into();
+        let mut splits: Fig11aSplitMap = BTreeMap::new();
+        let folds = seed_fig11a_chain_folds(
+            &mesh,
+            None,
+            &moved,
+            [&cycle, &spur].into_iter(),
+            &|_, _| false,
+            &mut splits,
+        );
+        assert_eq!((folds, splits), nothing);
+        // q is not inside the edge beyond p₂: b is short of it.
+        let mut short = mesh.clone();
+        short.verts[3] = Point3::new(0.5, 0.0, 0.0);
+        assert_eq!(seed(&short, &[0], &cycle, &|_, _| false), nothing);
     }
 
     #[test]
