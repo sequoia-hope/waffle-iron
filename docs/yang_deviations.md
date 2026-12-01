@@ -155,7 +155,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N53 | HISTORICAL | Retire the four non-compliant tolerance welds (Yang-paper-compliance north star, #169 / #170) |
 | N54 | HISTORICAL | Stage-0 event-column canonicalization is REFUTED at the overlay level (the N53 "compliant replacement" for … |
 | N55 | DELEGATED (B) — amended 2026-11-26: the ordered scan is DELETED, the same-point classes are merged in its place all at once (five of six merges are §4.3.3's removal); since 2026-11-28 the merge runs first right after the relocation, ahead of §4.5.3, and again ahead of the update; since 2026-11-28 two intersection points on one intersection loop are one class whether or not a mesh edge joins them (§4.3.3's "another point on the same loop"; F0059 m3 answered), never two sheets of one line pinch; still an index rewrite ahead of the CDT, and the survivor keeps its own face record | the `subfeature` weld was Yang §4.4.1(b) all along; retighten its criterion → COMPLIANT always-on merge (re… |
-| N56 | DELEGATED (B); 2026-11-28: `subres` is the one removal at the model tolerance `TAU_MODEL·(1+scale)` since the `coincident` weld is deleted (N47 RESOLVED); 2026-11-29: it is made in Stage 4, right after the same-point merge and ahead of the §4.5.3 sweep and the §4.4.1 update — the paper's place (`:535-536`) — for every build that enters Stage 4; the band itself is unsigned — measured 2026-11-29: off, P0007 is WRONG and P0005, R0019, R0085 stop loudly; the reading "too close = closer than the paper's d_p" (`:743-745`) is put to the owner | `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the so… |
+| N56 | OPEN (was DELEGATED, batch B; 2026-11-30: the band's reading — §4.3.3's "too close" is closer than the paper's d_p, `:743-745` — signed by the owner; open: the removal for a build with no optimization, made at the Stage-5 driver, and what the signature does not cover — the `(1+scale)` factor, the min-index survivor, the containment rule); 2026-11-28: `subres` is the one removal at the model tolerance `TAU_MODEL·(1+scale)` since the `coincident` weld is deleted (N47 RESOLVED); 2026-11-29: it is made in Stage 4, right after the same-point merge and ahead of the §4.5.3 sweep and the §4.4.1 update — the paper's place (`:535-536`) — for every build that enters Stage 4; the band measured 2026-11-29: off, P0007 is WRONG and P0005, R0019, R0085 stop loudly | `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the so… |
 | N57 | DELEGATED (P5 self-sign) | #178 sub-resolution coplanar-gap STOP: cross pair of DISTINCT parallel planes (gap above rounding noise) re… |
 | N58 | **OPEN** (reopened 2026-10-30; amended 2026-11-24: `repair_fan_cluster` and its seam-order canonicalization are DELETED — the §4.4.1 update replaces lapping triangles by the CDT of their boundary. What stays open is the chain decimation: `stage4_chain_decimate::decimate_patch_chains_441` decimates arrangement polylines by forward §4.3.4 where the paper inserts by parameter-domain midpoint subdivision, the `0`-operand-vertex closed-loop `point_cmp` start sample, and `N105` class-(b) elision) | §4.4.1 polyline chain decimation (formerly also the #169 P3b inc-4c Stage-4 post-merge fan re-CDT + seam-order canonicalization) |
 | N59 | RESOLVED 2026-08-24 (same-session fix; P5 convention) | §4.5.3 reversal sweep covered TYPED chains only — pair-relocated (untyped) chains never swept; fixed by the pair-site arm (spec `yang_453_pair_chain_reversal.md`), R0028+R0025 convert, R0032 advances to a NotSupported boundary |
@@ -4371,7 +4371,7 @@ Pins: `tests_unit::s441_fig11b_classes::two_points_of_one_loop_are_one_class_wit
 
 ### N56 — `coincident` and `subres` are genuine Yang §4.3 operations; reinstate them → 232C→240C, 0W; `f32` is the sole real hack (redundant + regresses C0036) — the N53 audit substantially over-retired (#169)
 
-**State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
+**State:** OPEN (2026-11-30). The band's reading is signed by the owner (below); the removal for a build with no optimization and the parts the signature does not cover stay open. Before: DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
 
 **The correct audit test is "is it in the Yang paper?", not "does it use a tolerance."** N55 showed `subfeature` was §4.4.1(b) mis-classified as a hack. Applying the same lens to the other three retired welds (paper cross-check + per-case assay + `YANG_DOUBLECOVER_PROBE` magnitudes) shows N53 over-retired: two of the remaining three are also paper operations.
 
@@ -4424,7 +4424,8 @@ always-on harness (689 passed) green.
 
 Two things stay open under this entry. *The band:* the owner's ruling of
 2026-11-25 reads "too close" as one point within roundoff
-(`TAU_WORK·(1+scale)`); `TAU_MODEL·(1+scale)` is wider and unsigned. *The
+(`TAU_WORK·(1+scale)`); `TAU_MODEL·(1+scale)` is wider, and its reading as
+the paper's d_p is signed since 2026-11-30 (below). *The
 builds with no optimization:* a build whose intersection curves are all
 exact lines enters neither Stage 4 nor the construct pass, and its removal
 (28 on the corpus: F0069, F0072, R0012, R0098, P0060, R0076, R0081) is
@@ -4452,8 +4453,9 @@ proposed for signature: §4.3.3's "too close" is *closer than d_p*, carried
 as `TAU_MODEL·(1+scale)` the way §4.3.4's bounds already carry it (N58) —
 so this removal is the paper's, at the paper's tolerance, and the
 roundoff ruling of 2026-11-25 stays where it was made, on Fig. 11(b)'s
-merge (`:562-563`). Until signed this entry stays DELEGATED. What a
-signature would not cover: the `(1+scale)` factor (the paper's d_p is one
+merge (`:562-563`). **Signed by the owner 2026-11-30** ("approved,
+continue", in reply to a report that listed this ruling as one of two
+needed). What the signature does not cover: the `(1+scale)` factor (the paper's d_p is one
 number; its precision figures are relative to the model's AABB diagonal,
 `:819`), the min-index survivor, and the containment rule (§4-I8).
 
@@ -7602,7 +7604,8 @@ Open under this entry after the landing:
 3. **The refinement is made after the §4.5.3 sweep.** The paper does not
    say on which side of the removal of reversed points it runs; made before
    it, the midpoints of an out-of-order pair would be points of the
-   backtrack. A reading, unsigned.
+   backtrack. A reading, signed by the owner 2026-11-30 ("approved,
+   continue", in reply to the reading put in prose with the cite).
 4. **One site.** The construct pass's own refinement is deleted
    (2026-11-30, spec §8.23): with Stage 4 refining every conic edge it
    refined no conic on the corpus (204 before), the rotation sweep (903

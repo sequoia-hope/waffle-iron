@@ -378,7 +378,8 @@ intersected patches.
       2026-11-29 (spec §8.16): that removal at the model tolerance is made
       in Stage 4, right after the class merge and ahead of the sweep and
       the update, for every build that enters Stage 4 (corpus and sweep
-      hold); its band is unsigned (N56).)*
+      hold); its band, read as the paper's d_p, is signed by the owner
+      (2026-11-30, N56).)*
 - [ ] Re-site the Stage-5 `merge_conic_seam_runs` /
       ~~`decimate_intersection_runs`~~ into §4.4.1 *(2026-10-28/30:
       `stage5_chain_decimate` deleted and re-sited to
