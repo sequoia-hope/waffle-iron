@@ -3892,6 +3892,37 @@ pub(crate) fn update_patches_ex_with_bounds(
     let mut cdt_bd_refused = 0usize;
     let census_on = std::env::var_os("YANG_441_UPDATE_CENSUS").is_some();
 
+    // Why a plan is not taken: it keeps a degenerate triangle at a relocated
+    // vertex, or its boundary is not the one wanted.
+    let plan_refusal = |plan: &PatchRebuild, want_bd: &[(u32, u32)]| -> Option<&'static str> {
+        let pos_of = |v: u32| -> [f64; 3] {
+            if v < plan.plan_verts {
+                mesh.verts[v as usize].as_array()
+            } else {
+                plan.new_verts[(v - plan.plan_verts) as usize].as_array()
+            }
+        };
+        let plan_has_moved_degen = !moved.is_empty()
+            && plan.new_tris.iter().any(|&t| {
+                t.iter().any(|&v| v < plan.plan_verts && moved.contains(&v))
+                    && crate::stage4_correct::tri_is_degenerate(
+                        pos_of(t[0]),
+                        pos_of(t[1]),
+                        pos_of(t[2]),
+                    )
+            });
+        if plan_has_moved_degen {
+            Some("plan-keeps-moved-degenerate")
+        } else if !plan_matches_boundary(&plan.new_tris, want_bd) {
+            Some("boundary-mismatch")
+        } else {
+            None
+        }
+    };
+    // The faces of each patch the same-surface merge made of several: the
+    // patches as the flood fill finds them, by the merged patch they are in.
+    let mut face_parts: Option<Vec<Vec<crate::stage5_topology::Patch>>> = None;
+
     for (pi, (p, info)) in raw.iter().zip(infos.iter()).enumerate() {
         let p_ops = patch_ops_vec[pi];
         let old_tris = &patch_old_tris[pi];
@@ -3963,23 +3994,10 @@ pub(crate) fn update_patches_ex_with_bounds(
                     } else {
                         directed_boundary(old_tris)
                     };
-                    let pos_of = |v: u32| -> [f64; 3] {
-                        if v < plan.plan_verts {
-                            mesh.verts[v as usize].as_array()
-                        } else {
-                            plan.new_verts[(v - plan.plan_verts) as usize].as_array()
-                        }
-                    };
-                    let plan_has_moved_degen = !moved.is_empty()
-                        && plan.new_tris.iter().any(|&t| {
-                            t.iter().any(|&v| v < plan.plan_verts && moved.contains(&v))
-                                && crate::stage4_correct::tri_is_degenerate(
-                                    pos_of(t[0]),
-                                    pos_of(t[1]),
-                                    pos_of(t[2]),
-                                )
-                        });
-                    if plan_matches_boundary(&plan.new_tris, &want_bd) && !plan_has_moved_degen {
+                    if let Some(why) = plan_refusal(&plan, &want_bd) {
+                        refusal = why.into();
+                        cdt_bd_refused += 1;
+                    } else {
                         if has_split_bd {
                             fig11a_cdt_patches += 1;
                         }
@@ -3989,13 +4007,6 @@ pub(crate) fn update_patches_ex_with_bounds(
                         let post_tris = plan.new_tris.clone();
                         patch_plans[pi] = Some((vec![plan], post_tris));
                         patch_splices[pi] = Some(patch.clone());
-                    } else {
-                        refusal = if plan_has_moved_degen {
-                            "plan-keeps-moved-degenerate".into()
-                        } else {
-                            "boundary-mismatch".into()
-                        };
-                        cdt_bd_refused += 1;
                     }
                 }
                 Err(ConstructError::Cdt {
@@ -4016,6 +4027,164 @@ pub(crate) fn update_patches_ex_with_bounds(
                         _ => format!("other:{}", d.replace(' ', "")),
                     };
                     cdt_other_refused += 1;
+                }
+            }
+        }
+        // A patch of several input faces (`merge_same_plane_patches`). The
+        // paper's update is made on the mesh of each face, which stays
+        // "bijective to [its] corresponding surface"
+        // (`refs/text/yang2025_hybrid_boolean.txt:559-560`): each face's part
+        // is rebuilt on its own surface, and the line between two parts is a
+        // constrained edge of both.
+        if cycles_valid_for_cdt && !uniform_attr {
+            let parts = &face_parts.get_or_insert_with(|| {
+                let mut owner = vec![usize::MAX; mesh.tris.len()];
+                for (qi, q) in raw.iter().enumerate() {
+                    for &t in &q.tri_indices {
+                        owner[t as usize] = qi;
+                    }
+                }
+                let mut by_patch: Vec<Vec<crate::stage5_topology::Patch>> =
+                    (0..n_patches).map(|_| Vec::new()).collect();
+                for part in crate::stage5_topology::flood_fill_patches_with_side_labels(
+                    mesh,
+                    attribution,
+                    sl_opt,
+                    &adjacency,
+                ) {
+                    if let Some(qi) = part
+                        .tri_indices
+                        .first()
+                        .map(|&t| owner[t as usize])
+                        .filter(|&qi| qi != usize::MAX)
+                    {
+                        by_patch[qi].push(part);
+                    }
+                }
+                by_patch
+            })[pi];
+            let mut rebuilds: Vec<PatchRebuild> = Vec::new();
+            let mut used_all: BTreeSet<(u32, u32)> = BTreeSet::new();
+            let mut gone: BTreeSet<u32> = BTreeSet::new();
+            let mut why: Option<String> = None;
+            for part in parts {
+                let part_old: Vec<[u32; 3]> = part
+                    .tri_indices
+                    .iter()
+                    .map(|&t| mesh.tris[t as usize])
+                    .collect();
+                let Ok(cycles) = crate::stage5_topology::patch_boundary_cycle(part, mesh) else {
+                    why = Some("face-part-boundary".into());
+                    break;
+                };
+                let mut used = BTreeSet::new();
+                let mut part_cycles: Vec<Vec<u32>> = Vec::with_capacity(cycles.len());
+                let mut short_cycle = false;
+                for c in &cycles {
+                    let sc = split_cycle_with_hairpin_cancel(c, p_ops, &splits, &mut used);
+                    if sc.is_empty() {
+                        continue;
+                    }
+                    if sc.len() < 3 {
+                        short_cycle = true;
+                        break;
+                    }
+                    part_cycles.push(sc);
+                }
+                if short_cycle {
+                    why = Some("split-cycle<3".into());
+                    break;
+                }
+                // A face is updated for what the patch is: an intersection
+                // edge on its boundary, a split boundary edge, or a
+                // degenerate triangle at a relocated vertex.
+                let part_isect = cycles.iter().flatten().any(|&(s, e)| is_isect(key(s, e)));
+                let part_degen =
+                    !moved.is_empty() && part_old.iter().copied().any(&is_moved_degen_tri);
+                if !part_isect && used.is_empty() && !part_degen {
+                    continue;
+                }
+                let face = match part.attribution.input {
+                    crate::brep::InputId::A => a,
+                    crate::brep::InputId::B => b,
+                }
+                .faces()
+                .get(part.attribution.face as usize);
+                let Some(face) = face else {
+                    why = Some("face-part-surface".into());
+                    break;
+                };
+                if part_cycles.is_empty() {
+                    why = Some("no-cycles".into());
+                    break;
+                }
+                let part_patch = SplicePatch {
+                    cycles: part_cycles,
+                    tris: part.tri_indices.clone(),
+                    surface: face.surface,
+                };
+                match rebuild_patch_update(mesh, pi, &part_patch, chord_band, &BTreeSet::new()) {
+                    Ok(plan) => {
+                        let want_bd = if used.is_empty() {
+                            directed_boundary(&part_old)
+                        } else {
+                            expected_boundary_after_splits(&part_old, p_ops, &splits)
+                        };
+                        if let Some(w) = plan_refusal(&plan, &want_bd) {
+                            why = Some(w.into());
+                            cdt_bd_refused += 1;
+                            break;
+                        }
+                        gone.extend(part.tri_indices.iter().copied());
+                        rebuilds.push(plan);
+                        used_all.extend(used);
+                    }
+                    Err(ConstructError::Cdt {
+                        error: CdtError::TriangulationFailed,
+                        ..
+                    }) => {
+                        why = Some("cdt-crossing".into());
+                        cdt_crossing_refused += 1;
+                        cdt_crossing_failed = true;
+                        break;
+                    }
+                    Err(e) => {
+                        why = Some(match &e {
+                            ConstructError::ChordDegradation { old_max, new_max, .. } => format!(
+                                "other:ChordDegradation budget={old_max:.3e} new={new_max:.3e} d_eps={chord_band:?}"
+                            ),
+                            _ => format!("other:{}", format!("{e:?}").replace(' ', "")),
+                        });
+                        cdt_other_refused += 1;
+                        break;
+                    }
+                }
+            }
+            if census_on {
+                log_update_census(&format!(
+                    "FACE_PARTS patch={pi} surface={} faces={} rebuilt={} refusal={}",
+                    surface_kind_name(&info.inherited),
+                    parts.len(),
+                    rebuilds.len(),
+                    why.as_deref().unwrap_or("-")
+                ));
+            }
+            match why {
+                Some(w) => refusal = format!("face-part:{w}"),
+                None if rebuilds.is_empty() => refusal = "face-part:none-intersected".into(),
+                None => {
+                    if !used_all.is_empty() {
+                        fig11a_cdt_patches += 1;
+                    }
+                    let post_tris: Vec<[u32; 3]> = p
+                        .tri_indices
+                        .iter()
+                        .filter(|t| !gone.contains(t))
+                        .map(|&t| mesh.tris[t as usize])
+                        .chain(rebuilds.iter().flat_map(|r| r.new_tris.iter().copied()))
+                        .collect();
+                    patch_req_splits[pi].extend(used_all);
+                    patch_plans[pi] = Some((rebuilds, post_tris));
                 }
             }
         }
@@ -6390,6 +6559,93 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    /// A patch `merge_same_plane_patches` made of two input faces on one
+    /// plane (B:0 and B:1, the base of a pyramid whose sides are A's) is
+    /// updated one face at a time, each part on its own surface
+    /// (`refs/text/yang2025_hybrid_boolean.txt:559-560`), where the update
+    /// refused it whole as a mixed attribution.
+    #[test]
+    fn a_patch_of_two_faces_on_one_plane_is_updated_face_by_face() {
+        use crate::brep::{InputId, TriangleAttribution, TriangleSideLabelMap};
+        let brep_a = make_distinct_planes_brep(&[
+            [0.0, -1.0, 0.5],
+            [1.0, 0.0, 0.5],
+            [0.0, 1.0, 0.5],
+            [-1.0, 0.0, 0.5],
+        ]);
+        let brep_b = make_distinct_planes_brep(&[[0.0, 0.0, -1.0], [0.0, 0.0, -1.0]]);
+        let mut mesh = Mesh::new(
+            vec![
+                Point3::new(0.0, 0.0, 0.0),
+                Point3::new(1.0, 0.0, 0.0),
+                Point3::new(1.0, 1.0, 0.0),
+                Point3::new(0.0, 1.0, 0.0),
+                Point3::new(0.5, 0.5, 1.0),
+            ],
+            vec![
+                [0, 2, 1],
+                [0, 3, 2],
+                [0, 1, 4],
+                [1, 2, 4],
+                [2, 3, 4],
+                [3, 0, 4],
+            ],
+        );
+        let at = |input, face| Some(TriangleAttribution { input, face });
+        let mut attr = TriangleAttributionMap {
+            attributions: vec![
+                at(InputId::B, 0),
+                at(InputId::B, 1),
+                at(InputId::A, 0),
+                at(InputId::A, 1),
+                at(InputId::A, 2),
+                at(InputId::A, 3),
+            ],
+        };
+        let mut side_labels = TriangleSideLabelMap {
+            labels: vec![Default::default(); 6],
+        };
+        let adjacency = crate::stage5_topology::triangle_adjacency(&mesh);
+        let merged = crate::stage4_correct::merge_same_plane_patches(
+            crate::stage5_topology::flood_fill_patches_with_side_labels(
+                &mesh, &attr, None, &adjacency,
+            ),
+            &adjacency,
+            &brep_a,
+            &brep_b,
+        );
+        assert_eq!(merged.len(), 5, "the base is one patch of two faces");
+
+        let applied = update_patches_ex(
+            &mut mesh,
+            &mut attr,
+            &mut side_labels,
+            &brep_a,
+            &brep_b,
+            false,
+            &std::collections::HashSet::new(),
+            None,
+        );
+        assert_eq!(applied, 6, "four sides and the two faces of the base");
+        let base_faces: BTreeSet<u32> = attr
+            .attributions
+            .iter()
+            .flatten()
+            .filter(|t| t.input == InputId::B)
+            .map(|t| t.face)
+            .collect();
+        assert_eq!(
+            base_faces,
+            BTreeSet::from([0, 1]),
+            "each part keeps its face"
+        );
+        assert_eq!(
+            directed_boundary(&mesh.tris),
+            vec![],
+            "the shell stays closed"
+        );
     }
 
     /// Pin for I3b customer `R0063` (`specs/yang_442_classify_after_update.md` §3(d)):

@@ -1824,3 +1824,55 @@ changing status, four of F0072's five lines differing in `hash` (one in
 moving.
 
 **Gates of the landing:** yang-rs 1,544 passed (3 new); WASM rebuilt; rewrite tier green (3,602 passed); always-on harness 689 passed.
+
+### 8.27 A patch of several input faces, updated one face at a time (2026-12-01)
+
+The update's refusal classes after §8.26 (census of 51cf8aef, §8.24): the
+next is the mixed attribution, 22 patch updates in 13 corpus cases (C0044,
+C0048, F0073, F0075, R0015, R0021, R0026, R0059, R0063, R0072, R0079,
+R0081, R0086). Each is a patch `merge_same_plane_patches` made of two to
+five input faces: edge-adjacent faces on one plane with one orientation (20)
+or coaxial cylinders of one radius and sense (2, N111). The update refused
+such a patch whole, because its replacement triangles would have no one
+face to inherit.
+
+**The paper.** §4.4.1 updates the meshes `M_A` and `M_B`, whose patches are
+the discretizations of their surfaces (Fig. 11: "two adjacent surfaces from
+one B-Rep model", `:556-558`), and "the generated trimmed meshes are still
+bijective to their corresponding surfaces" (`:559-560`). The update is made
+per face; joining two faces into one output face is §4.4.2's segmentation
+(`:586-588`), after it.
+
+**Built.** For a patch whose triangles carry more than one attribution, the
+update reads the patch's parts as the flood fill finds them (one per input
+face), and for each part its own boundary cycles, the Fig. 11(a) splits
+applied with the hairpin cancel as for any patch. A part with an
+intersection edge on its boundary, a split boundary edge, or a degenerate
+triangle at a relocated vertex is rebuilt on its own face's surface
+(`rebuild_patch_update`); the line between two parts is a boundary edge of
+both, so each rebuild keeps it. Every rebuilt part is held to the checks of
+a whole patch (its boundary after the splits, no degenerate triangle at a
+relocated vertex). The patch is taken when every such part is rebuilt: one
+plan per part, so each new triangle inherits its part's face; a refused part
+refuses the patch, recorded as `face-part:<refusal>`. The coupled-component
+check reads the parts' plans as it reads a patch's.
+
+**Measured** (`YANG_441_UPDATE_CENSUS`, every run of every corpus case). The
+22 mixed attributions are gone: 20 patches rebuild (one to four parts each;
+a part with no intersection edge is left as it is), and the two cylinder
+merges (C0044, C0048) are refused on the d(T) budget in their parts (N106).
+Corpus 360C / 0W / 9E / 5EE / 0T, R0086's detail string the one difference
+(where its on-surface witnesses lie); rotation sweep 1,385 OK / 103 ERR /
+8 DIFF, no line changing status, four R0079 lines and five R0086 lines
+differing in `hash` (volumes identical); seed 6 189C / 9E / 2T, no
+document's category or signature moving. The other eleven cases' results
+and sweep hashes are unchanged (why their rebuilt parts emit the same body
+was not read).
+
+**Not changed.** `merge_same_plane_patches` still joins the parts into one
+patch for Phase A and for emission (audit 4.4-21, unledgered planar half;
+N111 for cylinders): the update now works under it, per face.
+
+**Pin:** `stage4_construct::tests::a_patch_of_two_faces_on_one_plane_is_updated_face_by_face`.
+
+**Gates of the landing:** yang-rs 1,545 passed (1 new); WASM rebuilt; rewrite tier green (3,603 passed); always-on harness 689 passed.
