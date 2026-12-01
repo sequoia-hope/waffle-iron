@@ -2216,9 +2216,14 @@ mod tests {
             verts.push(CadPoint2::new(-0.005, (f64::from(k) + 0.5) / f64::from(n)));
         }
         let interior: Vec<u32> = (interior_first..verts.len() as u32).collect();
-        let tris =
-            cdt_with_interior_constraints(&verts, &[0, 1, 2, 3], &[hole.clone()], &interior, &[])
-                .unwrap();
+        let tris = cdt_with_interior_constraints(
+            &verts,
+            &[0, 1, 2, 3],
+            std::slice::from_ref(&hole),
+            &interior,
+            &[],
+        )
+        .unwrap();
         for w in 0..hole.len() {
             let (a, b) = (hole[w], hole[(w + 1) % hole.len()]);
             assert!(edge_present(&tris, a, b), "hole edge ({a}, {b})");
