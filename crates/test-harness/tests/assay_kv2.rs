@@ -1617,13 +1617,17 @@ fn smoke_corpus_boundary_categories() {
         // four-way subdivision) now certifies both shells clear and kernel-v2
         // answers with set algebra on whole shells — the hollow ball and the
         // box with a spherical cavity were the same STOP.
-        ("P0028", Category::SupportedCorrect),
+        // P0028 is NOT pinned here since 2026-11-30: 78.0 s release on the dev
+        // box (0.6 s before the §4.3.4 refinement was wired, 5777b0b7) — see
+        // the note on the five refined-circle pins at the end of this list.
         // P0029 → ERROR 2026-10-16: the §4.5.2 loop's ceiling is LOUD (user
         // sign-off, ledger N66) — its natural RelocationCrossedCarrierVertex STOP, no longer masked by a refined body with failures.
         // P0029 → CORRECT 2026-10-22 (ledger N97): that STOP was the cone ∩
         // plane relocation sliding along its generator past a carrier vertex;
         // §4.3.2's closest-point step does not.
-        ("P0029", Category::SupportedCorrect),
+        // P0029 is NOT pinned here since 2026-11-30: 78.8 s release on the dev
+        // box (15.0 s before the §4.3.4 refinement was wired, 5777b0b7) — see
+        // the note on the five refined-circle pins at the end of this list.
         ("P0030", Category::SupportedCorrect),
         // P0031 / P0032: `SelfIntersectingBooleanOutput` at kernel-v2's output
         // gate, on two different SURFACE PAIRS. P0031 is FaceId(32) CYLINDER ×
@@ -1649,7 +1653,9 @@ fn smoke_corpus_boundary_categories() {
         // name, arcs included (the chained operand's strip); rung 1 clears
         // both fires. Volume pinned: 2e8-sample Monte-Carlo over the exact
         // membership, 3312.71 ± 0.40.
-        ("P0031", Category::SupportedCorrect),
+        // P0031 is NOT pinned here since 2026-11-30: 71.1 s release on the dev
+        // box (2.0 s before the §4.3.4 refinement was wired, 5777b0b7) — see
+        // the note on the five refined-circle pins at the end of this list.
         // P0032 CONVERTED 2026-10-10 (M5 torus arm increment 3, spec
         // `m5_surface_pair_curve.md` "Torus × plane"): the 266° revolve's
         // torus tube crosses the pentagon prism's end cap, and the cap∩torus
@@ -1982,8 +1988,28 @@ fn smoke_corpus_boundary_categories() {
         // are CORRECT; rounding left a 2.1e-4 graze past a prism ridge.
         // CONVERTED 2026-10-25 (N67 amendment): the graze resolves at the
         // raised ceiling, ×16.
-        ("P0061", Category::SupportedCorrect),
-        ("P0062", Category::SupportedCorrect),
+        // P0061 is NOT pinned here since 2026-11-30: 222.8 s release on the dev
+        // box (9.6 s before the §4.3.4 refinement was wired, 5777b0b7) — see
+        // the note on the five refined-circle pins at the end of this list.
+        // P0062 is NOT pinned here since 2026-11-30: 105.7 s release on the dev
+        // box (5.5 s before the §4.3.4 refinement was wired, 5777b0b7) — see
+        // the note on the five refined-circle pins at the end of this list.
+        // The five refined-circle pins (P0028, P0029, P0031, P0061, P0062)
+        // are deliberately NOT pinned here since 2026-11-30, the R0044 /
+        // F0082 disposition. Yang §4.3.4 is made in Stage 4 since 5777b0b7:
+        // every circle of an intersection takes the paper's points
+        // (`l < d_p·10³`, about 12,000 on a radius of 1 m), and the patch CDT
+        // is quadratic in them. These cases hold metre-scale circles and went
+        // from 0.6–15 s to 71–223 s release on the dev box, past this gate's
+        // rule that a pin is cheap (≈ ≤ 60 s). P0061 turned the CI "Rust
+        // tests" job red at `P0061: expected SUPPORTED_CORRECT, got TIMEOUT —
+        // timeout after 300s CPU` (runs 46428375392, 46429587380,
+        // 46431394600; it passed on 5777b0b7 and 51cf8aef by margin). Each
+        // stays CORRECT and pinned where a case of that cost belongs: the
+        // committed corpus snapshot (`app/tests/cases/assay/results.json`,
+        // the `full_corpus_categorized` run). They come back here when the
+        // patch CDT's cost is recovered
+        // (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.21, §8.25).
     ];
     // Per-case CPU budget, expressed in RELEASE-equivalent seconds and scaled
     // for debug. `scripts/test.sh` runs test-harness WITHOUT `--release`, and
