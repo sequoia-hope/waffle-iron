@@ -695,6 +695,27 @@ selector `stage4_fold_risk.rs` and the construct/merge alternation are gone
   status moving, R0079 and R0086 lines differing in `hash`; seed 6 no
   document moving. The merge itself, which emits the parts as one face, is
   untouched (audit 4.4-21; N111).
+- **A boundary that passes one chart point more than once: built, NOT
+  wired (2026-12-03, spec `specs/yang_f2_fig11b_cdt_input_merge.md`
+  §8.28).** The update's five `DuplicateVertex` refusals on the corpus
+  (F0055 ×2, C0056, P0040 ×2) are one situation: a plane patch whose cycle
+  passes one point twice — one mesh vertex (P0040), the two per-sheet
+  copies of a pinch point (C0056, F0055's top face), or a line pinch run
+  down on one copy of its vertices and back on the other (F0055's side
+  face). The CDT's input is points and constrained edges of the parameter
+  domain (`:556-561`), so the point is one point of it:
+  `stage4_patch_chart::weld_passes` reads the passes as one polygon vertex
+  and cuts a hole that touches the outer loop out of it, and
+  `DomainChart::pass_corners` gives each triangle corner there the vertex
+  of its own sector. `PASSES_WIRED = false`: production charts are
+  unchanged and the five refusals stand, silent as before. Wired, P0040
+  stays CORRECT (its polygon crosses itself; the refusal becomes a recorded
+  T3 site) and two cases stop loudly on what the rebuilt patch uncovers —
+  C0056 on a rim sampled at d_ε that the §4.3.4-refined tangent circle
+  crosses (no §4.5.2 density uncrosses them), F0055 on the path after any
+  applied update, which leaves a 0.083-long piece of the circle beside a
+  point where it touches an operand edge (the same stop with the weld off
+  and the applied flag forced). Both are answered before the wire-up.
 - **Measured** (one release binary, the corpus unmoved and under four rigid
   motions, 1,870 builds; counts are census lines, one per cycle and update
   call). 32 seeded (F0064 15, F0067 5, P0027 5, R0050 1, R0070 6). 48 found

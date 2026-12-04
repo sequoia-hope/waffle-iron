@@ -22,6 +22,14 @@ use crate::Surface;
 use cad_primitives::{Point2, Point3};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+/// Whether the §4.4.1 update reads a chart point its cycles pass more than
+/// once as one point of the polygon ([`weld_passes`]). NOT WIRED: built and
+/// pinned, and measured on its three corpus customers
+/// (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.28) — two of them then stop
+/// loudly on what the rebuilt patch uncovers, and both stops are answered
+/// first.
+pub(crate) const PASSES_WIRED: bool = false;
+
 /// A degenerate edge is split into pieces no wider than this in u — the
 /// angular span the analytic Bézier nets are split to (F5a §3).
 const MAX_DEGENERATE_PIECE: f64 = std::f64::consts::FRAC_PI_2;
@@ -81,6 +89,28 @@ pub(crate) enum DomainRefusal {
     Polygon,
     /// A replaced triangle's d(T) could not be certified.
     Certify,
+    /// A cycle edge joins two vertices at one chart point.
+    ZeroEdge,
+    /// The cycles pass one chart point more than once and fit no polygon
+    /// there: what is left of the outer loop once the holes touching it are
+    /// cut out is no closed walk round an area, or the triangles round the
+    /// point do not lie in sectors with one vertex each.
+    Passes,
+}
+
+/// One pass of a boundary cycle through a chart point the cycles pass more
+/// than once: the cycle arrives along one edge and leaves along another, on
+/// the vertex `vert` — the passes of one point may be one mesh vertex (a
+/// patch touching itself there) or one copy per sheet of a pinch. The
+/// patch's triangles at the point lie in sectors, each counter-clockwise in
+/// the chart from a constrained edge round to the next: `first` is the far
+/// end of the edge of this pass a sector starts at, `last` that of the edge a
+/// sector ends at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Pass {
+    pub first: u32,
+    pub last: u32,
+    pub vert: ChartVert,
 }
 
 /// A chart-polygon vertex: an existing mesh vertex, or the `k`-th new one.
@@ -123,9 +153,99 @@ pub(crate) struct DomainChart {
     /// of them along an axis the surface curves in, the smaller of the two
     /// where it curves in both. Zero on a surface that curves in neither.
     pub old_arc_span: f64,
+    /// The chart points the cycles pass more than once, each with its
+    /// passes. Such a point is ONE vertex of the polygon, which its loops
+    /// share or pass again.
+    pub passes: BTreeMap<u32, Vec<Pass>>,
 }
 
 impl DomainChart {
+    /// The vertex of each triangle corner that sits on a point the cycles
+    /// pass more than once: `(triangle, corner) → vertex`. `tris` index the
+    /// chart polygon's vertices and are counter-clockwise in the chart (the
+    /// CDT's output). Every other corner is `back` of its index.
+    ///
+    /// A corner is given the vertex of the sector its triangle lies in: the
+    /// triangles round the point from one constrained edge to the next. The
+    /// pass that leaves along the first edge and the pass that arrives along
+    /// the last are on one vertex, or the patch is refused.
+    pub(crate) fn pass_corners(
+        &self,
+        tris: &[[u32; 3]],
+    ) -> Result<BTreeMap<(usize, usize), ChartVert>, DomainRefusal> {
+        let mut out = BTreeMap::new();
+        if self.passes.is_empty() {
+            return Ok(out);
+        }
+        let key = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
+        let mut walls: BTreeSet<(u32, u32)> = BTreeSet::new();
+        for lp in std::iter::once(&self.polygon.boundary).chain(&self.polygon.holes) {
+            let n = lp.len();
+            for i in 0..n {
+                let (a, b) = (lp[i], lp[(i + 1) % n]);
+                if self.passes.contains_key(&a) || self.passes.contains_key(&b) {
+                    walls.insert(key(a, b));
+                }
+            }
+        }
+        // Per point: the triangles round it, by the corner that follows it.
+        let mut fans: BTreeMap<u32, BTreeMap<u32, (usize, usize, u32)>> = BTreeMap::new();
+        for (ti, t) in tris.iter().enumerate() {
+            for k in 0..3 {
+                if self.passes.contains_key(&t[k]) {
+                    let (x, y) = (t[(k + 1) % 3], t[(k + 2) % 3]);
+                    if fans
+                        .entry(t[k])
+                        .or_default()
+                        .insert(x, (ti, k, y))
+                        .is_some()
+                    {
+                        return Err(DomainRefusal::Passes);
+                    }
+                }
+            }
+        }
+        for (&p, passes) in &self.passes {
+            let Some(fan) = fans.get(&p) else {
+                continue;
+            };
+            let mut taken = 0usize;
+            for (&a, _) in fan.iter().filter(|(&x, _)| walls.contains(&key(p, x))) {
+                let mut sector: Vec<(usize, usize)> = Vec::new();
+                let mut at = a;
+                let b = loop {
+                    let &(ti, k, y) = fan.get(&at).ok_or(DomainRefusal::Passes)?;
+                    sector.push((ti, k));
+                    if sector.len() > fan.len() {
+                        return Err(DomainRefusal::Passes);
+                    }
+                    if walls.contains(&key(p, y)) {
+                        break y;
+                    }
+                    at = y;
+                };
+                let mut from = passes.iter().filter(|q| q.first == a);
+                let mut to = passes.iter().filter(|q| q.last == b);
+                let (Some(from), None, Some(to), None) =
+                    (from.next(), from.next(), to.next(), to.next())
+                else {
+                    return Err(DomainRefusal::Passes);
+                };
+                if from.vert != to.vert {
+                    return Err(DomainRefusal::Passes);
+                }
+                taken += sector.len();
+                for c in sector {
+                    out.insert(c, from.vert);
+                }
+            }
+            if taken != fan.len() {
+                return Err(DomainRefusal::Passes);
+            }
+        }
+        Ok(out)
+    }
+
     /// The copy of `q` (whole periods away on each periodic axis) inside the
     /// chart polygon and outside its holes.
     pub(crate) fn place(&self, q: Uv) -> Option<Uv> {
@@ -634,9 +754,145 @@ fn place_holes(
     Ok(holes)
 }
 
+/// The polygon of cycles that pass one chart point more than once.
+///
+/// The CDT's input is the points and constrained edges of the trimmed patch
+/// in the parameter domain (`refs/text/yang2025_hybrid_boolean.txt:556-561`),
+/// and a point of the domain is one point of it however often the boundary
+/// passes there: two parts of a patch meeting at a vertex, a hole tangent to
+/// the outer loop, a line pinch through the patch with one copy of the line
+/// per sheet. Chart vertices at one position are read as the first of them,
+/// so a loop may pass a vertex again and run along an edge both ways. The
+/// CDT finds the outside of the outer loop from the hull, which does not
+/// reach a hole that touches the loop: a part of the outer loop that turns
+/// the other way between two passes of a point is cut out as a hole. The
+/// passes are recorded so that each triangle corner at such a point is given
+/// its own vertex ([`DomainChart::pass_corners`]).
+///
+/// `outer` is counter-clockwise. Returns the loops unchanged, with no pass,
+/// when no two loop vertices share a position.
+#[allow(clippy::type_complexity)]
+fn weld_passes(
+    b: &Builder,
+    outer: Vec<u32>,
+    holes: Vec<Vec<u32>>,
+) -> Result<(Vec<u32>, Vec<Vec<u32>>, BTreeMap<u32, Vec<Pass>>), DomainRefusal> {
+    // `+ 0.0` reads -0.0 as 0.0, the way the triangulation compares.
+    let at = |i: u32| {
+        let p = b.pts[i as usize];
+        [(p.x() + 0.0).to_bits(), (p.y() + 0.0).to_bits()]
+    };
+    let mut first_at: BTreeMap<[u64; 2], u32> = BTreeMap::new();
+    let mut canon: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut shared: BTreeSet<u32> = BTreeSet::new();
+    for &i in outer.iter().chain(holes.iter().flatten()) {
+        let c = *first_at.entry(at(i)).or_insert(i);
+        if canon.insert(i, c).is_some() || c != i {
+            shared.insert(c);
+        }
+    }
+    if shared.is_empty() {
+        return Ok((outer, holes, BTreeMap::new()));
+    }
+    // A copy on a degenerate edge shares no point: left to the CDT's refusal.
+    if canon
+        .iter()
+        .any(|(&i, c)| shared.contains(c) && b.deg[i as usize])
+    {
+        return Ok((outer, holes, BTreeMap::new()));
+    }
+
+    let mut passes: BTreeMap<u32, Vec<Pass>> = BTreeMap::new();
+    let mut new_outer: Vec<u32> = Vec::new();
+    let mut new_holes: Vec<Vec<u32>> = Vec::new();
+    for (li, lp) in std::iter::once(&outer).chain(holes.iter()).enumerate() {
+        let is_outer = li == 0;
+        let area = b.area2(lp);
+        if area == 0.0 || !area.is_finite() {
+            return Err(DomainRefusal::Polygon);
+        }
+        // The patch lies to the left of the outer loop, and to the left of a
+        // hole walked clockwise.
+        let left = is_outer || area < 0.0;
+        let n = lp.len();
+        let welded: Vec<u32> = lp.iter().map(|i| canon[i]).collect();
+        for k in 0..n {
+            let (prev, c, next) = (welded[(k + n - 1) % n], welded[k], welded[(k + 1) % n]);
+            if next == c {
+                return Err(DomainRefusal::ZeroEdge);
+            }
+            if shared.contains(&c) {
+                let (first, last) = if left { (next, prev) } else { (prev, next) };
+                passes.entry(c).or_default().push(Pass {
+                    first,
+                    last,
+                    vert: b.back[lp[k] as usize],
+                });
+            }
+        }
+        if !is_outer {
+            // A hole is taken out by parity, which a loop passing a point
+            // again keeps.
+            new_holes.push(welded);
+            continue;
+        }
+        // The outer loop, cut at each point it passes again into parts (the
+        // edges between two passes of the point, parts cut earlier left
+        // out). A part that turns clockwise is a hole touching the loop; the
+        // others — a part turning with the loop, a line run out along and
+        // back — stay in it, in the loop's order.
+        let mut part_of: Vec<usize> = vec![usize::MAX; n];
+        let mut clockwise: Vec<bool> = Vec::new();
+        let mut stack: Vec<usize> = Vec::with_capacity(n);
+        let mut on_stack: BTreeMap<u32, usize> = BTreeMap::new();
+        let mut close = |ks: &[usize], clockwise: &mut Vec<bool>, holes: &mut Vec<Vec<u32>>| {
+            let part: Vec<u32> = ks.iter().map(|&k| welded[k]).collect();
+            let is_hole = b.area2(&part) < 0.0;
+            for &k in ks {
+                part_of[k] = clockwise.len();
+            }
+            clockwise.push(is_hole);
+            if is_hole {
+                holes.push(part);
+            }
+        };
+        for (k, &c) in welded.iter().enumerate() {
+            if shared.contains(&c) {
+                if let Some(&from) = on_stack.get(&c) {
+                    let ks: Vec<usize> = stack.drain(from..).collect();
+                    for &j in &ks[1..] {
+                        on_stack.remove(&welded[j]);
+                    }
+                    close(&ks, &mut clockwise, &mut new_holes);
+                } else {
+                    on_stack.insert(c, stack.len());
+                }
+            }
+            stack.push(k);
+        }
+        close(&stack, &mut clockwise, &mut new_holes);
+        let kept: Vec<usize> = (0..n).filter(|&k| !clockwise[part_of[k]]).collect();
+        // What is left is one closed walk: each edge kept ends where the
+        // next begins.
+        let m = kept.len();
+        if (0..m).any(|i| welded[(kept[i] + 1) % n] != welded[kept[(i + 1) % m]]) {
+            return Err(DomainRefusal::Passes);
+        }
+        new_outer = kept.iter().map(|&k| welded[k]).collect();
+        let a = b.area2(&new_outer);
+        if m < 3 || a.is_nan() || a <= 0.0 {
+            return Err(DomainRefusal::Passes);
+        }
+    }
+    Ok((new_outer, new_holes, passes))
+}
+
 /// Chart the patch with boundary `cycles` and triangles `old` (mesh indices)
 /// on `surface`'s parameter domain. `excluded` interiors are not carried.
-/// `d_eps` caps the d(T) budget (`min(old max, d_ε)`).
+/// `d_eps` caps the d(T) budget (`min(old max, d_ε)`). With
+/// `one_point_passes` a chart point the cycles pass more than once is one
+/// point of the polygon ([`weld_passes`]); without, each pass is a vertex of
+/// its own and the CDT refuses the two at one position.
 pub(crate) fn domain_chart(
     surface: &Surface,
     verts: &[Point3],
@@ -644,6 +900,7 @@ pub(crate) fn domain_chart(
     old: &[[u32; 3]],
     excluded: &BTreeSet<u32>,
     d_eps: Option<f64>,
+    one_point_passes: bool,
 ) -> Result<DomainChart, DomainRefusal> {
     if surface.validate().is_err() {
         return Err(DomainRefusal::Inverse);
@@ -1071,6 +1328,12 @@ pub(crate) fn domain_chart(
         }
     };
 
+    let (outer, holes, passes) = if one_point_passes {
+        weld_passes(&b, outer, holes)?
+    } else {
+        (outer, holes, BTreeMap::new())
+    };
+
     // The remaining interior vertices, carried on the copy inside the
     // polygon. One inside on no copy has been relocated past the curve: it is
     // removed, the extreme case of §4.4.1's "remove a mesh vertex if it is
@@ -1145,6 +1408,7 @@ pub(crate) fn domain_chart(
         removed_outside,
         period: ctx.period,
         old_arc_span,
+        passes,
     })
 }
 
@@ -1287,6 +1551,7 @@ mod tests {
             &mesh.tris,
             &BTreeSet::new(),
             None,
+            false,
         )
     }
 
@@ -1547,7 +1812,15 @@ mod tests {
         m.tris.push([a, c, 5 * 3]);
         m.tris.push([a, c, 5 * 4 + 4]);
         assert!(matches!(
-            domain_chart(&torus(), &m.verts, &cycles, &m.tris, &BTreeSet::new(), None),
+            domain_chart(
+                &torus(),
+                &m.verts,
+                &cycles,
+                &m.tris,
+                &BTreeSet::new(),
+                None,
+                false
+            ),
             Err(DomainRefusal::NotManifold)
         ));
     }
@@ -1618,6 +1891,244 @@ mod tests {
         // ... and the update takes it on the domain chart.
         let plan = rebuild_patch_update(&m, 0, &p, None, &BTreeSet::new()).expect("rebuilt");
         assert!(plan_keeps_boundary(&m.tris, &plan.new_tris));
+    }
+
+    fn plane() -> Surface {
+        Surface::Plane {
+            normal: z(),
+            d: 0.0,
+        }
+    }
+
+    fn flat(pts: &[(f64, f64)], tris: &[[u32; 3]]) -> Mesh {
+        Mesh {
+            verts: pts.iter().map(|&(x, y)| Point3::new(x, y, 0.0)).collect(),
+            tris: tris.to_vec(),
+        }
+    }
+
+    /// The plane patch `mesh` with the given boundary cycles, rebuilt: its
+    /// directed boundary is kept edge for edge, so every corner at a point
+    /// the cycles pass twice is on the vertex of its own pass.
+    fn rebuild_passes(mesh: &Mesh, cycles: Vec<Vec<u32>>) -> crate::stage4_construct::PatchRebuild {
+        let p = SplicePatch {
+            cycles,
+            tris: (0..mesh.tris.len() as u32).collect(),
+            surface: plane(),
+        };
+        // Not wired: the update's own entry still refuses the patch.
+        assert!(matches!(
+            rebuild_patch_domain(mesh, 0, &p, None, &BTreeSet::new()),
+            Err(ConstructError::Cdt {
+                error: cherchi_rs::CdtError::DuplicateVertex,
+                ..
+            })
+        ));
+        let plan = crate::stage4_construct::rebuild_patch_domain_one_point(mesh, 0, &p)
+            .unwrap_or_else(|e| panic!("domain rebuild refused: {e:?}"));
+        assert!(
+            plan_keeps_boundary(&mesh.tris, &plan.new_tris),
+            "boundary changed: old {:?} new {:?}",
+            directed_boundary(&mesh.tris),
+            directed_boundary(&plan.new_tris)
+        );
+        let area: f64 = plan
+            .new_tris
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|v| mesh.verts[v as usize].as_array());
+                let n = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+                assert!(n > 0.0, "triangle {t:?} faces down or has no area");
+                0.5 * n
+            })
+            .sum();
+        let old_area: f64 = mesh
+            .tris
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|v| mesh.verts[v as usize].as_array());
+                0.5 * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+            })
+            .sum();
+        assert!(
+            (area - old_area).abs() < 1e-12,
+            "area {area} for {old_area}"
+        );
+        assert!(plan.new_verts.is_empty());
+        plan
+    }
+
+    /// A square with a triangular hole that has a corner on the square's
+    /// corner. `copy` gives the wedge on the far side of the hole its own
+    /// vertex at that corner.
+    fn square_with_a_corner_hole(copy: bool) -> (Mesh, Vec<Vec<u32>>) {
+        let c = if copy { 6 } else { 0 };
+        let mut pts = vec![
+            (0.0, 0.0),
+            (4.0, 0.0),
+            (4.0, 4.0),
+            (0.0, 4.0),
+            (2.0, 1.0),
+            (1.0, 2.0),
+        ];
+        if copy {
+            pts.push((0.0, 0.0));
+        }
+        let m = flat(
+            &pts,
+            &[[0, 1, 4], [1, 2, 4], [4, 2, 5], [5, 2, 3], [c, 5, 3]],
+        );
+        (m, vec![vec![0, 1, 2, 3, c, 5, 4]])
+    }
+
+    #[test]
+    fn a_boundary_through_one_vertex_twice_is_one_point_of_the_polygon() {
+        // P0040: the cycle passes vertex 0 twice, the hole touching the outer
+        // loop there.
+        let (m, cycles) = square_with_a_corner_hole(false);
+        let c = domain_chart(
+            &plane(),
+            &m.verts,
+            &cycles,
+            &m.tris,
+            &BTreeSet::new(),
+            None,
+            true,
+        )
+        .expect("charts");
+        assert_eq!(c.polygon.boundary.len(), 4);
+        assert_eq!(c.polygon.holes.len(), 1);
+        assert_eq!(c.polygon.holes[0].len(), 3);
+        assert_eq!(c.passes.len(), 1);
+        assert!(c.polygon.holes[0].contains(&c.polygon.boundary[0]));
+        rebuild_passes(&m, cycles);
+    }
+
+    #[test]
+    fn a_tangent_hole_keeps_one_vertex_per_sheet_at_the_tangent_point() {
+        // C0056: the same polygon, the two wedges at the shared point on two
+        // mesh vertices (one per sheet of the pinch).
+        let (m, cycles) = square_with_a_corner_hole(true);
+        let plan = rebuild_passes(&m, cycles);
+        let with = |v: u32| -> Vec<[u32; 3]> {
+            plan.new_tris
+                .iter()
+                .copied()
+                .filter(|t| t.contains(&v))
+                .collect()
+        };
+        // Vertex 0 holds the wedge below the hole, vertex 6 the one above.
+        assert!(with(0).iter().all(|t| t.contains(&1) || t.contains(&4)));
+        assert!(with(6).iter().all(|t| t.contains(&3) || t.contains(&5)));
+        assert!(!with(0).is_empty() && !with(6).is_empty());
+    }
+
+    #[test]
+    fn a_line_pinch_through_a_patch_is_a_constrained_edge_with_a_copy_per_side() {
+        // F0055: the boundary runs from the top edge down a line to its tip
+        // and back, on its own copies of the line's vertices on each side.
+        let m = flat(
+            &[
+                (0.0, 0.0),
+                (4.0, 0.0),
+                (4.0, 4.0),
+                (0.0, 4.0),
+                (2.0, 4.0), // 4, 5: the line's end on the top edge
+                (2.0, 4.0),
+                (2.0, 3.0), // 6, 7: a point of the line
+                (2.0, 3.0),
+                (2.0, 2.0), // 8: the tip, one vertex
+            ],
+            &[
+                [0, 1, 8],
+                [1, 2, 6],
+                [2, 4, 6],
+                [1, 6, 8],
+                [0, 8, 7],
+                [0, 7, 3],
+                [7, 5, 3],
+            ],
+        );
+        let cycles = vec![vec![0, 1, 2, 4, 6, 8, 7, 5, 3]];
+        let c = domain_chart(
+            &plane(),
+            &m.verts,
+            &cycles,
+            &m.tris,
+            &BTreeSet::new(),
+            None,
+            true,
+        )
+        .expect("charts");
+        // The loop runs along the line both ways, on one vertex a point.
+        assert_eq!(c.polygon.boundary.len(), 9);
+        assert_eq!(c.polygon.boundary.iter().collect::<BTreeSet<_>>().len(), 7);
+        assert!(c.polygon.holes.is_empty());
+        assert_eq!(c.passes.len(), 2);
+        let plan = rebuild_passes(&m, cycles);
+        // Each side of the line is on its own copies.
+        for t in &plan.new_tris {
+            let right = t.contains(&4) || t.contains(&6);
+            let left = t.contains(&5) || t.contains(&7);
+            assert!(!(right && left), "triangle {t:?} spans the line");
+        }
+    }
+
+    #[test]
+    fn two_parts_meeting_at_a_point_stay_one_loop() {
+        // A figure of eight, both parts turning the same way: neither is a
+        // hole of the other, and the loop passes the point twice.
+        let mut b = Builder {
+            pts: Vec::new(),
+            back: Vec::new(),
+            deg: Vec::new(),
+        };
+        let pts = [
+            (0.0, 0.0),
+            (2.0, -1.0),
+            (2.0, 1.0),
+            (0.0, 0.0),
+            (-2.0, 1.0),
+            (-2.0, -1.0),
+        ];
+        let lp: Vec<u32> = pts
+            .iter()
+            .enumerate()
+            .map(|(i, &(x, y))| b.push(Point2::new(x, y), ChartVert::Mesh(i as u32), false))
+            .collect();
+        let (outer, holes, passes) = weld_passes(&b, lp, Vec::new()).unwrap();
+        assert_eq!(outer, vec![0, 1, 2, 0, 4, 5]);
+        assert!(holes.is_empty());
+        assert_eq!(
+            passes[&0],
+            vec![
+                Pass {
+                    first: 1,
+                    last: 5,
+                    vert: ChartVert::Mesh(0)
+                },
+                Pass {
+                    first: 4,
+                    last: 2,
+                    vert: ChartVert::Mesh(3)
+                },
+            ]
+        );
+        // A loop edge between two vertices at one point.
+        let mut b = Builder {
+            pts: Vec::new(),
+            back: Vec::new(),
+            deg: Vec::new(),
+        };
+        let lp: Vec<u32> = [(0.0, 0.0), (0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]
+            .iter()
+            .enumerate()
+            .map(|(i, &(x, y))| b.push(Point2::new(x, y), ChartVert::Mesh(i as u32), false))
+            .collect();
+        assert_eq!(
+            weld_passes(&b, lp, Vec::new()).unwrap_err(),
+            DomainRefusal::ZeroEdge
+        );
     }
 
     #[test]

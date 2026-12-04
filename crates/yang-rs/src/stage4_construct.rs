@@ -1106,6 +1106,29 @@ pub(crate) fn rebuild_patch_domain_gated(
         budget_gate,
         None,
         &mut Vec::new(),
+        crate::stage4_patch_chart::PASSES_WIRED,
+    )
+}
+
+/// [`rebuild_patch_domain`] with a chart point the cycles pass more than once
+/// read as one point of the polygon
+/// ([`crate::stage4_patch_chart::PASSES_WIRED`], not wired).
+#[cfg(test)]
+pub(crate) fn rebuild_patch_domain_one_point(
+    mesh: &Mesh,
+    patch_index: usize,
+    patch: &SplicePatch,
+) -> Result<PatchRebuild, ConstructError> {
+    rebuild_patch_domain_inner(
+        mesh,
+        patch_index,
+        patch,
+        None,
+        &BTreeSet::new(),
+        true,
+        None,
+        &mut Vec::new(),
+        true,
     )
 }
 
@@ -1132,6 +1155,7 @@ pub(crate) fn rebuild_patch_domain_separating(
         true,
         Some(split),
         seeds_out,
+        crate::stage4_patch_chart::PASSES_WIRED,
     )
 }
 
@@ -1145,6 +1169,7 @@ fn rebuild_patch_domain_inner(
     budget_gate: bool,
     split: Option<&CoincidentSplit>,
     seeds_out: &mut Vec<Point2>,
+    one_point_passes: bool,
 ) -> Result<PatchRebuild, ConstructError> {
     use crate::param_surface::{AnalyticInverse, ParamSurface};
     use crate::stage4_patch_chart::{domain_chart, dt_corners, ChartVert};
@@ -1156,6 +1181,7 @@ fn rebuild_patch_domain_inner(
         &old,
         excluded_interiors,
         d_eps,
+        one_point_passes,
     )
     .map_err(|refusal| ConstructError::DomainChart {
         patch: patch_index,
@@ -1217,12 +1243,35 @@ fn rebuild_patch_domain_inner(
             }
         };
         let is_deg = |i: u32| chart.degenerate.get(i as usize).copied().unwrap_or(false);
-        let mut kept: Vec<[u32; 3]> = Vec::with_capacity(tris2.len());
-        for t in tris2 {
-            let m = t.map(mesh_of);
+        // A corner on a point the cycles pass more than once takes the
+        // vertex of its own pass (one copy per sheet of a pinch).
+        let pass_corners =
+            chart
+                .pass_corners(&tris2)
+                .map_err(|refusal| ConstructError::DomainChart {
+                    patch: patch_index,
+                    refusal,
+                })?;
+        let corner_mesh = |ti: usize, t: [u32; 3]| -> [u32; 3] {
+            let mut m = t.map(mesh_of);
+            if !pass_corners.is_empty() {
+                for (k, slot) in m.iter_mut().enumerate() {
+                    match pass_corners.get(&(ti, k)) {
+                        Some(ChartVert::Mesh(v)) => *slot = *v,
+                        Some(ChartVert::New(n)) => *slot = plan_verts + *n as u32,
+                        None => {}
+                    }
+                }
+            }
+            m
+        };
+        // Each kept triangle on the chart's indices and on the mesh's.
+        let mut kept: Vec<([u32; 3], [u32; 3])> = Vec::with_capacity(tris2.len());
+        for (ti, t) in tris2.into_iter().enumerate() {
+            let m = corner_mesh(ti, t);
             let repeats: Vec<usize> = (0..3).filter(|&k| m[k] == m[(k + 1) % 3]).collect();
             if repeats.is_empty() {
-                kept.push(t);
+                kept.push((t, m));
             } else if repeats
                 .iter()
                 .all(|&k| is_deg(t[k]) && is_deg(t[(k + 1) % 3]))
@@ -1240,9 +1289,9 @@ fn rebuild_patch_domain_inner(
         // replaced triangles must be traversed the same way by the new ones.
         let mut sense = 0i32;
         'edges: for &(u, v) in &old_boundary {
-            for t in &kept {
+            for (_, m) in &kept {
                 for k in 0..3 {
-                    let (a, b) = (mesh_of(t[k]), mesh_of(t[(k + 1) % 3]));
+                    let (a, b) = (m[k], m[(k + 1) % 3]);
                     if (a, b) == (u, v) {
                         sense = 1;
                         break 'edges;
@@ -1258,13 +1307,14 @@ fn rebuild_patch_domain_inner(
             return Err(ConstructError::DegenerateOrientation { patch: patch_index });
         }
         if sense < 0 {
-            for t in &mut kept {
+            for (t, m) in &mut kept {
                 t.swap(1, 2);
+                m.swap(1, 2);
             }
         }
         let mut new_tri_bounds = Vec::with_capacity(kept.len());
         let mut new_max = 0.0f64;
-        for t in &kept {
+        for (t, _) in &kept {
             let corners = t.map(|i| uv[i as usize]);
             let deg = t.map(is_deg);
             let dt = crate::stage4_dt::d_of_t(&patch.surface, dt_corners(corners, deg))
@@ -1279,7 +1329,7 @@ fn rebuild_patch_domain_inner(
                 new_max,
             });
         }
-        let new_tris: Vec<[u32; 3]> = kept.iter().map(|t| t.map(mesh_of)).collect();
+        let new_tris: Vec<[u32; 3]> = kept.iter().map(|&(_, m)| m).collect();
         let mut new_verts = chart.new_verts.clone();
         for &s in seeds {
             let q = patch

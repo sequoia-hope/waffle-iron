@@ -1781,6 +1781,7 @@ fn sphere_wedge_chart(
         &old,
         &BTreeSet::new(),
         None,
+        false,
     )
     .map(|c| c.class)
 }

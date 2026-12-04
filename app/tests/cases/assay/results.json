@@ -516,7 +516,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 2.842e-14 m, rel 1.451e-16, solids 1 at (-1.142348e2, -3.174148e0, 2.529895e2); mesh_on_surface: plane rel 1.813e-16, chord ratio 8.700e-1 at (-5.280721e1, -4.235056e1, 2.176995e2), solids 1; exact_vs_mesh: exact 1.743334871e6 mesh 1.741060274e6 rel -1.305e-3 bound_ratio 2.830e-1; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 2.842e-14 m, rel 1.451e-16, solids 1 at (-6.690962e1, -1.104562e2, 2.055653e2); mesh_on_surface: plane rel 1.587e-16, chord ratio 8.700e-1 at (-1.236083e2, -6.192587e1, 2.329127e2), solids 1; exact_vs_mesh: exact 1.743334871e6 mesh 1.741060235e6 rel -1.305e-3 bound_ratio 2.830e-1; monotonicity: 2 checked, 0 not covered, 0 violation(s)",
       "id": "R0086",
       "status": "pass"
     },

@@ -1876,3 +1876,112 @@ N111 for cylinders): the update now works under it, per face.
 **Pin:** `stage4_construct::tests::a_patch_of_two_faces_on_one_plane_is_updated_face_by_face`.
 
 **Gates of the landing:** yang-rs 1,545 passed (1 new); WASM rebuilt; rewrite tier green (3,603 passed); always-on harness 689 passed.
+
+### 8.28 A boundary that passes one point more than once (2026-12-03; built, not wired)
+
+The update's refusal classes after §8.27, by census of `be7fffce` (every
+Stage-4 run of every corpus case, 16,371 patch updates): 14,737 rebuilt;
+1,259 refused on the d(T) budget (N106) and 2 more in a face part; 367 as
+crossing cycles (a recorded T3 site); 1 chart refusal (C0065, a torus
+lattice); and **5 as `CdtError::DuplicateVertex`** — F0055 (2), C0056 (1),
+P0040 (2). Corpus 360C / 0W / 9E / 5EE / 0T.
+
+**The five, read** (a probe on the refused chart, deleted). Each is a plane
+patch whose boundary cycle passes one chart point twice. The chart gives
+every pass a polygon vertex of its own, and the CDT refuses two indices at
+one position.
+
+| case | patch | the point |
+|---|---|---|
+| P0040 | cap plane of the x-cylinder, 20 triangles | ONE mesh vertex (73) passed twice: the cap circle's crossing of the z-cylinder's ruling, which Fig. 11(a) split into the boundary edge (53, 69) |
+| C0056 | cap plane, a crescent, 9,692 triangles | TWO mesh vertices (34, 71) at the tangent point of the cut's circle and the cap's rim: one copy per sheet of the line pinch |
+| F0055 | top plane, 33,795 triangles | two vertices (19, 51) where the cut's circle touches the block's edge |
+| F0055 | side plane, 7 triangles | the tangent line of the cut with the side wall, run down on one copy of its vertices (19, 36) and back up on the other (52, 51), the tip (37) one vertex: a line pinch through the patch |
+
+**The paper.** §4.4.1 triangulates the trimmed patch by CDT "in the
+parametric domain" with the intersection polyline as constrained edges
+(`:556-561`). Its input is points of the domain and edges between them. A
+point the boundary passes twice is one point of that input, and a line it
+runs along both ways is one constrained edge with the patch on both sides.
+The copies are ours: a pinch is one copy per sheet (owner, 2026-11-26).
+
+**Built** (`stage4_patch_chart::weld_passes`, `DomainChart::pass_corners`).
+Chart vertices of the loops at one position are read as the first of them;
+a loop may then pass a vertex again and run along an edge both ways. The
+CDT finds the outside of the outer loop from the hull, which does not reach
+a hole that touches the loop, so the outer loop is cut at each point it
+passes again and a part that turns clockwise is given to the CDT as a hole;
+parts that turn with the loop, and a line run out along and back, stay in
+it. Each pass is recorded with the two edges it arrives and leaves by.
+After the CDT, the triangles round such a point lie in sectors, from one
+constrained edge counter-clockwise to the next, and every corner of a
+sector takes the vertex of the pass that leaves along the sector's first
+edge — which must be the vertex of the pass that arrives along its last, or
+the patch is refused (`DomainRefusal::Passes`). A loop edge between two
+vertices at one position is refused (`ZeroEdge`).
+
+**Pins** (`stage4_patch_chart::tests`):
+`a_boundary_through_one_vertex_twice_is_one_point_of_the_polygon`,
+`a_tangent_hole_keeps_one_vertex_per_sheet_at_the_tangent_point`,
+`a_line_pinch_through_a_patch_is_a_constrained_edge_with_a_copy_per_side`,
+`two_parts_meeting_at_a_point_stay_one_loop`. Each rebuild keeps the
+patch's directed boundary edge for edge, so every corner is on the copy of
+its own side.
+
+**Measured wired** (`PASSES_WIRED = true`, the three customers as
+`single_case`, release):
+
+- **P0040: CORRECT, as before, in the same 4 Stage-4 runs.** With the point
+  welded its polygon is two parts meeting at vertex 73, and its edge
+  (73, 74) crosses its edge (49, 53): the cap circle's chord leaves the
+  ruling at 73 and cuts the z-cylinder's top line at y ≈ −346.5, 13 units
+  short of the rim corner 53. The two refusals are now `cdt-crossing`, a
+  recorded T3 site, in runs the §4.5.2 loop was already discarding.
+- **C0056: ERROR** (`RefinementExhausted`, `IllegalIntersection` on the cap
+  plane; CORRECT unwired). The crescent's two loops cross in the chart. The
+  cap's rim is a 12-gon (its next vertex after the tangent point (1, 0) is
+  (0.935, 0.355)); the cut's circle of radius 0.5 is refined to 9,680
+  points, the first at (1 − 1.2e-7, 3.4e-4) — outside the rim's chord,
+  which is 6.3e-5 inside the rim there. A circle tangent to the rim from
+  inside lies outside the rim's chord for the first `c·r/R` of arc from the
+  tangent point (`c` the chord, `r`, `R` the radii), so no density the
+  §4.5.2 loop reaches (16) uncrosses them: five runs, 9,692 → 9,988
+  triangles, each crossing. Unwired, the refusal is silent, the crossing
+  triangles stay in the Stage-4 mesh, and the emitted faces — analytic
+  loops — pass every oracle.
+- **F0055: ERROR** (`TessellationFailed`, "planar triangle collapsed at
+  render precision", the top face; CORRECT unwired). The side patch
+  rebuilds as designed: seven triangles, each side of the line on its own
+  copies. The top patch's plan is refused for a degenerate triangle at a
+  refined vertex (the cusp between the circle and the edge it touches).
+  The stop is not made by the new triangles: with the weld off and the
+  update's "something was applied" flag forced on, the build stops the
+  same way on the same triangle. An applied update sends the build through
+  vertex compaction and a Phase-A recompute (`stage5_topology.rs`,
+  `if collapsed`), and after it the top face's loop carries a point at
+  the tangent point (1500, 0) and one 0.083 beside it, on a circle of
+  radius 1,500 (and points 0.166 and 0.25 beside two other tangent
+  points); the triangle between them and the block's corner is the one
+  that collapses. F0055's natural run applies no patch today, so it never
+  took that path. What in the path makes those points was not read.
+
+**Not wired.** Wired, the corpus would lose C0056 and F0055 to loud stops
+with nothing gained, and neither stop is the weld's. Both are answered
+first:
+
+1. F0055 — the path after an applied update, at a point where the
+   intersection circle touches an operand edge without crossing it. Next
+   item; it is the same family as the rotation sweep's C0056 motion 0
+   (§8.22), filed under F6.
+2. C0056 — a face boundary sampled at d_ε beside an intersection curve
+   refined by §4.3.4 that is tangent to it. The rim is not an intersection
+   curve, so §4.3.4 does not refine it; with the patch rebuilt the CDT
+   reads the crossing the relocated triangles already hold. A customer of
+   Stage-1 boundary sampling (F5b) or of §4.5.2's locality (F3); not
+   attributed further.
+
+**Gates of the landing** (production unchanged: `PASSES_WIRED = false`
+returns the chart as it was). yang-rs 1,549 passed (4 new); corpus 360C /
+0W / 9E / 5EE / 0T with `results.json` byte-identical to the commit
+before and the update census tallies the same (the five `DuplicateVertex`
+refusals stand); WASM rebuilt; rewrite tier green (3,607 passed).
