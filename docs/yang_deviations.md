@@ -712,10 +712,23 @@ selector `stage4_fold_risk.rs` and the construct/merge alternation are gone
   stays CORRECT (its polygon crosses itself; the refusal becomes a recorded
   T3 site) and two cases stop loudly on what the rebuilt patch uncovers —
   C0056 on a rim sampled at d_ε that the §4.3.4-refined tangent circle
-  crosses (no §4.5.2 density uncrosses them), F0055 on the path after any
-  applied update, which leaves a 0.083-long piece of the circle beside a
-  point where it touches an operand edge (the same stop with the weld off
-  and the applied flag forced). Both are answered before the wire-up.
+  crosses (no whole-face §4.5.2 density uncrosses them; F3's locality
+  does), F0055 on the path after any applied update, which cuts the circle
+  0.083 beside a point where it touches an operand edge (the same stop
+  with the weld off and the applied flag forced; a tangent contact the
+  meshes do not find, spec §8.29). Both are answered before the wire-up,
+  or taken as named dips by the owner's word.
+- **A build whose update applies nothing is emitted from the Phase A read
+  before the §4.3.4 refinement (found 2026-12-03, spec §8.29; N81).** The
+  refinement splits mesh edges and does not set Stage 4's "topology
+  changed" flag, so `stage5_topology.rs` recomputes the cycles and curves
+  only when another pass sets it. F0055's natural run is such a build: 28
+  curves for 33,796 intersection edges, its circle emitted as arcs
+  between its Stage-1 vertices. With the flag set by the refinement (one
+  binary, switch deleted) the corpus reads 359C / 10E — F0055 alone moves,
+  to the render stop above — and no rotation-sweep line changes status
+  (F0056 once and F0057 four times in `hash`). Not landed: it is a corpus
+  dip, put to the owner.
 - **Measured** (one release binary, the corpus unmoved and under four rigid
   motions, 1,870 builds; counts are census lines, one per cycle and update
   call). 32 seeded (F0064 15, F0067 5, P0027 5, R0050 1, R0070 6). 48 found

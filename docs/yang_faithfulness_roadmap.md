@@ -230,10 +230,13 @@ intersected patches.
       vertices (F0055, C0056, P0040) — a cycle that passes one chart point
       twice. That class is built and pinned, not wired (spec §8.28,
       `PASSES_WIRED`): wired, C0056 and F0055 stop loudly on what the
-      rebuilt patch uncovers. Open before the wire-up: the path after an
-      applied update where the intersection circle touches an operand edge
-      (F0055), and a d_ε-sampled rim crossed by the refined circle tangent
-      to it (C0056).)*
+      rebuilt patch uncovers — a d_ε-sampled rim crossed by the refined
+      circle tangent to it (C0056, F3's locality), and a tangent contact
+      the meshes do not find (F0055, gate 3.7). F0055 is CORRECT today
+      because a build whose update applies nothing is emitted from the
+      boundary read before the §4.3.4 refinement (spec §8.29, measured,
+      not landed). The wire-up and that fix each cost a corpus case and
+      wait on the owner's word.)*
 - [ ] **The patch chart is the face's parameter domain** (F5a's interface),
       for every surface: whole-patch sphere and torus charts exist, and a
       cone apex is a point of the domain, not an `ApexInPatch` refusal
@@ -642,3 +645,4 @@ the first known item.
 | 2026-12-01 | F2 refusal classes (N2; spec §8.26): the Fig. 11(a) chain reading takes a point relocated past two or more chain vertices (`seed_fig11a_chain_folds`) — the edge that contains it is split at it, the edge the relocation stretched over the passed vertices at them, and the hairpin cancel takes the walk out. Customer F0072: its union's natural run is adopted again (10 Stage-4 runs for 14). The second split is a reading, put to the owner and signed the same day. Only F0072 moves: its detail string and four sweep hashes; seed 6 no document moving. yang-rs 1,544 passed (3 new); WASM rebuilt; rewrite tier green (3,602 passed); always-on harness 689 passed | 75 | 156 | 360C / 0W / 9E / 5EE / 0T (F0072's detail differs) | 17797d1b |
 | 2026-12-01 | F2 refusal classes (N2; spec §8.27): a patch `merge_same_plane_patches` made of several input faces is updated one face at a time, each part rebuilt on its own surface from its own boundary (`:559-560`), where the update refused it whole as a mixed attribution. Corpus census: the 22 mixed attributions (13 cases) are gone — 20 rebuilt, 2 coaxial-cylinder merges (C0044, C0048) refused on the d(T) budget (N106). Only R0079 and R0086 move: R0086's detail string, and the hash of four R0079 and five R0086 sweep lines; seed 6 no document moving. yang-rs 1,545 passed (1 new); WASM rebuilt; rewrite tier green (3,603 passed); always-on harness 689 passed | 75 | 156 | 360C / 0W / 9E / 5EE / 0T (R0086's detail differs) | (this commit) |
 | 2026-12-03 | F2 refusal classes (N2; spec §8.28), built and not wired: a cycle that passes one chart point more than once — the five `DuplicateVertex` refusals (F0055 ×2, C0056, P0040 ×2) — is read as one point of the CDT's input (`weld_passes`, `pass_corners`; `PASSES_WIRED = false`). Measured wired on the three customers: P0040 CORRECT as before (its polygon crosses itself, now a recorded T3 site); C0056 ERROR, the cap's d_ε-sampled rim crossed by the §4.3.4-refined tangent circle; F0055 ERROR at render tessellation, made by the path after any applied update (the same stop with the weld off and the applied flag forced). Production unchanged: corpus `results.json` and update census identical. yang-rs 1,549 passed (4 new); WASM rebuilt; rewrite tier green (3,607 passed) | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
+| 2026-12-03 | Measured, nothing landed (N81; spec §8.29): a build whose update applies nothing is emitted from the Phase A read before the §4.3.4 refinement, which splits mesh edges and does not set Stage 4's topology flag. F0055's natural run is one (28 curves for 33,796 intersection edges). With the flag set by the refinement, one binary: corpus 359C / 0W / 10E / 5EE / 0T, F0055 alone moving, to a render stop beside a tangent contact the meshes do not find; rotation sweep 1,385 OK / 103 ERR / 8 DIFF with no moved build changing outcome (F0056 ×1 and F0057 ×4 in hash). The fix and §8.28's wire-up each cost a corpus case: put to the owner | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |

@@ -1956,32 +1956,91 @@ its own side.
   refined vertex (the cusp between the circle and the edge it touches).
   The stop is not made by the new triangles: with the weld off and the
   update's "something was applied" flag forced on, the build stops the
-  same way on the same triangle. An applied update sends the build through
-  vertex compaction and a Phase-A recompute (`stage5_topology.rs`,
-  `if collapsed`), and after it the top face's loop carries a point at
-  the tangent point (1500, 0) and one 0.083 beside it, on a circle of
-  radius 1,500 (and points 0.166 and 0.25 beside two other tangent
-  points); the triangle between them and the block's corner is the one
-  that collapses. F0055's natural run applies no patch today, so it never
-  took that path. What in the path makes those points was not read.
+  same way on the same triangle. It is made by the path after an applied
+  update, read in §8.29.
 
 **Not wired.** Wired, the corpus would lose C0056 and F0055 to loud stops
 with nothing gained, and neither stop is the weld's. Both are answered
 first:
 
-1. F0055 — the path after an applied update, at a point where the
-   intersection circle touches an operand edge without crossing it. Next
-   item; it is the same family as the rotation sweep's C0056 motion 0
-   (§8.22), filed under F6.
+1. F0055 — a tangent contact the meshes do not find (§8.29): the cut
+   touches three of the block's walls along lines that are no part of the
+   emitted topology. A customer of the contact matrix (kernel 1.0 gate
+   3.7) and of §4.2.2's near-miss test (`:505-507`, "If the two meshes do
+   not intersect but are within the distance tolerance d_ε, there is a
+   tangent point"), which is built for points and small loops and not for
+   a line.
 2. C0056 — a face boundary sampled at d_ε beside an intersection curve
    refined by §4.3.4 that is tangent to it. The rim is not an intersection
    curve, so §4.3.4 does not refine it; with the patch rebuilt the CDT
-   reads the crossing the relocated triangles already hold. A customer of
-   Stage-1 boundary sampling (F5b) or of §4.5.2's locality (F3); not
-   attributed further.
+   reads the crossing the relocated triangles already hold. Uncrossing
+   them takes a rim chord under `s·R/r` at the tangent point (`s` the
+   circle's first step: 6.8e-4 for 0.52 today, ten halvings), which a
+   refinement made at the failure site reaches and the loop's whole-face
+   density (ceiling 16, N67) does not: a customer of §4.5.2's locality
+   (F3, L3).
 
 **Gates of the landing** (production unchanged: `PASSES_WIRED = false`
 returns the chart as it was). yang-rs 1,549 passed (4 new); corpus 360C /
 0W / 9E / 5EE / 0T with `results.json` byte-identical to the commit
 before and the update census tallies the same (the five `DuplicateVertex`
 refusals stand); WASM rebuilt; rewrite tier green (3,607 passed).
+
+### 8.29 A build whose update applies nothing emits from the boundary read before the refinement (2026-12-03; measured, nothing landed)
+
+**Found reading F0055 (§8.28).** `stage5_topology.rs` computes Phase A —
+each patch's boundary cycles and the curve of every intersection edge —
+ahead of Stage 4, and computes it again after Stage 4 only `if collapsed`,
+the flag Stage 4 returns when a pass changed the mesh's topology. The
+§4.3.4 refinement (§8.22) splits mesh edges and does not set it. A build
+in which no other pass sets it — no merge, no §4.5.3 removal, no applied
+patch update, no pinch split — is emitted from the cycles and curves of
+the mesh as it was before the refinement.
+
+**F0055 is such a build.** Its natural run applies no patch (the top and
+side planes are the `DuplicateVertex` refusals of §8.28, the cylinder a
+d(T) refusal). Phase A holds 28 intersection curves for a mesh that has
+33,796 intersection edges after the refinement, and the top face's circle
+is emitted as arcs between its Stage-1 vertices (its render ring holds 104
+points for the 80 of the circle below): the refined points are in the mesh
+and in none of the emitted loops.
+
+**With the flag set by the refinement** (a temporary switch, one binary,
+deleted): Phase A is read from the refined mesh, 33,796 curves; the conic
+merge joins the circle into four arcs of a quarter turn each from the pinch
+at (0, −1500), so three cuts fall at the first refined vertex past 0°, 90°
+and 180° — 0.083, 0.166 and 0.25 from the three points where the circle
+touches the block's other edges, on a circle of radius 1,500. The top face
+is one region pinched to nothing at those three points, and the emitted
+topology holds no vertex there: the cut is tangent to four walls and the
+meshes find one of the four lines (the one through a Stage-1 vertex of the
+circle). At (1500, 0) kernel-v2's arc sampler puts a grid sample on the
+tangent point itself (azimuth 0 of its global grid) next to the cut vertex
+0.083 away, which is 2.3e-6 from the edge: the triangle between them and
+the block's corner is the one the render gate reads as collapsed at f32.
+Any vertex of the circle that near a tangent point and not on it does the
+same; the cusp is thinner than f32 resolves at this scale.
+
+**Measured, switch on against off:**
+
+- Corpus: 359C / 0W / 10E / 5EE / 0T for 360C / 0W / 9E / 5EE / 0T. F0055
+  is the one entry of `results.json` that differs (CORRECT → ERROR,
+  `TessellationFailed`, "planar triangle collapsed at render precision").
+- Rotation sweep, 1,870 lines: 1,385 OK / 103 ERR / 8 DIFF off; no moved
+  build changes its own outcome. Ten lines differ: F0055's five (its
+  unmoved build errors, so its two OK motions read DIFF against it; its
+  motions 2 and 3 are ERR either way, as they have been since 2026-11-15),
+  F0056 motion 2 and F0057 motions 0–3 in `hash` and in the render
+  mesh's volume past the fourth digit (F0057 motion 2 in `geo` too, 2.137e-4
+  to 2.145e-4), exact volumes the same.
+
+So on the corpus and the sweep the stale boundary decides one build's
+outcome, F0055 unmoved, and changes the emitted body of five more (F0056,
+F0057 moved).
+
+**Not landed.** Setting the flag is the consistent reading — Stage 4
+changed the mesh, and the output is the paper's only if it is built from
+the refined line (`:575-593`, then `:556-561`) — and it costs F0055, whose
+CORRECT rests on the stale boundary in the one orientation the corpus
+holds it in (two of its four rigid motions fail today). That is a corpus
+dip, the first; it is put to the owner with §8.28's.
