@@ -316,6 +316,15 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   (`app/src/lib/drawings/viewCtm.js`) in the app, or the CTM of a
   transform-free child (`VIEW_USER_SPACE` in `tests/gui/helpers/drawing.js`)
   in a spec.
+- **`stage4_patch_chart::PASSES_WIRED` stays `false` until the owner says
+  otherwise.** Wired, the update rebuilds a patch whose boundary passes one
+  chart point twice, and two corpus cases (C0056, F0055) then stop loudly on
+  tangent contacts the rest of the pipeline does not answer yet
+  (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.28, §8.29). The same holds
+  for making the §4.3.4 refinement set Stage 4's topology flag.
+- **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
+  with the kernel change that moved it, or restore it; a detail string left
+  uncommitted shows up as someone else's diff.
 - **An agent tool that changes the feature tree must be listed in
   `wasm_bridge::tools::mutates`**, or its answer carries no model and the
   page shows stale state until an unrelated update arrives (material tools,
