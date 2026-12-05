@@ -420,7 +420,16 @@ intersected patches.
       and stays at emission — see `N81` / `N58` / `N105`)*. Review
       `merge_same_plane_patches` (cleanup 2c; its cylinder arm is N111).
 - [ ] **Stage-1 junction mints retire** into §4.4.1 junction identification
-      (N82: `rim_junction_overrides`, P3a, tangent boost).
+      (N82: `rim_junction_overrides`, P3a, tangent boost). *Each has one
+      corpus customer with the other two on: `F0059` (rim insertion), `P0029`
+      (P3a), `C0043` (boost). Without the rim insertion `F0060` moved rigidly
+      builds a quiet wrong body count, and without P3a `R0009`'s moved builds
+      differ in exact volume, so neither goes as a loud dip (ledger N82,
+      2026-12-05). `F0059` and `C0043` are tangent configurations — two
+      equal cylinders with crossing axes, and a cylinder touching another
+      from inside along a generator — and stop at Stage 3, so those two mints
+      wait for §4.3.3 (F4), not for the update. `P0029` without P3a is
+      unread.*
 - [ ] **Stage-0 Fig-11 relocation retires** into the same update (N86,
       `stage0/reloc.rs`); the §4.5.5 overlay itself stays.
 - **Re-adjudicate on touch:** N55, N56 (the weld band; N47 RESOLVED

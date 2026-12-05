@@ -298,6 +298,18 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   a postcondition) also runs CI's always-on harness job before the push:
   `cargo test --release -p test-harness --no-fail-fast -- --skip smoke_corpus_boundary_categories`.
   The corpus and the rigid-motion sweep hold no board or assembly shapes.
+  So does a change that moves emitted geometry at all (where a closed curve
+  is cut, a vertex order): `si5_analytic` compares the STEP exporter's output
+  with committed fixtures byte for byte. Regenerate with
+  `UPDATE_SI5_FIXTURES=1`, read the diff, commit it with the kernel change.
+- **A refined CDT returns vertices no triangle uses.**
+  `cherchi_rs::cdt_polygon_with_holes_refined_seeded` refines the whole
+  convex hull and drops the triangles outside the polygon, but returns every
+  Steiner point. A consumer that reads the vertex list (bounds, a hash) must
+  keep only the referenced ones (`patch_tessellators::referenced_only`).
+- **Edit no kernel source while a gate chain runs** (corpus → sweep → WASM →
+  rewrite tier). Each step builds what is on disk when it starts, so a later
+  step certifies a tree the earlier ones never saw.
 - **Cross-browser GUI (Firefox / WebKit) reds are often the environment or
   the test, not the app.** Firefox on a GPU-less box has no WebGL unless it
   has an X display (`xvfb-run`) plus `webgl.force-enabled`; without WebGL
@@ -321,7 +333,8 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   chart point twice, and two corpus cases (C0056, F0055) then stop loudly on
   tangent contacts the rest of the pipeline does not answer yet
   (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.28, §8.29). The same holds
-  for making the §4.3.4 refinement set Stage 4's topology flag.
+  for making the §4.3.4 refinement set Stage 4's topology flag. The owner
+  ruled on both on 2026-12-05: hold.
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.
