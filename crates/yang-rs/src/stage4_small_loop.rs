@@ -347,7 +347,7 @@ pub(crate) fn discover_small_loop_candidate_areas(
     let max_dev_b = set_b.dev.iter().copied().fold(0.0_f64, f64::max);
     let bvh_b = Bvh::new(&set_b);
     let joined = joined_triangle_pairs(la);
-    let capture = RingCapture::new(mesh_a, mesh_b, &joined);
+    let capture = RingCapture::new(mesh_a, tri_face_a, mesh_b, tri_face_b, &joined);
 
     let mut by_faces: BTreeMap<(u32, u32), Vec<RawProxPair>> = BTreeMap::new();
     for (ta, &fa) in tri_face_a.iter().enumerate().take(set_a.pts.len()) {
@@ -377,7 +377,8 @@ pub(crate) fn discover_small_loop_candidate_areas(
             }
             let d = triangle_distance(set_a.pts[ta], set_b.pts[tb]);
             // Strictly non-intersecting triangles within `d_ε(A) + d_ε(B) + band`
-            // whose 1-rings have no arrangement crossing.
+            // whose 1-rings, each in its own face's mesh, have no arrangement
+            // crossing (`RingCapture`).
             if d <= 0.0 || d > reach {
                 return;
             }

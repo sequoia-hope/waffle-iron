@@ -984,7 +984,7 @@
     },
     {
       "category": "ERROR",
-      "detail": "1 auto-union failure(s): Extrude 4: Auto-union failed: kernel error: boolean operation failed: kernel-v2 boolean_union failed: BooleanFailed(\"yang-rs: §4.5.2 local refinement ended with 251 unresolved failure site(s): BoundaryDomainFire×2 CurveLeftDomain×229 IllegalIntersection×16 MissedIntersection×2 ReversalUnresolved×2; first MissedIntersection on faces [(A, 595), (B, 6)]: tris 2485×100 touch within 3.305e-7 at (1.496243e-1, -7.878742e-2, 7.338595e-1); the arrangement joins no triangle pair of their one-rings\"). Body created as standalone.",
+      "detail": "1 auto-union failure(s): Extrude 4: Auto-union failed: kernel error: boolean operation failed: kernel-v2 boolean_union failed: BooleanFailed(\"yang-rs: §4.5.2 local refinement ended with 251 unresolved failure site(s): BoundaryDomainFire×2 CurveLeftDomain×229 IllegalIntersection×16 MissedIntersection×2 ReversalUnresolved×2; first MissedIntersection on faces [(A, 595), (B, 6)]: tris 2485×100 touch within 3.305e-7 at (1.496243e-1, -7.878742e-2, 7.338595e-1); the arrangement joins no triangle pair of their one-rings on these two faces\"). Body created as standalone.",
       "id": "F0064",
       "status": "error"
     },
@@ -2034,7 +2034,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 8.571e-14 m, rel 1.668e-14, solids 3 at (2.799958e0, 0.000000e0, -3.220218e-1); mesh_on_surface: plane rel 4.482e-16, chord ratio 8.671e-1 at (-2.469461e0, 9.672864e-1, -1.093406e0), solids 3; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+3 unmeasured); monotonicity: 1 checked, 4 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 8.571e-14 m, rel 1.668e-14, solids 3 at (2.799958e0, 0.000000e0, -3.220218e-1); mesh_on_surface: plane rel 4.482e-16, chord ratio 8.628e-1 at (1.652372e0, 7.101957e-2, -2.280225e0), solids 3; exact_vs_mesh: exact 0.000000000e0 mesh 0.000000000e0 rel NaN bound_ratio NaN (+3 unmeasured); monotonicity: 1 checked, 4 not covered, 0 violation(s)",
       "id": "P0027",
       "status": "pass"
     },

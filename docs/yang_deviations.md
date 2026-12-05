@@ -7929,8 +7929,33 @@ two touching along a generator; `F0059` is two cylinders of radius 0.35
 with crossing perpendicular axes, whose intersection curves cross at two
 tangent points. With the mint the tangent generator or the crossing point is
 a vertex of both operand meshes and Stage 3 types the mesh edges at it;
-without it Stage 3 cannot match the edge to a curve. What `P0029`'s Stage 4
-lacks without P3a is not read yet.
+without it Stage 3 cannot match the edge to a curve.
+
+*2026-12-05 — `P0029` without P3a, read.* Its Stage 4 lacks nothing; the
+miss is at §4.2.1. The failing feature cuts a circle of radius 24.128865
+through a prism (Subtract, 76 faces against 36). The cut cylinder's bottom
+rim dips 1.4550e-2 through the prism's bottom cap plane over an arc 2.37
+long, and at the natural density the nearest rim vertex is 0.168 above the
+cap, so the two meshes do not meet there — Case III (`:438-448`). T6 visited
+exactly those pairs (the cap triangle against three lateral triangles,
+coarse distance 0.168 inside a reach of 1.4551) and dropped them at its
+capture test: the cap is two triangles whose one-rings hold the side walls,
+and the cylinder does cross a wall. The build emitted with no failure
+recorded, an uncut square cap with the cylinder's rim passing below it, and
+only kernel-v2's self-intersection gate stopped it. With the mint on, the
+pierce points are rim samples of both meshes, the chord between them lies in
+the cap plane, T4 names it and the loop adopts after two iterations.
+
+The capture test now takes each one-ring in the triangle's own face mesh
+(`failures::RingCapture`; N89 item 2), which is how the paper states the
+case: "the two triangle meshes of surfaces S_A and S_B" (`:450-451`). With
+P3a off under that reading, T6 names the cap and the lateral, the loop
+refines twice and `P0029` builds CORRECT, as do its four moved builds. The
+mint's other customers are unchanged by it: `F0057` all four motions,
+`C0058` motion 0 and `F0084` motion 0 stay loud, `R0009`'s four motions
+still differ quietly in exact volume, `P0055` motion 2 still goes from loud
+to OK (corpus 360C / 9E / 5EE; sweep 1,377 OK / 109 ERR / 10 DIFF with P3a
+off, one binary, switch deleted after the run). P3a stays.
 
 ### N83 — §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh, and skips cone, sphere and torus charts (matrix O-4)
 
@@ -8257,6 +8282,19 @@ Each is OPEN, each small; recorded together so none is invisible.
    sub-band loops are never sites (§4.2 `:499-501` seeds both; see N91). The
    Fig. 7 caption's "d_ε = 0.05d" AABB expansion (`:425-431`) is replaced by
    per-triangle exact deviation (low weight). Matrix 4.2-05, 4.2-10.
+   *The capture test* (`boolean/failures.rs` `RingCapture`) is the local
+   reading of "the two meshes do not intersect" (`:525-530`): a pair is the
+   arrangement's own when it joined some pair of the two triangles'
+   one-rings. Since 2026-12-05 each one-ring is taken in the triangle's own
+   face mesh, because the case is stated for the meshes of two surfaces
+   (`:450-451`); a ring that crossed onto a neighbouring face credited a cap
+   × lateral near-miss to the side wall's crossing (`P0029` without P3a,
+   N82). The one-ring itself — instead of the whole face pair — is the
+   2026-10-14 reading and stays unsigned. On the corpus the per-face ring
+   adds one site on `P0027` and five face pairs each on `R0019` and `R0032`,
+   all adopted by the loop; no category moves. The §4.3.3 small-loop
+   detector reads the same capture. Pin:
+   `s452_missed_intersection.rs::a_join_on_a_neighbouring_face_does_not_capture_the_pair`.
 3. **~~Parabola and Hyperbola curves are never reversal-tested.~~ RESOLVED (2026-10-24; REOPENED 2026-10-27; RE-RESOLVED 2026-10-27).**
    *2026-10-24:* `conic_param`, `conics_equal_up_to_normal_sign`,
    `mixed_cycle_shared_conic`, and `conic_param_deltas` covered `Parabola`

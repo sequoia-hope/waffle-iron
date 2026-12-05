@@ -213,6 +213,16 @@ like this. the fixes must be principled. the principles are the paper."*
 - **Grade a matrix row FAITHFUL only when the code does what the row's quote
   says,** including its trigger. A Claude session reviews every kernel commit
   independently before it lands; an overclaimed grade gets reverted.
+- **T6's capture test reads the pair's own two faces.** A contact pair is
+  the arrangement's own when it joined some pair of the two triangles'
+  one-rings, and each one-ring is taken in the triangle's own face mesh
+  (`failures::RingCapture`; the paper's Case III is stated for the meshes of
+  two surfaces, `:450-451`). Do not let a ring cross a face boundary: a
+  prism cap is two triangles sharing their corners with every side wall, so
+  a cut that crossed a wall hid a cap × lateral near-miss and the build
+  emitted quietly (`P0029` without the P3a mint, N82). When a build emits
+  with a crossing missing, dump T6's coarse filter for the pair before
+  reading Stage 4 — the miss can be upstream of everything Stage 4 does.
 - **Run the yang-rs suites before quoting a corpus result** for a Stage-4
   triangulation change: the suites (yr13/yr14 cavity pins, backend parity,
   corner-in-band volume) catch d(T)/CDT regressions the corpus misses.

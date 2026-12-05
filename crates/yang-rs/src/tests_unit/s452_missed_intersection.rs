@@ -5,9 +5,10 @@
 //! point, or a small loop, or no intersection between the surfaces". A
 //! cross-operand contact pair — coarse triangles disjoint, exact surfaces
 //! within the band, decided on surface pieces — that the arrangement joined
-//! nowhere in the two triangles' one-rings is a missed intersection naming
-//! both faces. (A metric capture at d_ε was measured wrong on C0058's true
-//! crossings — `failures::missed_intersection_sites` doc.)
+//! nowhere in the two triangles' one-rings, each taken in its own face's
+//! mesh, is a missed intersection naming both faces. (A metric capture at
+//! d_ε was measured wrong on C0058's true crossings —
+//! `failures::missed_intersection_sites` doc.)
 
 use crate::boolean::failures::{missed_intersection_sites, FailureTrigger};
 use crate::brep::InputId;
@@ -167,6 +168,69 @@ fn a_contact_joined_within_its_one_rings_is_not_missed() {
         b.tri_face(),
         &far
     )));
+}
+
+/// Case III is stated per surface pair: "We denote M_A and M_B as the two
+/// triangle meshes of surfaces S_A and S_B" (`:450-451`). A join the
+/// arrangement made between a NEIGHBOURING face's mesh and B says nothing
+/// about this pair of surfaces, however close its triangles are: P0029's cut
+/// cylinder dips 1.4550e-2 through the prism's bottom cap beside the side
+/// wall it really crosses, and the cap's two triangles share their corners
+/// with every wall.
+#[test]
+fn a_join_on_a_neighbouring_face_does_not_capture_the_pair() {
+    let (a, b) = grazing_pair(0.005);
+    let contacts = contacts_of(&a, &b);
+    let (ma, mb) = (a.as_mesh(), b.as_mesh());
+    // For every lateral × lateral contact, join a CAP triangle of A that
+    // shares a vertex with the contact's A triangle to the contact's own B
+    // triangle: a join inside the two one-rings, on another face of A.
+    let mut on_cap: BTreeSet<(u32, u32)> = BTreeSet::new();
+    for c in &contacts {
+        if a.tri_face()[c.tri_a as usize] != 0 || b.tri_face()[c.tri_b as usize] != 0 {
+            continue;
+        }
+        let tri = ma.tris[c.tri_a as usize];
+        let cap = ma
+            .tris
+            .iter()
+            .enumerate()
+            .position(|(t, o)| a.tri_face()[t] != 0 && o.iter().any(|v| tri.contains(v)))
+            .expect("a lateral triangle shares a rim vertex with a cap triangle");
+        on_cap.insert((cap as u32, c.tri_b));
+    }
+    assert!(!on_cap.is_empty());
+    let sites = missed_intersection_sites(&contacts, ma, a.tri_face(), mb, b.tri_face(), &on_cap);
+    assert!(
+        lateral_site(&sites),
+        "the laterals' own meshes are joined nowhere: {sites:?}"
+    );
+    // The same join made on the pair's own two faces captures it.
+    let neighbour_on_face = |mesh: &crate::Mesh, tri_face: &[u32], t: u32| -> u32 {
+        let tri = mesh.tris[t as usize];
+        mesh.tris
+            .iter()
+            .enumerate()
+            .position(|(o_t, o)| {
+                *o != tri
+                    && tri_face[o_t] == tri_face[t as usize]
+                    && o.iter().any(|v| tri.contains(v))
+            })
+            .expect("a neighbour on the same face") as u32
+    };
+    let on_face: BTreeSet<(u32, u32)> = contacts
+        .iter()
+        .map(|c| {
+            (
+                neighbour_on_face(ma, a.tri_face(), c.tri_a),
+                neighbour_on_face(mb, b.tri_face(), c.tri_b),
+            )
+        })
+        .collect();
+    assert!(
+        missed_intersection_sites(&contacts, ma, a.tri_face(), mb, b.tri_face(), &on_face)
+            .is_empty()
+    );
 }
 
 #[test]

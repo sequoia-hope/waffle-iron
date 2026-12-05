@@ -151,13 +151,19 @@ waits on it.
 3. `failures::missed_intersection_sites` — a crossing the arrangement joined
    NOWHERE in its two triangles' one-rings is a missed intersection naming
    both faces, one site per face pair. Topological, as the paper's test is
-   ("the two meshes do not intersect").
+   ("the two meshes do not intersect"). Each one-ring is taken in the
+   triangle's own FACE mesh: the paper states the case for "the two triangle
+   meshes of surfaces S_A and S_B" (`:450-451`), so a join the arrangement
+   made between a neighbouring face and the other operand does not capture
+   this pair.
 
 The capture test runs FIRST: `failures::RingCapture` is built once per run
 and handed to `contact_pairs` as its skip predicate, so a candidate the
 arrangement already joined in its one-rings is never refined. Recorded in
 `boolean_once` right after the arrangement (`record_missed_intersections`);
-the loop reads it like every trigger.
+the loop reads it like every trigger. The §4.3.3 small-loop detector
+(`stage4_small_loop::discover_small_loop_candidate_areas`) reads the same
+`RingCapture`.
 
 *The paper's near-miss population is three things* — "a tangent point, or
 a small loop, or no intersection" (`:525-530`). Only a crossing deeper than
@@ -173,6 +179,7 @@ nothing. Every rule above was measured into place on 2026-10-14:
 | within-band contact | a leaf pair within the band was a contact | R0015 (1e-4 model) | seven planar×planar sites 2e-7 apart (reach = band exactly) took its loop to the ceiling → **leaf pair must intersect** |
 | capture after search | the one-ring capture ran AFTER the exact crossing search | F0055 (1e4 model) | 21 pairs BESIDE a real crossing — pieces within reach along the curve, never crossing themselves — refined to the depth limit: 112 s; R0085 went past its 900 s budget → **capture first** (F0055's census 0.000 s, all 21 skipped) |
 | plane-extension depth | crossing depth read against the other leaf's infinite PLANE | `n2_rim_mint_adversary` δ = 1e-4·r | a box cap crossing a cylinder over a lens 2.13e-8 deep (band 2e-7) passed through a large cap triangle's far corners; the loop adopted a ×8 body with a vertex 2.13e-8 off its surface where the natural body was valid → **size-matched leaves, depth against the exact surface** |
+| one-rings across faces | the one-rings held every triangle sharing a vertex, whatever its face | P0029 with the P3a mint off (2026-12-05) | the cut cylinder's rim dips 1.4550e-2 through the prism's bottom cap over a 2.37-long arc and the meshes do not meet there (nearest rim vertex 0.168 above the cap); the cap is two triangles sharing their corners with every side wall, the cylinder does cross a wall, so cap × lateral read as captured and the build emitted an uncut cap (stopped only by kernel-v2's self-intersection gate) → **one-rings per face** (`:450-451`). With the mints on: corpus categories unchanged; one new site on P0027 (faces 4×2), five new face pairs on R0032 and five on R0019 (one face against the faces beside a pair already named), all adopted by the loop; R0025 pays for pairs now refined and found not to cross — one subtract's stage holding the census 0.80 s → 9.10 s, no site |
 
 `surface_deviation` (the census's per-piece bound, also the P0030
 passthrough's) reads each surface's own distance field: plane 0; sphere

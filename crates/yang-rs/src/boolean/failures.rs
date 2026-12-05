@@ -611,11 +611,22 @@ fn vertex_stars(mesh: &Mesh) -> Vec<Vec<u32>> {
     stars
 }
 
-/// T6's capture test, prepared once per run: is an A×B input-triangle pair
-/// joined by the arrangement anywhere in the two triangles' one-rings?
+/// The capture test of Case III, prepared once per run: is an A×B
+/// input-triangle pair joined by the arrangement anywhere in the two
+/// triangles' one-rings?
+///
+/// The rings are taken in each triangle's own FACE mesh. The paper states
+/// the case per surface pair — "We denote M_A and M_B as the two triangle
+/// meshes of surfaces S_A and S_B" (`:450-451`), "if the two meshes do not
+/// intersect …" (`:525-530`) — so a join between a neighbouring face's mesh
+/// and the other operand is not a join of this pair: a prism cap's two
+/// triangles share their corners with every side wall, and a cut that crosses
+/// a wall says nothing about whether it also dips through the cap (P0029).
 pub(crate) struct RingCapture<'m> {
     mesh_a: &'m Mesh,
+    tri_face_a: &'m [u32],
     mesh_b: &'m Mesh,
+    tri_face_b: &'m [u32],
     stars_a: Vec<Vec<u32>>,
     stars_b: Vec<Vec<u32>>,
     joined: &'m BTreeSet<(u32, u32)>,
@@ -624,25 +635,32 @@ pub(crate) struct RingCapture<'m> {
 impl<'m> RingCapture<'m> {
     pub(crate) fn new(
         mesh_a: &'m Mesh,
+        tri_face_a: &'m [u32],
         mesh_b: &'m Mesh,
+        tri_face_b: &'m [u32],
         joined: &'m BTreeSet<(u32, u32)>,
     ) -> Self {
         RingCapture {
             mesh_a,
+            tri_face_a,
             mesh_b,
+            tri_face_b,
             stars_a: vertex_stars(mesh_a),
             stars_b: vertex_stars(mesh_b),
             joined,
         }
     }
 
-    fn ring(mesh: &Mesh, stars: &[Vec<u32>], t: u32) -> Vec<u32> {
+    /// `t` and the triangles of its own face that share a vertex with it.
+    fn ring(mesh: &Mesh, tri_face: &[u32], stars: &[Vec<u32>], t: u32) -> Vec<u32> {
+        let face = tri_face.get(t as usize);
         let mut r: Vec<u32> = mesh
             .tris
             .get(t as usize)
             .into_iter()
             .flat_map(|tri| tri.iter())
             .flat_map(|&v| stars.get(v as usize).into_iter().flatten().copied())
+            .filter(|&o| tri_face.get(o as usize) == face)
             .collect();
         r.push(t);
         r.sort_unstable();
@@ -652,8 +670,8 @@ impl<'m> RingCapture<'m> {
 
     /// The two one-rings, and whether any of their pairs is joined.
     pub(crate) fn rings(&self, tri_a: u32, tri_b: u32) -> (Vec<u32>, Vec<u32>, bool) {
-        let ra = Self::ring(self.mesh_a, &self.stars_a, tri_a);
-        let rb = Self::ring(self.mesh_b, &self.stars_b, tri_b);
+        let ra = Self::ring(self.mesh_a, self.tri_face_a, &self.stars_a, tri_a);
+        let rb = Self::ring(self.mesh_b, self.tri_face_b, &self.stars_b, tri_b);
         let hit = ra
             .iter()
             .any(|&x| rb.iter().any(|&y| self.joined.contains(&(x, y))));
@@ -670,8 +688,9 @@ impl<'m> RingCapture<'m> {
 
 /// T6 as a pure function (spec §3 "T6"): a contact pair the arrangement did
 /// not join anywhere in the two triangles' one-rings — no intersection edge
-/// whose A-parent shares a vertex with `tri_a` AND whose B-parent shares a
-/// vertex with `tri_b` (`joined`, from [`joined_triangle_pairs`]) — is a
+/// whose A-parent is on `tri_a`'s face and shares a vertex with it AND whose
+/// B-parent is on `tri_b`'s face and shares a vertex with it (`joined`, from
+/// [`joined_triangle_pairs`]; the rings are per face, [`RingCapture`]) — is a
 /// missed intersection; each names the two triangles' input faces, one site
 /// per distinct face pair (the first pair's point as its detail).
 ///
@@ -692,7 +711,7 @@ pub(crate) fn missed_intersection_sites(
     tri_face_b: &[u32],
     joined: &BTreeSet<(u32, u32)>,
 ) -> Vec<FailureSite> {
-    let capture = RingCapture::new(mesh_a, mesh_b, joined);
+    let capture = RingCapture::new(mesh_a, tri_face_a, mesh_b, tri_face_b, joined);
     let probe = std::env::var_os("YANG_T6_PROBE").is_some();
     let mut seen: BTreeSet<(u32, u32)> = BTreeSet::new();
     let mut out = Vec::new();
@@ -713,7 +732,8 @@ pub(crate) fn missed_intersection_sites(
         if probe {
             eprintln!(
                 "[t6-site] faces {fa}×{fb} tris {}×{} point {:?} reach {:.3e}; rings {}×{} \
-                 triangles, {} joined pairs in the arrangement, none between the rings",
+                 triangles of those faces, {} joined pairs in the arrangement, none between \
+                 the rings",
                 c.tri_a,
                 c.tri_b,
                 c.point,
@@ -729,7 +749,7 @@ pub(crate) fn missed_intersection_sites(
             faces: vec![(InputId::A, fa), (InputId::B, fb)],
             detail: format!(
                 "tris {}×{} touch within {:.3e} at ({:.6e}, {:.6e}, {:.6e}); the arrangement \
-                 joins no triangle pair of their one-rings",
+                 joins no triangle pair of their one-rings on these two faces",
                 c.tri_a, c.tri_b, c.reach, c.point[0], c.point[1], c.point[2]
             ),
         });
@@ -749,9 +769,10 @@ pub(crate) fn record_missed_intersections(
     la: &cherchi_rs::LabeledArrangement,
 ) {
     // The capture test first: a candidate the arrangement already joined in
-    // its one-rings is never refined (spec §3 "T6 as built", F0055).
+    // its one-rings — on the pair's own two faces — is never refined (spec §3
+    // "T6 as built", F0055).
     let joined = joined_triangle_pairs(la);
-    let capture = RingCapture::new(mesh_a, mesh_b, &joined);
+    let capture = RingCapture::new(mesh_a, tri_face_a, mesh_b, tri_face_b, &joined);
     let Ok(contacts) = crate::shell_contact::contact_pairs(
         mesh_a,
         tri_face_a,
