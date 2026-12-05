@@ -522,14 +522,9 @@ pub(crate) fn canonical_open_chain(chain: &[u32], verts: &[Point3]) -> (Vec<u32>
 ///    around `canon_curve`'s canonical normal — zero `u32` vertex-index
 ///    dependence.
 /// 3. When the closed run carries NO surviving operand `BRepVertex` (a freshly
-///    minted unanchored intersection circle, e.g. `R0021` `chain 23`), this
-///    function keeps the historical `u32` `min_by_key` vertex-index rule as a
-///    **retained index rule, open debt** (`docs/yang_deviations.md` N81 &
-///    `docs/yang_tail_triage.md`): `R0021` currently passes by noise
-///    (`rel = 8.489e-5` vs `band = 8.55e-5`), and rotating `chain 23` shrinks
-///    the output grid residual (`1.50e-9 -> 1.74e-10`), tightening `band` to
-///    `8.005e-5` against `volume_composition`'s chord-sagitta deficit — the
-///    oracle is what needs adjudicating.
+///    minted intersection circle), every vertex of the run is a candidate
+///    start: the first by [`point_cmp`], traversed the same positive way. No
+///    rule reads a `u32` vertex index.
 pub(crate) fn canonical_closed_chain(
     chain: &[u32],
     canon_curve: Option<&Curve>,
@@ -544,23 +539,11 @@ pub(crate) fn canonical_closed_chain(
         .filter(|&(_, &v)| operand_vertex_keys.contains(&point_key(verts[v as usize])))
         .map(|(i, _)| i)
         .collect();
-    if op_positions.is_empty() {
-        let (min_pos, _) = chain
-            .iter()
-            .enumerate()
-            .min_by_key(|&(_, v)| *v)
-            .expect("closed chain is non-empty");
-        let fwd = chain[(min_pos + 1) % k];
-        let bwd = chain[(min_pos + k - 1) % k];
-        return if fwd <= bwd {
-            let rotated: Vec<u32> = (0..k).map(|i| chain[(min_pos + i) % k]).collect();
-            (rotated, false)
-        } else {
-            let rotated: Vec<u32> = (0..k).map(|i| chain[(min_pos + k - i) % k]).collect();
-            (rotated, true)
-        };
-    }
-    let candidates = op_positions;
+    let candidates: Vec<usize> = if op_positions.is_empty() {
+        (0..k).collect()
+    } else {
+        op_positions
+    };
     let idx_at = |pos: usize, rev: bool, step: usize| -> usize {
         if rev {
             (pos + k - step) % k
@@ -1789,13 +1772,9 @@ mod tests {
         );
     }
 
-    /// Closed intersection circle (carrying no on-curve operand `BRepVertex`
-    /// of its own): retained `u32` `min_by_key` index rule (open debt, N81 /
-    /// `docs/yang_tail_triage.md`) pending adjudication of `R0021`'s
-    /// `volume_composition` chord-sagitta deficit (`rel = 8.489e-5` vs noise
-    /// `band = 8.55e-5`).
+    /// A closed intersection circle carrying no operand `BRepVertex` is cut
+    /// at the same points however its vertices are numbered.
     #[test]
-    #[ignore = "retained index rule, open debt: R0021 volume_composition chord-sagitta deficit needs adjudicating (N81)"]
     fn closed_unanchored_ring_is_invariant_under_vertex_permutation() {
         let (verts, mut edges_nat, faces_template) = ring_fixture(16);
         let n = verts.len();

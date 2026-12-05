@@ -1426,7 +1426,31 @@ pub fn tessellate_torus_patch(
             verts3d.push(eval(sp.x() / minor, sp.y() / major));
         }
     }
-    Some((verts3d, tris))
+    Some(referenced_only(verts3d, tris))
+}
+
+/// The vertices a triangle references, in their order, and the triangles on
+/// the new indices. The refined CDT returns every point it inserted, and it
+/// refines the whole convex hull of the chart polygon before the triangles
+/// outside the polygon and inside its holes are dropped: a Steiner point of
+/// a dropped triangle is on the surface and not part of the face.
+fn referenced_only(verts: Vec<Point3>, tris: Vec<[u32; 3]>) -> (Vec<Point3>, Vec<[u32; 3]>) {
+    let mut new_of = vec![u32::MAX; verts.len()];
+    for &i in tris.iter().flatten() {
+        new_of[i as usize] = 0;
+    }
+    let mut kept = Vec::with_capacity(verts.len());
+    for (i, p) in verts.into_iter().enumerate() {
+        if new_of[i] == 0 {
+            new_of[i] = kept.len() as u32;
+            kept.push(p);
+        }
+    }
+    let tris = tris
+        .into_iter()
+        .map(|t| t.map(|i| new_of[i as usize]))
+        .collect();
+    (kept, tris)
 }
 
 /// KV6d increment 2 (spec `kv6d_sphere_revolve.md`): UV-CDT tessellation of a
@@ -1812,7 +1836,7 @@ pub fn tessellate_sphere_patch_in_frame(
     if welded.is_empty() {
         return None;
     }
-    Some((verts3d, welded))
+    Some(referenced_only(verts3d, welded))
 }
 
 /// KV14 Slice F: Stage-1 tessellation of a boolean-result TORUS lateral carrying

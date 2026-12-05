@@ -189,3 +189,57 @@ fn disk_small_cap_boundary_triangulates_the_cap() {
         "complement-bounding disk loop must be rejected, not silently rendered"
     );
 }
+
+/// Every vertex the patch returns is a vertex of one of its triangles. The
+/// CDT refines the whole convex hull of the chart polygon and drops the
+/// triangles outside it; a Steiner point of a dropped triangle is not part
+/// of the face. A rim tilted in the lat/long frame is a cosine in the chart,
+/// so the hull has pockets beyond the rim, and a vertex left there lies on
+/// the sphere outside the patch.
+#[test]
+fn a_cap_rim_tilted_in_the_frame_leaves_no_vertex_outside_the_patch() {
+    let lat = 0.41f64;
+    let tilt = 2.0f64.to_radians();
+    let (st, ct) = tilt.sin_cos();
+    // The region south of the rim (most of the sphere), the rim's axis
+    // tilted about ŷ.
+    let boundary: Vec<Point3> = ring(lat, 72, false)
+        .iter()
+        .map(|p| {
+            let (x, y, z) = (p.x() - C[0], p.y() - C[1], p.z() - C[2]);
+            Point3::new(C[0] + ct * x + st * z, C[1] + y, C[2] - st * x + ct * z)
+        })
+        .collect();
+    let axis = [st, 0.0, ct];
+    let seg = 2.0 * PI * R / 48.0;
+    let (verts, tris) = tessellate_sphere_patch(
+        Point3::new(C[0], C[1], C[2]),
+        R,
+        false,
+        &boundary,
+        &[],
+        seg * seg,
+    )
+    .expect("the tilted cap tessellates");
+    let mut used = vec![false; verts.len()];
+    for t in &tris {
+        for &i in t {
+            used[i as usize] = true;
+        }
+    }
+    let orphans = used.iter().filter(|&&u| !u).count();
+    assert_eq!(
+        orphans,
+        0,
+        "{orphans} of {} vertices are in no triangle",
+        verts.len()
+    );
+    for v in &verts {
+        let h = (v.x() - C[0]) * axis[0] + (v.y() - C[1]) * axis[1] + (v.z() - C[2]) * axis[2];
+        assert!(
+            h <= R * lat.sin() + 1e-12,
+            "vertex {v:?} lies {:e} beyond the rim plane",
+            h - R * lat.sin()
+        );
+    }
+}

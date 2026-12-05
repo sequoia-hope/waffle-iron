@@ -289,6 +289,15 @@ fn torus_band_with_window_hole_render() {
         tessellate_torus_patch(center, axis, major, minor, &c0, &[c1, win], 0.05, false)
             .expect("holed band tessellation");
     assert!(!tris.is_empty(), "non-empty holed band mesh");
+    // Every returned vertex is a vertex of a triangle: a Steiner point the
+    // CDT put inside the window or outside the band is not part of the face.
+    let mut used = vec![false; verts.len()];
+    for t in &tris {
+        for &i in t {
+            used[i as usize] = true;
+        }
+    }
+    assert!(used.iter().all(|&u| u), "a vertex is in no triangle");
 
     // Every vertex on the tube.
     let surf = torus(major, minor);

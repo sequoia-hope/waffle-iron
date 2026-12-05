@@ -166,10 +166,9 @@ finding 2 of the §4.4 slice below; a row id such as `4.5.1-05` names a row.
     Stage-5 conic seam merge (`stage5_seam_merge.rs`
     `merge_conic_seam_runs_with_operand_verts`; open and operand-anchored
     closed runs made vertex-index-free 2026-10-28 so `b2_pipe::s_bend` passes
-    under full-arrangement numbering, while unanchored `0`-operand-vertex
-    closed intersection circles carry a retained index rule, open debt —
-    `R0021` passes by noise at `rel = 8.489e-5` vs `band = 8.55e-5`, and its
-    `volume_composition` chord-sagitta deficit oracle needs adjudicating).
+    under full-arrangement numbering; a closed intersection circle with no
+    operand vertex is cut from its first point by position since
+    2026-12-05, so no rule of the merge reads a vertex index).
 
   (`s43 F2`, `s44 F5`; prerequisite for `O-1` `I3b`.)
 - **O-3. Exact junctions are minted at Stage 1.** *Ledger N82; cleanup §2d.* The rim-junction insertion,
