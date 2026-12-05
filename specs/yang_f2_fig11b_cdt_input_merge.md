@@ -2044,3 +2044,35 @@ the refined line (`:575-593`, then `:556-561`) — and it costs F0055, whose
 CORRECT rests on the stale boundary in the one orientation the corpus
 holds it in (two of its four rigid motions fail today). That is a corpus
 dip, the first; it is put to the owner with §8.28's.
+
+**Ruled (owner, 2026-12-05): hold both.** `PASSES_WIRED` stays `false` and
+the refinement does not set the flag until the owner says otherwise.
+
+### 8.30 The patch merge and the Stage-1 mints, each switched off alone (2026-12-05)
+
+One binary at `e2687aff` with a temporary switch per mechanism (deleted
+after the runs), each off alone, on the corpus (360C / 0W / 9E / 5EE with
+all on) and on the rotation sweep (1,386 OK / 104 ERR / 6 DIFF with all on).
+No variant makes a WRONG on the corpus.
+
+| off | corpus | rotation sweep | outcome |
+|---|---|---|---|
+| cylinder arm of `merge_same_plane_patches` (N111) | no category moves; `C0044`, `C0048` detail strings | no status moves; nine lines of those two cases differ in `hash` | DELETED — two stacked cylinders keep the rim between them (§4.4.2, `:586-590`) |
+| plane arm of the same merge (N123) | no category moves; nine detail strings | 1,373 / 116 / 7: `R0015` ×4, `R0079` ×4, `R0021` m3, `R0023` m1 and m3, `C0043` m0 loud; `R0023` m2 a quiet body of Euler characteristic 4 for 2 | stays until F6 |
+| rim-junction insertion (N82) | `F0059` loud (Stage 3 `AmbiguousCurve`) | `F0059` ×4 loud; `F0060` m3 a quiet body count of 2 for 4; `R0047` m1 loud → OK | stays |
+| P3a conformal sampling (N82) | `P0029` loud (self-intersection gate) | `P0029` m0, m1, `F0057` ×4, `C0058` m0, `F0084` m0 loud; `R0009` ×4 quiet, exact volume off by up to 2e-7 of it; `P0055` m2 loud → OK | stays |
+| tangent boost (N82) | `C0043` loud (Stage 3 `AmbiguousCurve`) | none against the boost-on run | stays; one loud case, a dip not taken |
+
+A sweep line reads `DIFF` whenever the unmoved build fails, whatever the
+moved build is, so each `DIFF` was read against the run with the mechanism
+on: `C0043` motions 0–2 without the boost build the same body as before
+(same `hash`), and `P0029` motions 2–3 without P3a build one with the same
+body count, Euler characteristics and mesh volume; they are not counted
+above.
+
+`F0059` (two cylinders of radius 0.35 on crossing perpendicular axes) and
+`C0043` (a cylinder of radius 0.4 touching one of radius 1 from inside along
+a generator) are tangent configurations: with the mint the crossing point or
+the tangent generator is a vertex of both operand meshes, and without it
+Stage 3 cannot match the mesh edge there to a curve. Those are §4.3.3's
+(`:522-530`, `:567-571`), not the update's.

@@ -714,26 +714,10 @@ pub(crate) fn merge_same_plane_patches_with_side_labels(
         Vec::new()
     };
 
-    // Inherited surface key per patch (`None` = unmergeable surface kind or
-    // degenerate — never merged). A `Plane` keys on its unit `(n̂, d̂)`; a
-    // `Cylinder` keys on its unit axis, an axis-line anchor (the axis point
-    // projected to remove the free axial slide), the radius, AND the effective
-    // outward sense (`reversed`) — two coincident cylinders of OPPOSITE sense
-    // (a bore wall vs an outer wall) must NEVER merge (PR-5; mirrors the planar
-    // opposite-normal guard). Spheres/cones keep `None` (not yet needed).
-    enum SurfKey {
-        Plane {
-            n: [f64; 3],
-            d: f64,
-        },
-        Cyl {
-            axis: [f64; 3],
-            anchor: [f64; 3],
-            radius: f64,
-            reversed: bool,
-        },
-    }
-    let keys: Vec<Option<SurfKey>> = patches
+    // Inherited plane per patch as its unit `(n̂, d̂)`; `None` for any other
+    // surface and for a degenerate normal, which never merge. A curved face
+    // keeps every boundary curve it has (§4.4.2, `:586-590`).
+    let keys: Vec<Option<([f64; 3], f64)>> = patches
         .iter()
         .map(|p| {
             let brep = match p.attribution.input {
@@ -741,81 +725,23 @@ pub(crate) fn merge_same_plane_patches_with_side_labels(
                 InputId::B => b,
             };
             let f = brep.faces().get(p.attribution.face as usize)?;
-            match f.surface {
-                Surface::Plane { normal, d } => {
-                    let n = normal.as_array();
-                    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-                    if len < cad_primitives::MIN_FEATURE_SIZE {
-                        return None;
-                    }
-                    Some(SurfKey::Plane {
-                        n: [n[0] / len, n[1] / len, n[2] / len],
-                        d: d / len,
-                    })
-                }
-                Surface::Cylinder {
-                    axis_point,
-                    axis_dir,
-                    radius,
-                } => {
-                    let ad = axis_dir.as_array();
-                    let len = (ad[0] * ad[0] + ad[1] * ad[1] + ad[2] * ad[2]).sqrt();
-                    if len < cad_primitives::MIN_FEATURE_SIZE {
-                        return None;
-                    }
-                    let axis = [ad[0] / len, ad[1] / len, ad[2] / len];
-                    // Anchor = axis_point with its axial component removed, so
-                    // two cylinders sharing one axis LINE but with axis points at
-                    // different axial offsets get an identical anchor.
-                    let ap = axis_point.as_array();
-                    let t = ap[0] * axis[0] + ap[1] * axis[1] + ap[2] * axis[2];
-                    let anchor = [
-                        ap[0] - t * axis[0],
-                        ap[1] - t * axis[1],
-                        ap[2] - t * axis[2],
-                    ];
-                    Some(SurfKey::Cyl {
-                        axis,
-                        anchor,
-                        radius,
-                        reversed: f.reversed,
-                    })
-                }
-                _ => None,
+            let Surface::Plane { normal, d } = f.surface else {
+                return None;
+            };
+            let n = normal.as_array();
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if len < cad_primitives::MIN_FEATURE_SIZE {
+                return None;
             }
+            Some(([n[0] / len, n[1] / len, n[2] / len], d / len))
         })
         .collect();
     let mergeable = |i: usize, j: usize| -> bool {
         if side_labels.is_some() && patch_side_label[i] != patch_side_label[j] {
             return false;
         }
-        match (&keys[i], &keys[j]) {
-            (Some(SurfKey::Plane { n: ni, d: di }), Some(SurfKey::Plane { n: nj, d: dj })) => {
-                unit_planes_coincide((*ni, *di), (*nj, *dj))
-            }
-            (
-                Some(SurfKey::Cyl {
-                    axis: ai,
-                    anchor: anchi,
-                    radius: ri,
-                    reversed: revi,
-                }),
-                Some(SurfKey::Cyl {
-                    axis: aj,
-                    anchor: anchj,
-                    radius: rj,
-                    reversed: revj,
-                }),
-            ) => {
-                // Same effective sense, equal radius, parallel axes, same axis
-                // line (anchors agree up to TAU_WORK; axes may be antiparallel —
-                // a cylinder's axis_dir sign is free — so compare |aᵢ·aⱼ|≈1).
-                revi == revj
-                    && (ri - rj).abs() <= cad_primitives::TAU_WORK
-                    && (ai[0] * aj[0] + ai[1] * aj[1] + ai[2] * aj[2]).abs()
-                        >= 1.0 - cad_primitives::TAU_WORK
-                    && (0..3).all(|k| (anchi[k] - anchj[k]).abs() <= cad_primitives::TAU_WORK)
-            }
+        match (keys[i], keys[j]) {
+            (Some(pi), Some(pj)) => unit_planes_coincide(pi, pj),
             _ => false,
         }
     };

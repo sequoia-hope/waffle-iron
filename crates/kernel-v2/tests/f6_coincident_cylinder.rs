@@ -582,3 +582,24 @@ fn disjoint_coaxial_extruded_cylinders_subtract_leaves_primary_intact() {
         "Subtract(cyl[0,3], cyl[10,13])",
     );
 }
+
+/// §4.4.2 (`refs/text/yang2025_hybrid_boolean.txt:586-590`): the result is
+/// segmented into patches "along the boundary curves, which correspond to
+/// either the original boundary curves or the intersection curves". Two
+/// cylinders of one radius stacked on one axis meet in a cap disc, which the
+/// union removes, and in the cap's rim circle, an original boundary curve of
+/// both. The rim stays: the union has the two lateral faces of its operands
+/// with that circle between them, not one lateral face (ledger N111).
+#[test]
+fn stacked_coaxial_cylinders_union_keeps_the_rim_between_them() {
+    let mut arena = BrepArena::new();
+    let a = build_extruded_shaft(&mut arena, 2.0, 0.0, 3.0);
+    let b = build_extruded_shaft(&mut arena, 2.0, 3.0, 5.0);
+    let out = boolean_op(&mut arena, a, b, BoolOp::Union).expect("Union of stacked cylinders");
+    assert_closed_2manifold_solid(&arena, out, 0, PI * 4.0 * 5.0, "Union(cyl[0,3], cyl[3,5])");
+    let report = validate_solid(&arena, out).expect("validate_solid");
+    assert_eq!(
+        report.faces, 4,
+        "two caps and the two operands' lateral faces: {report:?}"
+    );
+}

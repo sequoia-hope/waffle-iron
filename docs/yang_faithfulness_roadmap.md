@@ -224,7 +224,8 @@ intersected patches.
       Since 2026-12-01 (spec §8.27) a patch the same-surface merge made of
       several input faces is updated one face at a time: the 22 mixed
       attributions are gone, 20 rebuilt and 2 coaxial-cylinder merges
-      (C0044, C0048) refused on the d(T) budget. Census 2026-12-03 at
+      (C0044, C0048) refused on the d(T) budget — merges no longer made
+      since 2026-12-05 (N111: the cylinder arm is deleted). Census 2026-12-03 at
       `be7fffce`, 16,371 patch updates: 14,737 rebuilt; 1,261 on the d(T)
       budget; 367 crossing cycles; 1 chart refusal (C0065); 5 CDT duplicate
       vertices (F0055, C0056, P0040) — a cycle that passes one chart point
@@ -417,8 +418,13 @@ intersected patches.
       is cut from its first point by position, so the merge reads no vertex
       index — `R0021`, which held that back, is CORRECT under the rewritten
       volume oracle. The merge is §4.4.2's restoration of the boundary curve
-      and stays at emission — see `N81` / `N58` / `N105`)*. Review
-      `merge_same_plane_patches` (cleanup 2c; its cylinder arm is N111).
+      and stays at emission — see `N81` / `N58` / `N105`)*.
+      `merge_same_plane_patches` reviewed 2026-12-05, each arm off alone:
+      *the cylinder arm is deleted (N111 RESOLVED: no corpus category,
+      rotation-sweep status or kernel test moved; two stacked cylinders keep
+      the rim between them). The plane arm stays, ledgered as N123: the
+      corpus holds without it and 13 rotation-sweep lines do not (`R0015`,
+      `R0079`, `R0021`, `R0023`, `C0043`), one quietly; it goes with F6.*
 - [ ] **Stage-1 junction mints retire** into §4.4.1 junction identification
       (N82: `rim_junction_overrides`, P3a, tangent boost). *Each has one
       corpus customer with the other two on: `F0059` (rim insertion), `P0029`
@@ -667,3 +673,4 @@ the first known item.
 | 2026-12-03 | Measured, nothing landed (N81; spec §8.29): a build whose update applies nothing is emitted from the Phase A read before the §4.3.4 refinement, which splits mesh edges and does not set Stage 4's topology flag. F0055's natural run is one (28 curves for 33,796 intersection edges). With the flag set by the refinement, one binary: corpus 359C / 0W / 10E / 5EE / 0T, F0055 alone moving, to a render stop beside a tangent contact the meshes do not find; rotation sweep 1,385 OK / 103 ERR / 8 DIFF with no moved build changing outcome (F0056 ×1 and F0057 ×4 in hash). The fix and §8.28's wire-up each cost a corpus case: put to the owner | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
 | 2026-12-05 | F2 patch chart (N122; `specs/yang_f2_patch_chart.md` §8): a torus with holes in it charts as its whole parameter domain — the rectangle of both periods, cut along one circle of each family through no vertex and across no cycle edge, every cycle a hole (`DomainClass::Whole`). C0065's torus patch, the corpus's one chart refusal, is charted and then refused by the d(T) budget (N106). The owner holds §8.28's wire-up and §8.29's fix (2026-12-05). Corpus `results.json` identical; update census identical but that line; rotation sweep 1,870 of 1,870 lines identical; yang-rs suite green (2 new pins, 1 rewritten); WASM rebuilt; rewrite tier green | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
 | 2026-12-05 | F2 conic merge (N81): a closed intersection circle with no operand vertex is cut from its first point by position; the vertex-index rule is deleted and no rule of the merge reads an index. R0021, which held it back, is CORRECT under the rewritten volume oracle (85 ppm against a measured 211 ppm band). The rewrite tier found, with the new cut points, a render-mesh defect outside the paper: the sphere and torus patch tessellators returned Steiner vertices no triangle uses (the CDT refines the whole hull of the chart polygon), and a tilted pole frame put 183 of them up to 39 µm outside a sphere patch — fixed, they return only referenced vertices (2 pins, red first). Corpus held with no category move, 17 detail strings moved; rotation sweep 1,386 OK / 104 ERR / 6 DIFF from 1,385 / 103 / 8 (R0057 motion 0 quietly different → OK; F0094 motion 0 quietly different → a named stop, N108); yang-rs 1,552 and kernel-v2 914 passed; WASM rebuilt; rewrite tier green | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
+| 2026-12-05 | F2 patch merge reviewed, each arm switched off alone (N111, N123; `specs/yang_f2_fig11b_cdt_input_merge.md` §8.30). The cylinder arm of `merge_same_plane_patches` is deleted: a curved face keeps every boundary curve it has (§4.4.2, `:586-590`), and with the arm off no corpus category, rotation-sweep status or kernel test moved (two detail strings, C0044 and C0048; nine sweep hashes in the same two cases). Pin, red first: the union of two stacked coaxial cylinders keeps the rim between them (4 faces). The plane arm stays, ledgered as N123 (the audit had it unledgered): the corpus holds without it and 13 rotation-sweep lines are lost (R0015 ×4, R0079 ×4, R0021, R0023 ×3, C0043), R0023 motion 2 quietly; it goes with F6. The three Stage-1 mints (N82) measured the same way, nothing removed: one corpus customer each (F0059, P0029, C0043), two of them tangent configurations (§4.3.3, F4). Corpus held; rotation sweep 1,386 OK / 104 ERR / 6 DIFF, 1,861 of 1,870 lines identical; always-on harness (106 binaries) and rewrite tier green; WASM rebuilt | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
