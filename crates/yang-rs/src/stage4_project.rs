@@ -69,9 +69,10 @@ pub(crate) enum SurfaceChart {
     /// ≥ R − r > 0, so both angles are defined). DOUBLY periodic: `lift`
     /// inverts `project` modulo `2π` in BOTH coordinates, so a caller must
     /// chain-unwrap θ AND φ before CDT. Only [`new_local`](Self::new_local)
-    /// builds this variant — a torus patch may wrap a full period in either
-    /// direction, so wholesale-patch holders (which chart entire boundary
-    /// cycles) keep refusing tori until seam machinery exists.
+    /// builds this variant, and only tests call it: production charts a
+    /// torus fan, like a torus patch, on its parameter domain
+    /// (`stage4_patch_chart::domain_chart`).
+    #[cfg_attr(not(test), allow(dead_code))]
     Torus {
         center: [f64; 3],
         axis: [f64; 3],
@@ -86,11 +87,9 @@ pub(crate) enum SurfaceChart {
 // construct/corner-merge/rim-trim passes) is ALWAYS-ON since
 // 2026-08-25 (corpus category-identical, 271C/0W/36E/1EE, two explained
 // detail rows: R0003 advances 437→467, R0004's ring-CDT wall clears).
-// §4.5.1 inc-2c-3b-3 — the Torus chart for FAN-LOCAL windows
-// ([`SurfaceChart::new_local`] holders only) is ALWAYS-ON since inc-3a
-// (2026-09-03; the R0074 far-fan refill is the naming case). Their
-// `YANG_441_CONE_CHART` / `YANG_441_TORUS_CHART` off-knobs were deleted
-// 2026-10-16 (cleanup spec §4).
+// The Torus chart for fan-local windows ([`SurfaceChart::new_local`]) is
+// test-only: the fan rebuilds run on the parameter domain
+// (`stage4_construct::rebuild_fan_domain`).
 
 impl SurfaceChart {
     /// Build a chart for `surface`, or `None` for a surface type Phase B does
@@ -142,14 +141,16 @@ impl SurfaceChart {
         }
     }
 
-    /// §4.5.1 inc-2c-3b-3 — the FAN-LOCAL chart: everything [`new`](Self::new)
-    /// charts, plus a ring Torus. Valid ONLY
+    /// §4.5.1 inc-2c-3b-3 — the FAN-LOCAL chart (test-only, the older
+    /// construction [`crate::stage4_construct::refill_fan_hole`] runs on):
+    /// everything [`new`](Self::new) charts, plus a ring Torus. Valid ONLY
     /// for a simply-connected local window that wraps neither period — a fan
     /// hole's link polygon, never a whole patch boundary cycle — and the
     /// caller owns the chain-unwrap of BOTH coordinates (θ and φ are each
     /// `2π`-periodic). Non-ring tori (horn/spindle, `r ≥ R`) stay `None`:
     /// they self-intersect and `stage4_dt::validate_surface` refuses them
     /// anyway, so the holder's existing typed decline is the honest verdict.
+    #[cfg(test)]
     pub(crate) fn new_local(surface: Surface) -> Option<Self> {
         if let Surface::Torus {
             center,
@@ -198,7 +199,10 @@ impl SurfaceChart {
 
     /// The period of the chart's first coordinate: `Some(2π)` where it is an
     /// azimuth (cylinder, cone, torus), `None` on a plane. A caller unwraps a
-    /// periodic coordinate onto one branch before triangulating.
+    /// periodic coordinate onto one branch before triangulating. (Test-only:
+    /// its one production reader was the chain-fold fan, now rebuilt on the
+    /// parameter domain.)
+    #[cfg(test)]
     pub(crate) fn u_period(&self) -> Option<f64> {
         match self {
             SurfaceChart::Plane { .. } => None,

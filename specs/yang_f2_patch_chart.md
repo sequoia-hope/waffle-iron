@@ -262,8 +262,8 @@ CORRECT). The fallback ran 63 times in 15 cases: 19 rebuilt (13 cone, 5
 plane, 1 cylinder), 36 refused by the d(T) budget (17 cone, 12 cylinder, 7
 torus), 6 plane rebuilds not certified, 2 crossing cycles. No sphere patch
 reached it on the corpus; the unit pins hold a sphere patch through a pole
-(`DegenerateOnCycle`) and one clear of the poles (charted, refused by the
-d(T) budget).
+(`DegenerateOnCycle`) and one clear of the poles (charted; since §9 its
+fans rebuild and the fallback is not reached).
 
 **Next:** F2's next unchecked item (roadmap F2: retire the repairs the
 update subsumes, one per corpus run).
@@ -304,3 +304,58 @@ patch (1,634 triangles, the one `Lattice` refusal) charts as WHOLE with 31
 new seam vertices and is refused by the d(T) budget (rebuilt 1.218e-1 against
 4.285e-2), as the other torus patches are (N106). No patch update on the
 corpus is refused by its chart. Rotation sweep: all 1,870 lines identical.
+
+## 9. The fan rebuilds (2026-12-05)
+
+Two places rebuild a fan of a patch and not the patch: the chain
+decimation, fan by fan round the chain points it removes
+(`rebuild_decimated_patch_fans`), and the update's chain-fold arm, round
+the one vertex a Fig. 11(a) split's cancel removes on a patch the d(T)
+budget refuses whole (`rebuild_merge_fan`, N106). Both charted the fan with
+`SurfaceChart` — the plane's frame, `(θ, y)` on a cylinder and a cone, and
+for the decimation `new_local`'s `(θ, φ)` torus window — each with its own
+unwrap of the periodic coordinate, and neither charted a sphere.
+
+Both now call `rebuild_fan_domain`: the fan is a patch of its own — its
+polygon the one cycle, its triangles the ones developed — and
+`rebuild_patch_domain_inner` builds it as it builds a whole patch (the
+domain chart, the CDT in the scaled chart, orientation from the boundary of
+the replaced triangles, d(T) per triangle). Two things stay the fans' own:
+
+- **The budget.** A decimation fan is held to the largest d(T) of the
+  triangles it replaces, and on a miss the chart centroid of the worst new
+  triangle goes in as an interior point, one per removed vertex at most
+  (the rule `refill_fan_hole_seeded_with_bounds` had; the whole-patch grid
+  is too coarse for a fan of three or four triangles). The chain-fold fan
+  records d(T) and is not held to the replaced fan's: its new boundary edge
+  is longer than the two it replaces, so on a curved face the bound rises
+  whatever the fill.
+- **A polygon of no area.** Where every point of a fan's polygon lies on
+  one line (a strip of slivers along a straight chain, `R0031`, `R0076`,
+  `F0077`, `R0070`), the domain chart refuses it (`Polygon`) and the
+  decimation rebuilds the patch whole. The older chart took these only
+  because rounding gave the polygon a sliver of area.
+
+**Measured, one binary, the two charts side by side on the corpus.** Of
+15,056 decimation fans both charts build 14,984 and both refuse 51; the
+older chart alone builds 16 (12 polygons of no area, 4 on the d(T) budget)
+and the domain chart alone 3; two it refuses as `Polygon` where the older
+chart's CDT failed. With the decimation's fans on the domain chart:
+corpus `results.json` byte-identical (360C / 0W / 9E / 5EE / 0T); rotation
+sweep 1,386 OK / 104 ERR / 6 DIFF, no status moving, 26 lines in 13 cases
+differing in `hash` (four also in `mesh`, one in the vertex its message
+names). Per patch, 5,924 of 5,997 attempts are rebuilt by their fans
+(5,930 of 5,993 before); the whole-patch rebuild is reached 73 times for 63
+and rebuilds 28 for 19 (14 plane patches for 5). The chain-fold fan does not run on the unmoved
+corpus; under the four rigid motions it runs 9 times (`P0027` 5, `R0070`
+4), all applied on either chart, and all 1,870 sweep lines are identical.
+
+A sphere patch's fans now rebuild like any other surface's (no corpus case
+has one; `sphere_owner_patch_clear_of_the_poles_reaches_the_rebuild`).
+`refill_fan_hole*`, `SurfaceChart::new_local` and its torus variant are
+test-only, kept as the second construction
+`rebuild_fan_domain_agrees_with_the_fan_local_fill` compares against.
+
+`SurfaceChart` still charts the construct pass's whole-patch rebuild
+(`rebuild_patch_planar_bounded`, line collapse — it goes with F6).
+

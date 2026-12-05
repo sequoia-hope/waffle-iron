@@ -1107,6 +1107,7 @@ pub(crate) fn rebuild_patch_domain_gated(
         None,
         &mut Vec::new(),
         crate::stage4_patch_chart::PASSES_WIRED,
+        None,
     )
 }
 
@@ -1129,6 +1130,7 @@ pub(crate) fn rebuild_patch_domain_one_point(
         None,
         &mut Vec::new(),
         true,
+        None,
     )
 }
 
@@ -1156,6 +1158,47 @@ pub(crate) fn rebuild_patch_domain_separating(
         Some(split),
         seeds_out,
         crate::stage4_patch_chart::PASSES_WIRED,
+        None,
+    )
+}
+
+/// The §4.4.1 update of one fan of a patch — the triangles `reference`
+/// round the vertices leaving it, `polygon` their boundary without those
+/// vertices — on the parameter domain of the patch's surface, as
+/// [`rebuild_patch_domain`] does a whole patch.
+///
+/// With `seed_budget` the budget is the replaced triangles' own largest
+/// d(T); on a miss the chart centroid of the worst new triangle is inserted,
+/// that many points at most. Without it d(T) is recalculated per triangle
+/// and not held to the replaced fan's: a fan whose boundary the update
+/// itself shortened (a chain vertex the curve no longer passes) has no
+/// like-for-like budget, since its new boundary edge is longer than the two
+/// it replaces.
+pub(crate) fn rebuild_fan_domain(
+    mesh: &Mesh,
+    patch_index: usize,
+    surface: Surface,
+    polygon: &[u32],
+    reference: &[u32],
+    seed_budget: Option<usize>,
+    condemned: &BTreeSet<u32>,
+) -> Result<PatchRebuild, ConstructError> {
+    let fan = SplicePatch {
+        cycles: vec![polygon.to_vec()],
+        tris: reference.to_vec(),
+        surface,
+    };
+    rebuild_patch_domain_inner(
+        mesh,
+        patch_index,
+        &fan,
+        None,
+        condemned,
+        seed_budget.is_some(),
+        None,
+        &mut Vec::new(),
+        crate::stage4_patch_chart::PASSES_WIRED,
+        seed_budget,
     )
 }
 
@@ -1170,6 +1213,7 @@ fn rebuild_patch_domain_inner(
     split: Option<&CoincidentSplit>,
     seeds_out: &mut Vec<Point2>,
     one_point_passes: bool,
+    fan_seed_budget: Option<usize>,
 ) -> Result<PatchRebuild, ConstructError> {
     use crate::param_surface::{AnalyticInverse, ParamSurface};
     use crate::stage4_patch_chart::{domain_chart, dt_corners, ChartVert};
@@ -1215,6 +1259,9 @@ fn rebuild_patch_domain_inner(
     // One CDT over the chart polygon extended with `seeds` (chart points).
     // A seed is a new vertex at the surface point of its chart point, after
     // the chart's own new vertices.
+    // The chart centroid of the triangle that set `new_max` in the last
+    // attempt the d(T) budget refused.
+    let worst_centroid: std::cell::Cell<Option<Point2>> = std::cell::Cell::new(None);
     let run_attempt = |seeds: &[Point2]| -> Result<BoundedCdtOutput, ConstructError> {
         let mut uv = chart.polygon.verts.clone();
         uv.extend_from_slice(seeds);
@@ -1319,6 +1366,12 @@ fn rebuild_patch_domain_inner(
             let deg = t.map(is_deg);
             let dt = crate::stage4_dt::d_of_t(&patch.surface, dt_corners(corners, deg))
                 .map_err(|_| ConstructError::ChordCertify { patch: patch_index })?;
+            if dt > new_max {
+                worst_centroid.set(Some(Point2::new(
+                    (corners[0].x() + corners[1].x() + corners[2].x()) / 3.0,
+                    (corners[0].y() + corners[1].y() + corners[2].y()) / 3.0,
+                )));
+            }
             new_max = new_max.max(dt);
             new_tri_bounds.push(dt);
         }
@@ -1390,6 +1443,25 @@ fn rebuild_patch_domain_inner(
         seeds_out.clear();
         seeds_out.extend(seeds);
         out
+    } else if let Some(seed_budget) = fan_seed_budget {
+        // A fan: on a budget miss the chart centroid of the worst triangle
+        // goes in as an interior point, one per removed vertex at most.
+        let mut seeds: Vec<Point2> = Vec::new();
+        loop {
+            match run_attempt(&seeds) {
+                Ok(out) => break out,
+                Err(e @ ConstructError::ChordDegradation { .. }) => {
+                    if seeds.len() >= seed_budget {
+                        return Err(e);
+                    }
+                    match worst_centroid.take() {
+                        Some(c) if !seeds.contains(&c) => seeds.push(c),
+                        _ => return Err(e),
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
     } else {
         match run_attempt(&[]) {
             Ok(out) => out,
@@ -1620,9 +1692,10 @@ fn chain_link_runs(next: &BTreeMap<u32, u32>, indeg: &BTreeMap<u32, usize>) -> V
 ///   (`TriangulationFailed`) until every one of them is repaired, which no
 ///   single merge can achieve (R0074, R0085).
 ///
-/// The fan has neither problem: it spans a small θ window (unwrapped against the
-/// victim's own branch, so no global span exists to fall outside of) and its
-/// polygon is local, so one fold's repair never waits on another's.
+/// The fan has neither problem: it is charted on its own (its triangles
+/// developed across their shared edges, so no global span exists to fall
+/// outside of) and its polygon is local, so one fold's repair never waits on
+/// another's.
 ///
 /// It is emphatically NOT the bare `collapse_vertex` the 2026-08-05 trial
 /// measured negative: the triangles around the victim are DISCARDED and rebuilt
@@ -1636,8 +1709,9 @@ fn chain_link_runs(next: &BTreeMap<u32, u32>, indeg: &BTreeMap<u32, usize>) -> V
 /// patch boundary (the new boundary edge the merge creates), or already closed
 /// when the victim is interior. The survivor must be a link vertex; the merge is
 /// then precisely "the boundary now runs to the survivor instead of the victim".
-/// The polygon is triangulated in the patch's chart and orientation-matched to
-/// the triangles it replaces, exactly as the whole-patch rebuild does.
+/// The polygon is triangulated on the parameter domain of the patch's surface
+/// ([`rebuild_fan_domain`]) and oriented by the boundary of the triangles it
+/// replaces, exactly as the whole-patch rebuild does.
 ///
 /// `fan_of_one` enables the §4-I8 degenerate case (the victim has a SINGLE
 /// triangle here, so the merge deletes it rather than re-triangulating a
@@ -1652,9 +1726,6 @@ pub(crate) fn rebuild_merge_fan(
     survivor: u32,
     fan_of_one: bool,
 ) -> Result<PatchRebuild, ConstructError> {
-    let chart = SurfaceChart::new(patch.surface)
-        .ok_or(ConstructError::NonPlanarPatch { patch: patch_index })?;
-
     // Fan triangles, and each one's opposite directed edge (the link edge).
     let mut old_tris: Vec<u32> = Vec::new();
     let mut link_edges: Vec<(u32, u32)> = Vec::new();
@@ -1798,108 +1869,20 @@ pub(crate) fn rebuild_merge_fan(
         });
     }
 
-    // Chart coordinates, θ-unwrapped against the VICTIM's own branch: the fan is
-    // local, so every link vertex is within π of it and the branch is unique.
-    let base = chart.project(mesh.verts[victim as usize]);
-    let period = chart.u_period();
-    // I13a apex guard, fan form: the cone chart is injective only strictly
-    // beyond the apex — refuse a fan any of whose vertices sits at or behind
-    // the apex station (same contract as the whole-patch rebuild).
-    if matches!(chart, SurfaceChart::Cone { .. })
-        && std::iter::once(victim)
-            .chain(link.iter().copied())
-            .any(|v| chart.project(mesh.verts[v as usize]).y() <= 0.0)
-    {
-        return Err(ConstructError::ApexInPatch { patch: patch_index });
-    }
-    let uv_of = |v: u32| -> Point2 {
-        let uv = chart.project(mesh.verts[v as usize]);
-        if let Some(period) = period {
-            let k = ((base.x() - uv.x()) / period).round();
-            Point2::new(uv.x() + k * period, uv.y())
-        } else {
-            uv
-        }
-    };
-    let pool: Vec<Point2> = link.iter().map(|&v| uv_of(v)).collect();
-    let boundary: Vec<u32> = (0..link.len() as u32).collect();
-    let tris2 =
-        cdt_with_interior_constraints(&pool, &boundary, &[], &[], &[]).map_err(|error| {
-            if std::env::var_os("YANG_441_FAN_PROBE").is_some() {
-                let poly: Vec<(u32, f64, f64)> = link
-                    .iter()
-                    .zip(pool.iter())
-                    .map(|(&v, p)| (v, p.x(), p.y()))
-                    .collect();
-                eprintln!(
-                    "[i13d-fan] CDT-DECLINE patch={patch_index} victim=v{victim} \
-                     survivor=v{survivor} err={error:?} link_poly={poly:?} \
-                     victim_uv={:?}",
-                    (base.x(), base.y()),
-                );
-            }
-            ConstructError::Cdt {
-                patch: patch_index,
-                error,
-            }
-        })?;
-
-    // Orientation: match the fan this replaces, measured (the chart basis has
-    // arbitrary handedness relative to the surface normal).
-    let old: Vec<[u32; 3]> = old_tris.iter().map(|&t| mesh.tris[t as usize]).collect();
-    let mesh_pos = |v: u32| -> Point3 { mesh.verts[v as usize] };
-    let pos3 = |i: u32| -> Point3 { mesh.verts[link[i as usize] as usize] };
-    let want = crate::stage4_splice::area_vector(&old, &mesh_pos);
-    let got = crate::stage4_splice::area_vector(&tris2, &pos3);
-    let d = crate::stage4_splice::dot3(want, got);
-    if d == 0.0 || !d.is_finite() {
-        return Err(ConstructError::DegenerateOrientation { patch: patch_index });
-    }
-    let mut tris2 = tris2;
-    if d < 0.0 {
-        for t in &mut tris2 {
-            t.swap(1, 2);
-        }
-    }
-    let new_tri_bounds: Vec<f64> = if patch.surface.is_affine() {
-        vec![0.0; tris2.len()]
-    } else {
-        tris2
-            .iter()
-            .map(|t| {
-                let uv = [
-                    pool[t[0] as usize],
-                    pool[t[1] as usize],
-                    pool[t[2] as usize],
-                ];
-                crate::stage4_dt::d_of_t(&patch.surface, uv)
-                    .ok()
-                    .filter(|v| v.is_finite() && *v >= 0.0)
-                    .unwrap_or(f64::NAN)
-            })
-            .collect()
-    };
-    let new_tris: Vec<[u32; 3]> = tris2
-        .iter()
-        .map(|t| {
-            [
-                link[t[0] as usize],
-                link[t[1] as usize],
-                link[t[2] as usize],
-            ]
-        })
-        .collect();
-
-    Ok(PatchRebuild {
-        patch: patch_index,
-        old_tris,
-        new_tris,
-        new_tri_bounds,
-        new_verts: Vec::new(),
-        dropped: [victim].into_iter().collect(),
-        plan_verts: mesh.verts.len() as u32,
-        plan_tris: mesh.tris.len() as u32,
-    })
+    // The link polygon is rebuilt on the parameter domain of the patch's
+    // surface (F2, `specs/yang_f2_patch_chart.md` §9), oriented by the
+    // boundary of the triangles it replaces. d(T) is recalculated per
+    // triangle and not held to the fan's: the new boundary edge is longer
+    // than the two it replaces.
+    rebuild_fan_domain(
+        mesh,
+        patch_index,
+        patch.surface,
+        &link,
+        &old_tris,
+        None,
+        &[victim].into_iter().collect(),
+    )
 }
 
 /// The HOLE RE-FILL: seedless CDT of a polygon of patch vertices in the
@@ -1910,9 +1893,10 @@ pub(crate) fn rebuild_merge_fan(
 /// triangles being replaced (orientation and — on curved charts — the
 /// like-for-like d(T) budget, Yang §4.4.1's closing sentence). Returns
 /// oriented replacement triangles in mesh ids. Every failure is a typed
-/// refusal; nothing is legalized. Production reaches the seeded form
-/// through the §4.4.1 chain decimation (`stage4_chain_decimate`).
-#[cfg_attr(not(test), allow(dead_code))]
+/// refusal; nothing is legalized. Test-only: production rebuilds a fan on
+/// the parameter domain ([`rebuild_fan_domain`]), and this fill on the older
+/// chart is kept as its second, independent construction.
+#[cfg(test)]
 pub(crate) fn refill_fan_hole(
     mesh: &Mesh,
     patch_index: usize,
@@ -1925,6 +1909,7 @@ pub(crate) fn refill_fan_hole(
     Ok(tris)
 }
 
+#[cfg(test)]
 pub(crate) fn refill_fan_hole_with_bounds(
     mesh: &Mesh,
     patch_index: usize,
@@ -1954,6 +1939,7 @@ pub(crate) fn refill_fan_hole_with_bounds(
 /// Seed ids in the returned triangles start at `seed_id_base` and map to the
 /// returned positions in order; exhausting the budget refuses
 /// `ChordDegradation` with the last certified value (loud).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn refill_fan_hole_seeded_with_bounds(
     mesh: &Mesh,
@@ -4271,10 +4257,23 @@ pub(crate) fn update_patches_ex_with_bounds(
                 };
                 let mut rebuilds: Vec<PatchRebuild> = Vec::new();
                 let mut gone: BTreeSet<u32> = BTreeSet::new();
+                // The fans' new vertices, each fan's numbered after those
+                // of the fans before it.
+                let mut fan_new_verts: Vec<Point3> = Vec::new();
+                let plan_verts = mesh.verts.len() as u32;
                 let mut ok = true;
                 for (victim, survivor, _) in victims {
                     match rebuild_merge_fan(mesh, pi, &fan_patch, victim, survivor, true) {
-                        Ok(r) if r.old_tris.iter().all(|&t| gone.insert(t)) => rebuilds.push(r),
+                        Ok(mut r) if r.old_tris.iter().all(|&t| gone.insert(t)) => {
+                            let off = fan_new_verts.len() as u32;
+                            for v in r.new_tris.iter_mut().flatten() {
+                                if *v >= plan_verts {
+                                    *v += off;
+                                }
+                            }
+                            fan_new_verts.append(&mut r.new_verts);
+                            rebuilds.push(r)
+                        }
                         _ => {
                             ok = false;
                             break;
@@ -4315,12 +4314,12 @@ pub(crate) fn update_patches_ex_with_bounds(
                         old_tris: p.tri_indices.clone(),
                         new_tris: final_tris.clone(),
                         new_tri_bounds,
-                        new_verts: Vec::new(),
+                        new_verts: fan_new_verts,
                         dropped: rebuilds
                             .iter()
                             .flat_map(|r| r.dropped.iter().copied())
                             .collect(),
-                        plan_verts: mesh.verts.len() as u32,
+                        plan_verts,
                         plan_tris: mesh.tris.len() as u32,
                     };
                     patch_plans[pi] = Some((vec![whole], final_tris));
@@ -5403,6 +5402,106 @@ mod tests {
                 reason: FanReason::Pinch { fan: 2 }
             })
         );
+    }
+
+    /// A fan whose polygon has no area — every point of it on one line — has
+    /// no triangulation on the parameter domain and is refused; the chain
+    /// decimation then rebuilds the patch whole (`R0031`, `R0076`, `F0077`).
+    #[test]
+    fn rebuild_fan_domain_refuses_a_polygon_of_no_area() {
+        let mesh = Mesh {
+            verts: vec![
+                Point3::new(0.0, 0.0, 0.0),
+                Point3::new(1.0, 0.0, 0.0), // leaves
+                Point3::new(2.0, 0.0, 0.0),
+                Point3::new(5.0, 0.0, 0.0),
+            ],
+            tris: vec![[0, 1, 3], [1, 2, 3]],
+        };
+        let plane = plane_patch(vec![], vec![]).surface;
+        let r = rebuild_fan_domain(
+            &mesh,
+            0,
+            plane,
+            &[0, 2, 3],
+            &[0, 1],
+            Some(1),
+            &[1u32].into(),
+        );
+        assert!(
+            matches!(r, Err(ConstructError::DomainChart { .. })),
+            "{r:?}"
+        );
+    }
+
+    /// A fan with area on a cylinder, rebuilt on the parameter domain, is
+    /// held to the d(T) of the triangles it replaces and answers a miss with
+    /// inserted points, as the older fan-local fill does: at every seed
+    /// budget the two constructions give the same verdict and, where they
+    /// build, the same count of points and triangles.
+    #[test]
+    fn rebuild_fan_domain_agrees_with_the_fan_local_fill() {
+        let at = |th: f64, z: f64| Point3::new(th.cos(), th.sin(), z);
+        let mesh = Mesh {
+            verts: vec![
+                at(0.0, 0.0),
+                at(0.4, 0.0),
+                at(0.4, 1.0),
+                at(0.0, 1.0),
+                at(0.2, 0.5), // leaves
+            ],
+            tris: vec![[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
+        };
+        let surface = Surface::Cylinder {
+            axis_point: Point3::new(0.0, 0.0, 0.0),
+            axis_dir: Vector3::new(0.0, 0.0, 1.0),
+            radius: 1.0,
+        };
+        let patch = SplicePatch {
+            cycles: vec![vec![0, 1, 2, 3]],
+            tris: vec![0, 1, 2, 3],
+            surface,
+        };
+        let condemned: BTreeSet<u32> = [4u32].into();
+        let (polygon, reference) = ([0u32, 1, 2, 3], [0u32, 1, 2, 3]);
+        let mut built = 0;
+        for budget in 0..6usize {
+            let domain = rebuild_fan_domain(
+                &mesh,
+                0,
+                surface,
+                &polygon,
+                &reference,
+                Some(budget),
+                &condemned,
+            );
+            let local = refill_fan_hole_seeded_with_bounds(
+                &mesh, 0, &patch, &polygon, &reference, budget, 5, &condemned,
+            );
+            match (&domain, &local) {
+                (Ok(d), Ok((tris, seeds, bounds))) => {
+                    built += 1;
+                    assert_eq!(d.new_tris.len(), tris.len(), "budget {budget}");
+                    assert_eq!(d.new_verts.len(), seeds.len(), "budget {budget}");
+                    assert!(d.dropped.contains(&4));
+                    let (dm, lm) = (
+                        d.new_tri_bounds.iter().copied().fold(0.0, f64::max),
+                        bounds.iter().copied().fold(0.0, f64::max),
+                    );
+                    assert!((dm - lm).abs() <= 1e-9 * lm.max(1.0), "{dm} vs {lm}");
+                }
+                (
+                    Err(ConstructError::ChordDegradation { .. }),
+                    Err(ConstructError::ChordDegradation { .. }),
+                ) => {}
+                _ => panic!("budget {budget}: {domain:?} vs {local:?}"),
+            }
+        }
+        assert!(built > 0, "no budget up to 5 points met the bound");
+        assert!(matches!(
+            rebuild_fan_domain(&mesh, 0, surface, &polygon, &reference, Some(0), &condemned),
+            Err(ConstructError::ChordDegradation { .. })
+        ));
     }
 
     /// A cylinder fan straddling the θ = ±π branch cut: the unwrap is against

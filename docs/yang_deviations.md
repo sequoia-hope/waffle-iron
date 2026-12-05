@@ -185,7 +185,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
 | N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
 | N85 | OPEN (2026-10-16, matrix U-1; 2026-10-27: Step-1 census landed + Step-3 switch measured at `356C / 0W / 13E / 5EE / 0T`, stopped & reverted on 4 `SUPPORTED_CORRECT → ERROR` regressions `F0084, P0007, P0046, R0032` gated on F2/F3 + Stage-4 readback lockstep; spec `yang_41_deps_from_bbox.md`) | d_ε is scaled per operand by its circle-rim AABB, not the B-Rep model's AABB (`:391-395`) |
-| N86 | OPEN (2026-10-16, matrix U-2) | Stage 0 carries its own Fig-11 mesh-updating subsystem (`stage0/reloc.rs`, ~2.4k production lines) |
+| N86 | OPEN (2026-10-16, matrix U-2; measured 2026-12-05: acts in 24 corpus cases) | Stage 0 carries its own Fig-11 mesh-updating subsystem (`stage0/reloc.rs`, ~2.4k production lines) |
 | N87 | **RESOLVED 2026-11-13** (both transits deleted; an out-of-domain boundary or corner junction is detected and answered by the §4.5.2 loop) | The crease and corner transits applied §4.5.1 to the boundary / corner points the paper sends to §4.5.2 (`:635-657`) |
 | N88 | OPEN (2026-10-16, matrix U-4; amended 2026-11-13) | Stage-1 mechanisms that read other patches: the chart-crossing re-run and the P0008 chord split (the cylinder-pair and thin-band folds deleted 2026-11-13) |
 | N89 | OPEN (2026-10-16, matrix U-5; item 3 RESOLVED 2026-10-24, REOPENED 2026-10-27, RE-RESOLVED 2026-10-27 with sweep-level pins; item 4 RESOLVED 2026-10-27; item 5 → N103 PROPOSED 2026-10-27; item 1 censused 2026-11-25: it stays — its operand-self twins are a Stage-1 defect, F5b; item 7 threshold RULED by the owner 2026-11-25: same point within roundoff, `TAU_WORK·(1+scale)`; mechanism open; 2026-11-26: the classes are three paper statements; the line pinch RULED and the classes merged order-free before the update — item 1's first population has left the sub-τ collapse, whose Stage-4 site now takes nothing on corpus or sweep) | Six smaller unledgered divergences (sub-TAU_WORK edge collapse, T6 floor, ~~Parabola/Hyperbola reversal gap~~ RESOLVED 2026-10-27, ~~Stage-0 ellipse wall~~ RESOLVED 2026-10-27, ~~coincident-cylinder Stage 0~~ → N103 PROPOSED 2026-10-27, overtake arms, Fig-11(b) threshold, BVH broad phase) |
@@ -221,7 +221,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N119 | OPEN (2026-11-17; F2, F1, F7) | I6.6 `cancel_subresolution_pleats` (`boolean.rs`) deletes an opposite-winding twin pair of kept triangles with no `f64` area before the I6 `NonManifoldInput` guard (R0049, R0019); the paper keeps implicit points, so the twins never exist (`:510-516`) |
 | N120 | OPEN (2026-11-17; F5a, F2, F7) | Post-Stage-2 near-welds before `keep_set`: KV10 (all-planar pairs) and KV15 (planar-only vertices of mixed pairs) weld vertices within `TAU_WORK·(1+scale)` to reconcile `f64` rounding of implicit points (matrix 4.2-22); PR-6 is N103, `weld_lpi_pencils` N70 |
 | N121 | **RESOLVED 2026-11-28** (the junction-twin collapse DELETED, roadmap F2: on the corpus it merged the point-pinch copies the Stage-4 entry split had just made — F0058, F0060; the entry call now separates line pinches only — and two exact twins of F0059, which the N47 weld takes) | PR-KV9 collapsed ellipse-junction vertices that relocated onto the same exact `f64` point (one curve crossing met by the chords several times); bit-exact, no band; §4.3 removes same-loop points during optimization (`:535-536`) |
-| N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20; a torus with holes in it is charted as its whole domain since 2026-12-05) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam (both periods: along one circle of each family), an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
+| N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20; a torus with holes in it is charted as its whole domain, and the fan rebuilds run on it, since 2026-12-05) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam (both periods: along one circle of each family), an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
 | N123 | OPEN (2026-12-05; F6 — found by the F2 review of the patch merge, audit 4.4-21) | `merge_same_plane_patches` joins edge-adjacent patches on one plane across original B-Rep boundary edges and emits them as one face, dropping the boundary curve §4.4.2 keeps (`:586-590`); off, the corpus holds and 13 rotation-sweep lines are lost (`R0015`, `R0079`, `R0021`, `R0023`, `C0043`), one of them quietly |
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
@@ -4729,7 +4729,7 @@ crossing.
 **2026-10-28 / 2026-10-30 update (Roadmap F2 / N81, N105) — `stage5_chain_decimate` deleted, re-sited into §4.4.1 (`stage4_chain_decimate::decimate_patch_chains_441`), and switched to forward §4.3.4 endpoint subdivision.** Post-emission B-Rep polyline decimation (`crates/yang-rs/src/stage5_chain_decimate.rs`, called after `emit_topology` at `stage5_topology.rs:6796`) mutated emitted B-Rep loops without updating `mesh.tris`, applied §4.3.4 in reverse by greedy triple-drop (never re-checking the kept chord against earlier dropped samples, so output depended on walk direction), and ordered closed runs from `min(u32 vertex index)`, shifting compact vertex-index parity under full-arrangement numbering (`N80` I3b). Replaced by `crates/yang-rs/src/stage4_chain_decimate.rs::decimate_patch_chains_441` (called at `stage5_topology.rs:1035` immediately before `emit_topology`), returning `Result<DecimateStats, YangError>`:
 - **Forward §4.3.4 (`kept_positions`, `:575-593`):** starts from the run's endpoints `[0, n - 1]` and recursively subdivides at `m = (i + j) / 2` whenever `l = |p_i - p_j| >= d_p·10³` or any interior sample `k ∈ (i, j)` violates `h(p_i, p_k, p_j) < d_p·10²` or `α(p_i, p_k, p_j) < π/18` (`TAU_WORK` collinearity on class-(b) straight operand-edge runs, ledgered separately as **N105**). Open-chain kept subsets are strictly independent of walk direction (`s434_chain_decimate::forward_434_open_chain_is_independent_of_walk_direction`).
 - **Closed-chain anchoring & stated world-frame residue:** closed runs containing one or more surviving authored operand `BRepVertex`es split at all such geometric anchors (`closed_chain_decimates_with_operand_anchor_and_unanchored_antipode`). Only closed runs with `0` surviving operand `BRepVertex`es pick their initial anchor sample `s_0` by `point_cmp` (`(x, y, z)` lexicographic minimum) plus its farthest-chord antipode `s_far` — deterministic and vertex-renumbering-invariant (`closed_chain_is_invariant_under_vertex_renumbering`), with world-frame rotation dependence openly stated as open debt until parameter-domain §4.3.4 construction replaces arrangement-polyline decimation.
-- **Conformal patch rebuild & loud invariants:** touched patches rebuild fan-locally (`rebuild_decimated_patch_fans`, `refill_fan_hole_seeded` on a `SurfaceChart::new_local` chart: plane, cylinder, cone, torus) or, where that is not certified, by the whole-patch CDT on the patch's parameter-domain chart (`stage4_construct::rebuild_patch_domain`, every surface — N122; 2026-11-20), updating `mesh.tris`, `TriangleAttributionMap`, and `TriangleSideLabelMap` in lockstep. The `Surface::Sphere` skip is retired with it (2026-11-20): a sphere patch reaches the whole-patch rebuild like any other, and declines only as that rebuild does — a pole on its boundary (`DegenerateOnCycle`) or the d(T) budget (N106). Corpus held, no category move, geometry moved on R0019 and R0081 only; the whole-patch fallback ran 63 times in 15 cases (19 rebuilt, 36 refused by the d(T) budget, 6 not certified, 2 crossing cycles; 7 of them torus patches, none sphere). Named census fields on `DecimateStats` (`declined_loop_floor`, `declined_discontinuous_patch`, `declined_patch_rebuild`, `skipped_discontinuous_loops`) count every non-fatal decline, while broken invariants (`PatchPartitionMismatch`, `UnclassifiedCycleEdge`, `FixpointStall`, `BoundaryLeak`, `BatchWritebackFailed`) fail loudly via `YangError::Stage4ChainDecimateFailed` (`s434_chain_decimate`, `13/13` unit pins).
+- **Conformal patch rebuild & loud invariants:** touched patches rebuild fan by fan (`rebuild_decimated_patch_fans`, each fan by `stage4_construct::rebuild_fan_domain` on the parameter domain of the patch's surface, every surface — 2026-12-05, `specs/yang_f2_patch_chart.md` §9) or, where a fan is refused or the result is not certified, by the whole-patch CDT on the same chart (`stage4_construct::rebuild_patch_domain` — N122; 2026-11-20), updating `mesh.tris`, `TriangleAttributionMap`, and `TriangleSideLabelMap` in lockstep. The `Surface::Sphere` skip is retired with it (2026-11-20): a sphere patch reaches the whole-patch rebuild like any other, and declines only as that rebuild does — a pole on its boundary (`DegenerateOnCycle`) or the d(T) budget (N106). Corpus held, no category move, geometry moved on R0019 and R0081 only; the whole-patch fallback ran 63 times in 15 cases (19 rebuilt, 36 refused by the d(T) budget, 6 not certified, 2 crossing cycles; 7 of them torus patches, none sphere). Named census fields on `DecimateStats` (`declined_loop_floor`, `declined_discontinuous_patch`, `declined_patch_rebuild`, `skipped_discontinuous_loops`) count every non-fatal decline, while broken invariants (`PatchPartitionMismatch`, `UnclassifiedCycleEdge`, `FixpointStall`, `BoundaryLeak`, `BatchWritebackFailed`) fail loudly via `YangError::Stage4ChainDecimateFailed` (`s434_chain_decimate`, `13/13` unit pins).
 
 ### Batch C — scope (D14)
 
@@ -8052,6 +8052,40 @@ it.
 the one §4.4.1 update once the overlay mints are relocated there. **State:
 OPEN** (found 2026-10-16).
 
+**Who needs it (measured 2026-12-05, corpus at `48734fd4`, nothing
+removed).** `YANG_REPAIR_CENSUS` counts every arm of the ladder that acts
+(lines `s0_*`). 81 of the 374 cases reach an overlay pair (439 pairs) and
+38 of them move overlay vertices onto a rim curve (67,800 vertices; `F0088`,
+`F0090`, `F0067` and `F0089` hold 55,619 of them). The ladder acts in 24
+cases — 22 CORRECT, `F0064` (ERROR, the open tail row) and `R0088`
+(EXPECTED_ERROR):
+
+| arm | times | cases |
+|---|---|---|
+| edge flip | 272 | 20 |
+| one vertex's star re-fanned | 98 | 14 |
+| a region of several re-triangulated | 176 | 16 |
+| Fig. 11(b) merge | 68 | 6 (`F0064`, `F0067`, `R0026`, `R0051`, `R0059`, `R0099`) |
+| Fig. 11(a) split | 1 | 1 (`R0099`) |
+| Fig. 11(a) slide | 6 | 2 (`F0064`, `F0072`) |
+| revert to the chord position (N115) | 199 | 10 |
+| rim-order settle | 16 | 4 (`F0067`, `R0051`, `R0059`, `R0099`) |
+
+Two groups. In 14 cases the ladder only re-triangulates — flips and
+re-fans, the triangles a moved vertex folded drawn again over the same
+regions (`C0048`, `F0068`, `F0069`, `F0086`, `F0087`, `F0089`, `F0090`,
+`R0013`, `R0022`, `R0024`, `R0025`, `R0055`, `R0085`, `R0088`). In 10 it
+also merges, splits, slides, reverts or re-orders (`F0064`, `F0067`,
+`F0072`, `F0088`, `R0026`, `R0051`, `R0059`, `R0063`, `R0072`, `R0099`):
+there the arc and the chord it replaced meet the other operand's edges
+differently, so the regions themselves change. Both groups exist only
+because the 2D Boolean runs on chord rings that Stage 1 has already
+discretized and the points are moved onto the curves afterwards (N25,
+matrix 4.5.5-03, "before mesh discretizations", `:723-725`). A reading,
+not yet a measurement: the first group ends when the overlay's regions are
+triangulated after their points are placed, and the second when the 2D
+Boolean reads the curves themselves, which is F6's.
+
 ### N87 — The crease and corner transits apply §4.5.1 to the boundary and corner points the paper sends to §4.5.2 (matrix U-3)
 
 **Paper.** §4.5.1 (`:635-657`, Fig. 13): strategy 1 (optimize across the
@@ -10374,6 +10408,8 @@ repairs it subsumes").
 
 **How it departs from the paper.** Instead of running §4.5.5 pre-discretization or locally re-triangulating by §4.4.1 CDT + §4.5.2 refinement, Stage 0 silently moves exact intersection points back off the analytic curve (`R0013`, `R0059`, `R0099`). `N86` covers `stage0/reloc.rs` only, not this fallback.
 
+**Measured 2026-12-05 (`YANG_REPAIR_CENSUS`, `s0_fold_revert`).** 199 vertices go back to their chord position in 10 corpus cases: `F0067` 68, `F0072` 40, `F0064` 27, `R0072` 26, `R0059` 16, `R0026` 12, `R0051` 3, `R0099` 3, `F0088` 2, `R0063` 2. Nine are CORRECT; `F0064` is the open tail row.
+
 **Remediation.** Roadmap `F2` (`docs/yang_faithfulness_roadmap.md:248-249`) retires `stage0/reloc.rs` (`N86`) and this Stage-0 fold-revert fallback into the one §4.4.1 patch CDT, with `F6` aligning `stage0/nary.rs`. **State: OPEN** (found 2026-11-17: the matrix re-audit's out-of-scope list named it; drafted by a read-only Gemini pass, checked against the code here).
 
 ### N116 — Stage-1 override validation widens circle and ellipse acceptance by the chord sagitta to admit off-curve Stage-0 overrides
@@ -10516,8 +10552,10 @@ the copy inside the polygon. A rebuild over the d(T) budget is retried with a
 grid of interior surface points at the replaced triangles' arc scale along
 the axes the surface curves in (N106's seeded retry, now on every surface);
 an affine surface carries no interior vertex. The chain decimation's
-whole-patch fallback runs on it too (2026-11-20, N81). `SurfaceChart` still
-charts the construct pass and the fan-local rebuilds.
+whole-patch fallback runs on it too (2026-11-20, N81), and so do the fan
+rebuilds — the decimation's fans and the update's chain-fold fan
+(`rebuild_fan_domain`, 2026-12-05). `SurfaceChart` still charts the
+construct pass.
 
 **How it departs from the paper.** None of the three is in the paper; each
 stands in for a seam or degenerate edge the paper's input face already has.
@@ -10537,4 +10575,8 @@ category move — 16,345 domain charts, cone patches rebuilt 2,357 → 2,519,
 torus 7 → 20; spec §6. 2026-12-05: a torus with holes in it charts as its
 whole domain — C0065's patch, the corpus's one chart refusal, is charted and
 then refused by the d(T) budget (N106); corpus `results.json` and all 1,870
-rotation-sweep lines identical; spec §8).
+rotation-sweep lines identical; spec §8. 2026-12-05: the fan rebuilds run
+on the domain chart — corpus `results.json` identical, no rotation-sweep
+status moving (26 lines differ in `hash`); a fan whose polygon has no area
+is refused and its patch rebuilt whole; a sphere patch's fans rebuild like
+any other's; spec §9).

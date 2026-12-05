@@ -1583,6 +1583,14 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
         // unconsumed by the collectors below is a T-junction in waiting
         // and fails the pair loudly.
         let mut split_extras: Vec<ExtraRimPoint> = Vec::new();
+        // Census of this ladder (N86; `YANG_REPAIR_CENSUS`): the overlay
+        // pairs that reach it, the vertices it may move, and each arm that
+        // acts. No effect on any result.
+        crate::repair_census::log("s0_overlay_pair", 1);
+        crate::repair_census::log(
+            "s0_minted_vertices",
+            minted_mark.iter().filter(|&&m| m).count(),
+        );
         loop {
             let mut changed = false;
             for ti in 0..overlay.tris.len() {
@@ -1680,6 +1688,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                             p.face_a, p.face_b
                         );
                     }
+                    crate::repair_census::log("s0_fold_flip", 1);
                     flipped = true;
                     changed = true;
                     break;
@@ -1744,6 +1753,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                                     p.face_a, p.face_b
                                 );
                             }
+                            crate::repair_census::log("s0_fold_reloc_vertex", 1);
                             relocated = true;
                             changed = true;
                             break;
@@ -1789,6 +1799,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                                     p.face_a, p.face_b
                                 );
                             }
+                            crate::repair_census::log("s0_fold_reloc_region", 1);
                             relocated = true;
                             changed = true;
                         }
@@ -1906,6 +1917,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                             }
                             merges.push((mp, mq, coords[mp as usize]));
                             coords[mp as usize] = coords[mq as usize];
+                            crate::repair_census::log("s0_fig11b_merge", 1);
                             merged = true;
                             changed = true;
                         } else if probe_flip {
@@ -2064,6 +2076,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                             );
                         }
                         coords[m] = lifted;
+                        crate::repair_census::log("s0_fold_revert", 1);
                         changed = true;
                         // inc-3.5: a reverted mint is no longer a valid
                         // merge target — restore any partner merged into
@@ -2121,6 +2134,7 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
                         probe_flip,
                     );
                 }
+                crate::repair_census::log("s0_rim_order_settle", n);
                 if n > 0 {
                     continue;
                 }

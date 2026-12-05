@@ -335,6 +335,18 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   (`specs/yang_f2_fig11b_cdt_input_merge.md` §8.28, §8.29). The same holds
   for making the §4.3.4 refinement set Stage 4's topology flag. The owner
   ruled on both on 2026-12-05: hold.
+- **A fan of a patch is rebuilt on the parameter domain, like a patch.**
+  `stage4_construct::rebuild_fan_domain` is the one fan rebuild (the chain
+  decimation's fans, the update's chain-fold fan). `refill_fan_hole*` and
+  `SurfaceChart::new_local` are test-only, kept as a second construction to
+  compare against; do not call them from production. A fan whose polygon
+  has no area is refused, and the decimation then rebuilds the patch whole.
+  A fan that removes a boundary vertex on a curved face cannot be held to
+  the replaced triangles' d(T): its new boundary edge is longer
+  (`specs/yang_f2_patch_chart.md` §9).
+- **A census file shared by parallel jobs takes one `write_all` per line.**
+  `writeln!` on a `File` writes in pieces and the jobs splice each other's
+  lines (`repair_census::log`, `log_update_census`).
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.

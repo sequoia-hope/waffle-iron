@@ -1798,6 +1798,7 @@ pub(crate) fn fig11_split_cavity(
             side_a: other_is_b,
         });
     }
+    crate::repair_census::log("s0_fig11a_split", 1);
     if probe {
         eprintln!(
             "[fold-split] vert {v} chord ({r_k},{r_k1}) q=({qa_id},{qb_id}) \
@@ -2381,6 +2382,7 @@ pub(crate) fn fig11_slide_splice(
                 .push(ti);
         }
     }
+    crate::repair_census::log("s0_fig11a_slide", 1);
     if probe {
         eprintln!(
             "[fold-slide] vert {v} chord ({la},{lb}) tail={tail:?} w*={w_star} \

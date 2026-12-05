@@ -265,9 +265,11 @@ intersected patches.
       with holes in it — the one patch the chart still refused — charts as
       the whole domain rectangle, cut along one circle of each family
       (spec §8; corpus `results.json` and the rotation sweep identical).
-      Open: the fan-local
-      rebuilds (`SurfaceChart::new_local`, the decimation's primary path
-      among them) and the construct pass, which go with their passes.)*
+      2026-12-05: the fan rebuilds — the chain decimation's fans and the
+      update's chain-fold fan — run on the domain chart too
+      (`rebuild_fan_domain`, spec §9; corpus `results.json` identical, no
+      rotation-sweep status moving); `SurfaceChart::new_local` is
+      test-only. Open: the construct pass, which goes with its pass.)*
 - **Moved to F5b:** retiring the d(T) refusal (N106). It waits on Stage-1
   interior sampling, which is F5b's one CDT per face; F2 closes without it.
 - [ ] Retire the repairs it subsumes, one per corpus run, cheapest proof
@@ -437,7 +439,17 @@ intersected patches.
       wait for §4.3.3 (F4), not for the update. `P0029` without P3a is
       unread.*
 - [ ] **Stage-0 Fig-11 relocation retires** into the same update (N86,
-      `stage0/reloc.rs`); the §4.5.5 overlay itself stays.
+      `stage0/reloc.rs`); the §4.5.5 overlay itself stays. *Measured
+      2026-12-05 (`YANG_REPAIR_CENSUS`, lines `s0_*`): the ladder acts in
+      24 of the 81 corpus cases that reach an overlay pair. 14 only
+      re-triangulate what a moved vertex folded (flips, re-fans); 10 also
+      merge, split, slide, revert or re-order (`F0064`, `F0067`, `F0072`,
+      `F0088`, `R0026`, `R0051`, `R0059`, `R0063`, `R0072`, `R0099`),
+      because the arc meets the other operand's edges differently from the
+      chord it replaced. Both come from running the 2D Boolean on chord
+      rings (N25). Read, not measured: the first group ends when the
+      overlay's regions are triangulated after their points are placed,
+      the second with F6's 2D Boolean on the curves (ledger N86).*
 - **Re-adjudicate on touch:** N55, N56 (the weld band; N47 RESOLVED
   2026-11-28), N30, N31, N40, N41, N22.
 - **Resolves:** N2, N81, N82, N86, N89 item 7 (item 1 retires with F5b).
@@ -674,3 +686,4 @@ the first known item.
 | 2026-12-05 | F2 patch chart (N122; `specs/yang_f2_patch_chart.md` §8): a torus with holes in it charts as its whole parameter domain — the rectangle of both periods, cut along one circle of each family through no vertex and across no cycle edge, every cycle a hole (`DomainClass::Whole`). C0065's torus patch, the corpus's one chart refusal, is charted and then refused by the d(T) budget (N106). The owner holds §8.28's wire-up and §8.29's fix (2026-12-05). Corpus `results.json` identical; update census identical but that line; rotation sweep 1,870 of 1,870 lines identical; yang-rs suite green (2 new pins, 1 rewritten); WASM rebuilt; rewrite tier green | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
 | 2026-12-05 | F2 conic merge (N81): a closed intersection circle with no operand vertex is cut from its first point by position; the vertex-index rule is deleted and no rule of the merge reads an index. R0021, which held it back, is CORRECT under the rewritten volume oracle (85 ppm against a measured 211 ppm band). The rewrite tier found, with the new cut points, a render-mesh defect outside the paper: the sphere and torus patch tessellators returned Steiner vertices no triangle uses (the CDT refines the whole hull of the chart polygon), and a tilted pole frame put 183 of them up to 39 µm outside a sphere patch — fixed, they return only referenced vertices (2 pins, red first). Corpus held with no category move, 17 detail strings moved; rotation sweep 1,386 OK / 104 ERR / 6 DIFF from 1,385 / 103 / 8 (R0057 motion 0 quietly different → OK; F0094 motion 0 quietly different → a named stop, N108); yang-rs 1,552 and kernel-v2 914 passed; WASM rebuilt; rewrite tier green | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
 | 2026-12-05 | F2 patch merge reviewed, each arm switched off alone (N111, N123; `specs/yang_f2_fig11b_cdt_input_merge.md` §8.30). The cylinder arm of `merge_same_plane_patches` is deleted: a curved face keeps every boundary curve it has (§4.4.2, `:586-590`), and with the arm off no corpus category, rotation-sweep status or kernel test moved (two detail strings, C0044 and C0048; nine sweep hashes in the same two cases). Pin, red first: the union of two stacked coaxial cylinders keeps the rim between them (4 faces). The plane arm stays, ledgered as N123 (the audit had it unledgered): the corpus holds without it and 13 rotation-sweep lines are lost (R0015 ×4, R0079 ×4, R0021, R0023 ×3, C0043), R0023 motion 2 quietly; it goes with F6. The three Stage-1 mints (N82) measured the same way, nothing removed: one corpus customer each (F0059, P0029, C0043), two of them tangent configurations (§4.3.3, F4). Corpus held; rotation sweep 1,386 OK / 104 ERR / 6 DIFF, 1,861 of 1,870 lines identical; always-on harness (106 binaries) and rewrite tier green; WASM rebuilt | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
+| 2026-12-05 | F2 patch chart, the fan rebuilds (N122; `specs/yang_f2_patch_chart.md` §9), and the Stage-0 relocation measured (N86). The chain decimation's fans and the update's chain-fold fan are built by `rebuild_fan_domain` on the domain chart — the one chart and one triangulation the whole-patch update uses (§4.4.1, `:546-571`); the fan-local chart `SurfaceChart::new_local` and the older fan fill are test-only, kept as the second construction a pin compares against. A decimation fan is held to the replaced fan's largest d(T), with the centroid of the worst triangle added as an interior point, one per removed vertex at most; the chain-fold fan records d(T) and is not held to it (removing a boundary vertex of a curved face lengthens the boundary edge). A fan of no area in its chart is refused, and the whole-patch rebuild takes it (12 on the corpus, every polygon point collinear). On the corpus 5,924 of 5,997 decimation attempts are rebuilt by their fans; the whole-patch rebuild is reached 73 times and rebuilds 28. Corpus held, `results.json` byte-identical; rotation sweep 1,386 OK / 104 ERR / 6 DIFF, 26 lines in 13 cases differ in mesh hash only (4 also in triangle count). N86, print-only (`YANG_REPAIR_CENSUS`, lines `s0_*`), nothing removed: 81 of 374 cases reach an overlay pair and the ladder acts in 24 — 14 only re-triangulate, 10 change regions. yang-rs 1,554 passed; always-on harness (106 binaries) and rewrite tier green; WASM rebuilt | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |

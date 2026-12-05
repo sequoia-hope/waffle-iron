@@ -21,6 +21,8 @@ pub(crate) fn log(pass: &str, count: usize) {
         .open(path)
     {
         use std::io::Write;
-        let _ = writeln!(f, "{case}\t{pass}\t{count}");
+        // One write per line: `writeln!` writes in pieces, and parallel
+        // assay jobs appending to one file splice each other's lines.
+        let _ = f.write_all(format!("{case}\t{pass}\t{count}\n").as_bytes());
     }
 }

@@ -1042,9 +1042,10 @@ fn n106_d2_failed_d_of_t_and_unattributed_tris_store_nan_never_zero() {
     );
     assert_eq!(map.lookup(2), 0.0, "valid planar face triangle stores 0.0");
 
-    // 3. Fan rebuild (`rebuild_merge_fan`) on a curved surface whose `d_of_t`
-    // returns `Err(DtError::InvalidSurface)` (`radius = -1.0`): `new_tri_bounds`
-    // stores `NaN` for every triangle, never `0.0`.
+    // 3. Fan rebuild (`rebuild_merge_fan`) on a curved surface `d_of_t`
+    // cannot certify (`radius = -1.0`): the fan is charted on the parameter
+    // domain of its surface, which refuses an invalid one, so no triangle
+    // and no bound — `0.0` least of all — comes back.
     let at_cyl = |th: f64, z: f64| pt(th.cos(), th.sin(), z);
     let fan_mesh = Mesh::new(
         vec![
@@ -1062,16 +1063,15 @@ fn n106_d2_failed_d_of_t_and_unattributed_tris_store_nan_never_zero() {
         surface: invalid_cyl,
     };
     let fan_rebuild =
-        crate::stage4_construct::rebuild_merge_fan(&fan_mesh, 0, &fan_patch, 4, 0, false)
-            .expect("chart CDT succeeds on square fan");
-    assert_eq!(fan_rebuild.new_tris.len(), 2);
-    assert_eq!(fan_rebuild.new_tri_bounds.len(), 2);
-    for (i, &b) in fan_rebuild.new_tri_bounds.iter().enumerate() {
-        assert!(
-            b.is_nan(),
-            "fan rebuild new_tri_bounds[{i}] must be NaN on failed d_of_t, got {b}"
-        );
-    }
+        crate::stage4_construct::rebuild_merge_fan(&fan_mesh, 0, &fan_patch, 4, 0, false);
+    assert!(
+        matches!(
+            fan_rebuild,
+            Err(crate::stage4_construct::ConstructError::DomainChart { .. }
+                | crate::stage4_construct::ConstructError::ChordCertify { .. })
+        ),
+        "a fan on a surface d(T) cannot certify is refused: {fan_rebuild:?}"
+    );
 }
 
 /// Review D2.4 pin: Direct calls to Stage-4/5 mutators on CURVED cylinder

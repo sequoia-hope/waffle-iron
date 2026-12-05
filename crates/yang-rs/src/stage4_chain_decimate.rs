@@ -28,12 +28,12 @@
 //!   surviving operand `BRepVertex`es open at the `point_cmp` minimum 3D sample
 //!   (vertex-index-free, retaining world-frame start-sample dependence on
 //!   unanchored closed loops; ledger `N81` / `N58`).
-//! - **Patch rebuild:** an owner patch is rebuilt fan-locally where
-//!   `SurfaceChart::new_local` charts its surface (plane, cylinder, cone,
-//!   torus), else — or where the fan rebuild is not certified — by the
-//!   whole-patch CDT on the patch's parameter-domain chart
-//!   (`stage4_construct::rebuild_patch_domain`, every surface). A patch
-//!   neither rebuilds declines its chains (`DecimateStats::declined_patch_rebuild`).
+//! - **Patch rebuild:** an owner patch is rebuilt fan by fan
+//!   (`stage4_construct::rebuild_fan_domain`) and, where a fan is refused
+//!   or the result is not certified, whole
+//!   (`stage4_construct::rebuild_patch_domain`) — both on the parameter
+//!   domain of the patch's surface, every surface. A patch neither rebuilds
+//!   declines its chains (`DecimateStats::declined_patch_rebuild`).
 //! - **Class-(b) straight operand-edge subdivision elision:** valence-2
 //!   non-intersection split vertices on straight operand edges are elided only
 //!   when collinear to working precision (`h <= TAU_WORK * (1 + scale)`,
@@ -52,14 +52,11 @@ use crate::brep::{
 };
 use crate::errors::{ChainDecimateError, YangError};
 use crate::geom::{Curve, Surface};
-use crate::stage4_construct::{
-    apply_rebuild_batch, directed_boundary, refill_fan_hole_seeded_with_bounds, PatchRebuild,
-};
+use crate::stage4_construct::{apply_rebuild_batch, directed_boundary, PatchRebuild};
 use crate::stage4_correct::{
     merge_same_plane_patches_with_side_labels, paper_chain_metrics, paper_chain_sample_redundant,
     stage4_chord_band, PatchInfo,
 };
-use crate::stage4_project::SurfaceChart;
 use crate::stage4_splice::SplicePatch;
 use crate::stage5_output_refine::{certified_output_edge_curve, RestoreStats};
 use crate::stage5_seam_merge::{point_cmp, point_key};
@@ -541,8 +538,8 @@ fn certify_patch_rebuild(
         == signed_edge_delta(&orig_cyc_edges, &mod_cyc_edges)
 }
 
-/// Fan-local §4.4.1 mesh update on one patch (`Plane`, `Cylinder`, `Cone`, or
-/// `Torus` via `SurfaceChart::new_local` + `refill_fan_hole_seeded`): partition
+/// Fan-local §4.4.1 mesh update on one patch, each fan on the parameter
+/// domain of the patch's surface ([`crate::stage4_construct::rebuild_fan_domain`]): partition
 /// all patch triangles incident to `victims` (plus any triangle holding the
 /// reversed edge of a newly formed boundary chord) into edge-connected disk
 /// components, delete 2-vertex ear caps, and CDT-refill `>= 3`-vertex holes.
@@ -553,7 +550,6 @@ fn rebuild_decimated_patch_fans(
     mod_cycles: &[Vec<u32>],
     victims: &BTreeSet<u32>,
 ) -> Option<PatchRebuild> {
-    SurfaceChart::new_local(patch.surface)?;
     let orig_dir_edges: BTreeSet<(u32, u32)> = patch
         .cycles
         .iter()
@@ -712,18 +708,21 @@ fn rebuild_decimated_patch_fans(
             // `(polygon[0], polygon[1])` already exposes the new boundary chord.
             continue;
         }
-        let seed_id_base = plan_verts + all_new_verts.len() as u32;
-        let (comp_new_tris, comp_seeds, comp_bounds) = match refill_fan_hole_seeded_with_bounds(
+        // The fan is rebuilt on the parameter domain of the patch's surface
+        // (F2, `specs/yang_f2_patch_chart.md` §9), as a whole patch is. Its
+        // new vertices are numbered after those of the fans before it.
+        let off = all_new_verts.len() as u32;
+        let fan = crate::stage4_construct::rebuild_fan_domain(
             mesh,
             patch_index,
-            patch,
+            patch.surface,
             &polygon,
             &comp_tris,
-            comp_victims.len(),
-            seed_id_base,
+            Some(comp_victims.len()),
             victims,
-        ) {
-            Ok(res) => res,
+        );
+        let r = match fan {
+            Ok(r) => r,
             Err(err) => {
                 if probe {
                     eprintln!(
@@ -735,9 +734,13 @@ fn rebuild_decimated_patch_fans(
                 return None;
             }
         };
-        all_new_tris.extend(comp_new_tris);
-        all_new_tri_bounds.extend(comp_bounds);
-        all_new_verts.extend(comp_seeds);
+        all_new_tris.extend(
+            r.new_tris
+                .iter()
+                .map(|t| t.map(|v| if v >= plan_verts { v + off } else { v })),
+        );
+        all_new_tri_bounds.extend(r.new_tri_bounds);
+        all_new_verts.extend(r.new_verts);
     }
 
     Some(PatchRebuild {
@@ -1381,6 +1384,18 @@ pub(crate) fn decimate_patch_chains_441_with_bounds(
                     r,
                 )
             });
+            crate::stage4_construct::log_update_census(&format!(
+                "DECIMATE_FANS patch={pi} surface={} victims={} outcome={}",
+                crate::stage4_construct::surface_kind_name(&info.inherited),
+                victims.len(),
+                if fan_ok {
+                    "ok"
+                } else if fan_raw.is_some() {
+                    "uncertified"
+                } else {
+                    "declined"
+                }
+            ));
             let candidate = if fan_ok {
                 fan_raw
             } else {

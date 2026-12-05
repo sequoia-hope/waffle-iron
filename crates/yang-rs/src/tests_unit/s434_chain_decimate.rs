@@ -1815,9 +1815,10 @@ fn sphere_owner_patch_through_a_pole_declines_the_rebuild() {
 }
 
 /// Clear of the poles the sphere patch charts as a disc and reaches the
-/// whole-patch rebuild: the chain's fate is the rebuild's, not the surface
-/// type's. Here the rebuild is refused by the d(T) budget (N106 — the wedge's
-/// replaced triangles already certify above d_ε).
+/// rebuild: the chain's fate is the rebuild's, not the surface type's. Each
+/// fan round the removed arc points is rebuilt on the sphere's parameter
+/// domain within the d(T) of the triangles it replaces, as a fan on any
+/// other surface is, and the two patches still share every arc edge.
 #[test]
 fn sphere_owner_patch_clear_of_the_poles_reaches_the_rebuild() {
     let lat = std::f64::consts::FRAC_PI_4;
@@ -1828,6 +1829,7 @@ fn sphere_owner_patch_clear_of_the_poles_reaches_the_rebuild() {
         Ok(crate::stage4_patch_chart::DomainClass::Disc)
     );
     let tris0 = mesh.tris.clone();
+    let arc: BTreeSet<[u64; 3]> = (0..10).map(|i| point_key(mesh.verts[i])).collect();
     let st = decimate_patch_chains_441(
         &mut mesh,
         &mut attribution,
@@ -1839,9 +1841,24 @@ fn sphere_owner_patch_clear_of_the_poles_reaches_the_rebuild() {
         false,
     )
     .expect("decimate");
-    assert_eq!(st.verts_dropped, 0, "{st:?}");
-    assert_eq!(st.declined_patch_rebuild, 1, "{st:?}");
-    assert_eq!(mesh.tris, tris0);
+    assert_eq!(st.verts_dropped, 7, "{st:?}");
+    assert_eq!(st.declined_patch_rebuild, 0, "{st:?}");
+    assert!(mesh.tris.len() < tris0.len());
+    // Every edge along the arc is held once by each patch.
+    let mut uses: BTreeMap<([u64; 3], [u64; 3]), usize> = BTreeMap::new();
+    for t in &mesh.tris {
+        for k in 0..3 {
+            let (p, q) = (
+                point_key(mesh.verts[t[k] as usize]),
+                point_key(mesh.verts[t[(k + 1) % 3] as usize]),
+            );
+            if arc.contains(&p) && arc.contains(&q) {
+                *uses.entry((p.min(q), p.max(q))).or_default() += 1;
+            }
+        }
+    }
+    assert!(!uses.is_empty());
+    assert!(uses.values().all(|&n| n == 2), "{uses:?}");
 }
 
 /// Passing an `infos` slice whose length disagrees with the flood-filled patch
