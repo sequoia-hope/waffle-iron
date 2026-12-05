@@ -235,8 +235,13 @@ intersected patches.
       the meshes do not find (F0055, gate 3.7). F0055 is CORRECT today
       because a build whose update applies nothing is emitted from the
       boundary read before the §4.3.4 refinement (spec §8.29, measured,
-      not landed). The wire-up and that fix each cost a corpus case and
-      wait on the owner's word.)*
+      not landed). The wire-up and that fix each cost a corpus case; the
+      owner holds both (2026-12-05). The chart refusal is gone since
+      2026-12-05: a torus with holes in it charts as its whole domain
+      (`specs/yang_f2_patch_chart.md` §8) and C0065's patch meets the d(T)
+      budget like the other torus patches. Every refusal of the update on
+      the corpus is now the d(T) budget (N106, F5b), a crossing cycle (a
+      recorded T3 site) or the unwired class above.)*
 - [ ] **The patch chart is the face's parameter domain** (F5a's interface),
       for every surface: whole-patch sphere and torus charts exist, and a
       cone apex is a point of the domain, not an `ApexInPatch` refusal
@@ -255,7 +260,11 @@ intersected patches.
       360C/0W/9E/5EE/0T, no category move, every oracle detail identical;
       cone patches rebuilt 2,357 → 2,519, torus 7 → 20. The chain
       decimation's whole-patch fallback is on the domain chart too, and its
-      `Surface::Sphere` skip is gone (corpus held). Open: the fan-local
+      `Surface::Sphere` skip is gone (corpus held). 2026-12-05: a torus
+      with holes in it — the one patch the chart still refused — charts as
+      the whole domain rectangle, cut along one circle of each family
+      (spec §8; corpus `results.json` and the rotation sweep identical).
+      Open: the fan-local
       rebuilds (`SurfaceChart::new_local`, the decimation's primary path
       among them) and the construct pass, which go with their passes.)*
 - **Moved to F5b:** retiring the d(T) refusal (N106). It waits on Stage-1
@@ -646,3 +655,4 @@ the first known item.
 | 2026-12-01 | F2 refusal classes (N2; spec §8.27): a patch `merge_same_plane_patches` made of several input faces is updated one face at a time, each part rebuilt on its own surface from its own boundary (`:559-560`), where the update refused it whole as a mixed attribution. Corpus census: the 22 mixed attributions (13 cases) are gone — 20 rebuilt, 2 coaxial-cylinder merges (C0044, C0048) refused on the d(T) budget (N106). Only R0079 and R0086 move: R0086's detail string, and the hash of four R0079 and five R0086 sweep lines; seed 6 no document moving. yang-rs 1,545 passed (1 new); WASM rebuilt; rewrite tier green (3,603 passed); always-on harness 689 passed | 75 | 156 | 360C / 0W / 9E / 5EE / 0T (R0086's detail differs) | (this commit) |
 | 2026-12-03 | F2 refusal classes (N2; spec §8.28), built and not wired: a cycle that passes one chart point more than once — the five `DuplicateVertex` refusals (F0055 ×2, C0056, P0040 ×2) — is read as one point of the CDT's input (`weld_passes`, `pass_corners`; `PASSES_WIRED = false`). Measured wired on the three customers: P0040 CORRECT as before (its polygon crosses itself, now a recorded T3 site); C0056 ERROR, the cap's d_ε-sampled rim crossed by the §4.3.4-refined tangent circle; F0055 ERROR at render tessellation, made by the path after any applied update (the same stop with the weld off and the applied flag forced). Production unchanged: corpus `results.json` and update census identical. yang-rs 1,549 passed (4 new); WASM rebuilt; rewrite tier green (3,607 passed) | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
 | 2026-12-03 | Measured, nothing landed (N81; spec §8.29): a build whose update applies nothing is emitted from the Phase A read before the §4.3.4 refinement, which splits mesh edges and does not set Stage 4's topology flag. F0055's natural run is one (28 curves for 33,796 intersection edges). With the flag set by the refinement, one binary: corpus 359C / 0W / 10E / 5EE / 0T, F0055 alone moving, to a render stop beside a tangent contact the meshes do not find; rotation sweep 1,385 OK / 103 ERR / 8 DIFF with no moved build changing outcome (F0056 ×1 and F0057 ×4 in hash). The fix and §8.28's wire-up each cost a corpus case: put to the owner | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |
+| 2026-12-05 | F2 patch chart (N122; `specs/yang_f2_patch_chart.md` §8): a torus with holes in it charts as its whole parameter domain — the rectangle of both periods, cut along one circle of each family through no vertex and across no cycle edge, every cycle a hole (`DomainClass::Whole`). C0065's torus patch, the corpus's one chart refusal, is charted and then refused by the d(T) budget (N106). The owner holds §8.28's wire-up and §8.29's fix (2026-12-05). Corpus `results.json` identical; update census identical but that line; rotation sweep 1,870 of 1,870 lines identical; yang-rs suite green (2 new pins, 1 rewritten); WASM rebuilt; rewrite tier green | 75 | 156 | 360C / 0W / 9E / 5EE / 0T | (this commit) |

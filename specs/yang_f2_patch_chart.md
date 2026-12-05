@@ -62,7 +62,7 @@ answered by a guess.
    not compared). The differences span the image of the patch's loops in
    the period lattice: {0} (the patch does not wrap), a multiple of the u
    period (it wraps the azimuth), a multiple of the v period (a torus tube
-   band), or both (a torus patch of genus ≥ 1 — refused, named).
+   band), or both (a torus with holes in it — the whole domain, §8).
 3. **Degenerate points in the region.** A degenerate iso-line's point lies
    in the patch when an old vertex sits exactly on it or an old triangle
    winds once around it (its corner azimuths, consecutively unwrapped, sum
@@ -78,6 +78,7 @@ answered by a guess.
    | v | none | two of w_v = ±1, opposite; rest (0, 0) | V-BAND | the same with the axes swapped (torus tube band) |
    | u | one | one of w_u = ±1; rest (0, 0) | CAP | the encircling cycle once round from a vertex a, the seam from a straight to the degenerate iso-line, the degenerate edge back, the seam up |
    | u | two (sphere) | all (0, 0) | SPHERE-ZONE | the whole domain rectangle cut along a clear meridian, both poles degenerate edges, every cycle a hole |
+   | u and v, every period pair | none | all (0, 0) | WHOLE | the whole domain rectangle of a doubly periodic surface, cut along one clear circle of each family, every cycle a hole (§8) |
 
 6. **Degenerate edges.** A degenerate edge is subdivided into pieces of at
    most π/2 in u (the Bézier split of F5a); every copy maps to ONE mesh
@@ -151,6 +152,9 @@ paper's NURBS faces do.
 4. The fan-local `ApexInPatch` sites (`rebuild_merge_fan`,
    `refill_fan_hole_*`) belong to repairs F2 retires; they are not
    converted, they go with their passes.
+5. **The whole domain of a doubly periodic surface** (a torus with holes in
+   it), the one class increment 1 refused by its lattice. **Landed
+   2026-12-05 (§8).**
 
 ## 5. Increments 0–2 measured (2026-11-18)
 
@@ -263,3 +267,40 @@ d(T) budget).
 
 **Next:** F2's next unchecked item (roadmap F2: retire the repairs the
 update subsumes, one per corpus run).
+
+## 8. The whole domain of a torus (2026-12-05)
+
+A torus face a cut takes one or more discs out of is neither a disc nor a
+band: its loops reach both periods and no boundary cycle winds. Its
+parameter domain is the whole rectangle of the surface, one period by one
+period, and the paper's NURBS face has that rectangle's four sides in its
+loop as two seams (`refs/text/yang2025_hybrid_boolean.txt:560-561`). The
+chart supplies them (class WHOLE, N122):
+
+- **Admission.** No degenerate point, no winding cycle, and the period pairs
+  the development finds span the whole lattice (two of them bound a cell of
+  area one). Anything else that reaches both periods refuses as `Lattice`.
+- **The two seam circles.** One iso-circle u = u_s and one v = v_s, each
+  through no vertex of the patch and across no cycle edge: the middle of a
+  gap between the patch's coordinates on that axis, the widest clear gap
+  first. A full circle crosses an edge exactly when the edge's extent on the
+  axis holds the circle's coordinate on some period, so the test reads no
+  copy of the domain. No clear circle on an axis refuses as `NoSeam` (a
+  hole in every column of the mesh).
+- **The polygon.** The rectangle `[u_s, u_s + T_u] × [v_s, v_s + T_v]`. One
+  new vertex is on all four corners; each seam circle is subdivided to half
+  the d(T) budget (item 7) and its new vertices are on two opposite sides.
+  Every cycle is a hole, placed whole on the copy inside the rectangle;
+  interiors are carried on theirs.
+
+Pins: `a_torus_with_a_hole_charts_as_its_whole_domain` (the rectangle, the
+corner on four copies, every interior carried, the rebuild keeps the
+boundary and faces outward), `a_torus_with_two_holes_charts_whole_where_a_seam_circle_is_clear`
+(two holes; a hole in every column refuses as `NoSeam`).
+
+**Measured.** Corpus: **360C / 0W / 9E / 5EE / 0T**, `results.json`
+identical. The update census differs in one line of 16,371: C0065's torus
+patch (1,634 triangles, the one `Lattice` refusal) charts as WHOLE with 31
+new seam vertices and is refused by the d(T) budget (rebuilt 1.218e-1 against
+4.285e-2), as the other torus patches are (N106). No patch update on the
+corpus is refused by its chart. Rotation sweep: all 1,870 lines identical.

@@ -50,6 +50,9 @@ pub(crate) enum DomainClass {
     Cap,
     /// A sphere patch covering both poles; every cycle is a hole.
     Zone,
+    /// A patch that wraps both periods of its domain (a torus with holes in
+    /// it); every cycle is a hole of the whole domain rectangle.
+    Whole,
 }
 
 /// Why the domain chart refused a patch. Every variant is loud: the caller
@@ -69,8 +72,9 @@ pub(crate) enum DomainRefusal {
     /// The patch's triangles are not edge-connected.
     Disconnected,
     /// Two developments of one vertex differ by something other than whole
-    /// periods, or the patch's loops reach both periods (a torus patch of
-    /// genus ≥ 1).
+    /// periods, or the patch's loops reach both periods and it is not the
+    /// whole domain with holes in it (a cycle winds, or the loops reach only
+    /// part of the period lattice).
     Lattice,
     /// A triangle winds around an axis the surface has no degenerate point
     /// on.
@@ -631,18 +635,31 @@ fn seam_clear(
     true
 }
 
-/// Points strictly between `v0` and `v1` on the iso-line u = `u`, ordered
-/// from `v0`, so that each piece's chord stays within `sag` of the surface at
-/// its midpoint (bisection; depth-capped — the caller's d(T) gate certifies).
+/// The point at `t` along the iso-line that holds coordinate `ax` at `c`.
+fn iso_at(ax: usize, c: f64, t: f64) -> Point2 {
+    if ax == 0 {
+        Point2::new(c, t)
+    } else {
+        Point2::new(t, c)
+    }
+}
+
+/// Points strictly between `v0` and `v1` on the iso-line that holds
+/// coordinate `ax` at `u`, ordered from `v0`, so that each piece's chord
+/// stays within `sag` of the surface at its midpoint (bisection;
+/// depth-capped — the caller's d(T) gate certifies).
 fn iso_points(
     ctx: &Ctx<'_>,
+    ax: usize,
     u: f64,
     v0: f64,
     v1: f64,
     sag: f64,
 ) -> Result<Vec<f64>, DomainRefusal> {
+    #[allow(clippy::too_many_arguments)]
     fn rec(
         ctx: &Ctx<'_>,
+        ax: usize,
         u: f64,
         a: f64,
         b: f64,
@@ -655,9 +672,9 @@ fn iso_points(
         }
         let m = 0.5 * (a + b);
         let (pa, pb, pm) = (
-            ctx.eval(Point2::new(u, a))?.as_array(),
-            ctx.eval(Point2::new(u, b))?.as_array(),
-            ctx.eval(Point2::new(u, m))?.as_array(),
+            ctx.eval(iso_at(ax, u, a))?.as_array(),
+            ctx.eval(iso_at(ax, u, b))?.as_array(),
+            ctx.eval(iso_at(ax, u, m))?.as_array(),
         );
         let mid = [
             0.5 * (pa[0] + pb[0]),
@@ -669,13 +686,22 @@ fn iso_points(
         if d <= sag {
             return Ok(());
         }
-        rec(ctx, u, a, m, sag, depth + 1, out)?;
+        rec(ctx, ax, u, a, m, sag, depth + 1, out)?;
         out.push(m);
-        rec(ctx, u, m, b, sag, depth + 1, out)
+        rec(ctx, ax, u, m, b, sag, depth + 1, out)
     }
     let mut out = Vec::new();
-    rec(ctx, u, v0, v1, sag, 0, &mut out)?;
+    rec(ctx, ax, u, v0, v1, sag, 0, &mut out)?;
     Ok(out)
+}
+
+/// The copy of `q` in the domain cell with lower corner `origin` and the
+/// periods `period` for sides.
+fn cell(q: Uv, origin: (f64, f64), period: (f64, f64)) -> Uv {
+    Point2::new(
+        q.x() - period.0 * ((q.x() - origin.0) / period.0).floor(),
+        q.y() - period.1 * ((q.y() - origin.1) / period.1).floor(),
+    )
 }
 
 struct Builder {
@@ -977,10 +1003,28 @@ pub(crate) fn domain_chart(
         let (a, b) = (&walks[enc[0]], &walks[enc[1]]);
         other(a) == 0 && other(b) == 0 && ax_wind(a).abs() == 1 && ax_wind(a) == -ax_wind(b)
     };
-    if !dev.lattice.is_empty() && !lat_u && !lat_v {
+    // The patch's loops reach both periods. With no cycle winding, the patch
+    // is the whole domain with holes in it, and its loops then reach every
+    // period pair: two of them span a cell of area one.
+    let lat_both = !dev.lattice.is_empty() && !lat_u && !lat_v;
+    let lat_all = {
+        let mut g = 0i64;
+        for a in &dev.lattice {
+            for b in &dev.lattice {
+                let (mut x, mut y) = (g, (a.0 * b.1 - a.1 * b.0).abs());
+                while y != 0 {
+                    (x, y) = (y, x % y);
+                }
+                g = x;
+            }
+        }
+        g == 1
+    };
+    if lat_both && !(covered.is_empty() && enc.is_empty() && lat_all) {
         return Err(DomainRefusal::Lattice);
     }
     let class = match (covered.len(), enc.len()) {
+        (0, 0) if lat_both => DomainClass::Whole,
         (0, 0) if dev.lattice.is_empty() => DomainClass::Disc,
         (0, 2) if lat_u && band(|w| w.wind.0, |w| w.wind.1) => DomainClass::UBand,
         (0, 2) if lat_v && band(|w| w.wind.1, |w| w.wind.0) => DomainClass::VBand,
@@ -991,7 +1035,8 @@ pub(crate) fn domain_chart(
         _ => return Err(DomainRefusal::Cycles),
     };
     let wrap_axis: Option<(usize, f64)> = match class {
-        DomainClass::Disc => None,
+        // The whole domain is placed by its own cell (`cell`, below).
+        DomainClass::Disc | DomainClass::Whole => None,
         DomainClass::VBand => Some((1, ctx.period[1].ok_or(DomainRefusal::Cycles)?)),
         _ => Some((0, ctx.period[0].ok_or(DomainRefusal::Cycles)?)),
     };
@@ -1052,6 +1097,55 @@ pub(crate) fn domain_chart(
         hits.into_iter().map(|(_, v, q)| (v, q)).collect()
     };
     let mut seam_verts: BTreeSet<u32> = BTreeSet::new();
+    // The whole domain is cut open along one circle of each family, through
+    // no vertex of the patch and across no cycle edge: the middles of the
+    // gaps between all the patch's coordinates on the axis, widest first. A
+    // full circle meets an edge when the edge's extent on the axis holds the
+    // circle's coordinate on some period.
+    let seam_circle = |ax: usize| -> Result<f64, DomainRefusal> {
+        let p = ctx.period[ax].ok_or(DomainRefusal::Cycles)?;
+        let mut cs: Vec<f64> = walks
+            .iter()
+            .flat_map(|w| w.pts.iter().map(|&q| coord(q, ax).rem_euclid(p)))
+            .chain(inner.iter().map(|&(_, q)| coord(q, ax).rem_euclid(p)))
+            .collect();
+        cs.sort_by(f64::total_cmp);
+        cs.dedup();
+        let mut gaps: Vec<(f64, f64)> = (0..cs.len())
+            .map(|i| {
+                let (a, c) = (
+                    cs[i],
+                    if i + 1 < cs.len() {
+                        cs[i + 1]
+                    } else {
+                        cs[0] + p
+                    },
+                );
+                (c - a, 0.5 * (a + c), a, c)
+            })
+            .filter(|&(_, m, a, c)| a < m && m < c)
+            .map(|(w, m, _, _)| (w, m))
+            .collect();
+        gaps.sort_by(|x, y| y.0.total_cmp(&x.0));
+        gaps.into_iter()
+            .map(|g| g.1)
+            .find(|&c| {
+                walks.iter().all(|w| {
+                    w.edges().all(|((_, qa), (_, qb))| {
+                        let (lo, hi) = (
+                            coord(qa, ax).min(coord(qb, ax)),
+                            coord(qa, ax).max(coord(qb, ax)),
+                        );
+                        c + p * ((lo - c) / p).ceil() > hi
+                    })
+                })
+            })
+            .ok_or(DomainRefusal::NoSeam)
+    };
+    let cell_origin = match class {
+        DomainClass::Whole => Some((seam_circle(0)?, seam_circle(1)?)),
+        _ => None,
+    };
 
     // Polygon in (u, v).
     let mut b = Builder {
@@ -1077,22 +1171,24 @@ pub(crate) fn domain_chart(
         deg_new.insert(d, c);
         Ok(c)
     };
-    // An iso-line seam u = `u` from `v0` to `v1` (exclusive), through the
-    // interior vertices on it, each piece subdivided to `sag`.
+    // An iso-line seam holding coordinate `ax` at `u`, from `v0` to `v1`
+    // (exclusive) of the other, through the interior vertices on it, each
+    // piece subdivided to `sag`.
     let sag = 0.5 * budget;
-    let iso_seam = |u: f64,
+    let iso_seam = |ax: usize,
+                    u: f64,
                     v0: f64,
                     v1: f64,
                     fixed: &[(u32, Uv)],
                     nv: &mut Vec<Point3>|
      -> Result<Vec<(f64, ChartVert)>, DomainRefusal> {
         let mut stops: Vec<(f64, Option<u32>)> = vec![(v0, None)];
-        stops.extend(fixed.iter().map(|&(v, q)| (q.y(), Some(v))));
+        stops.extend(fixed.iter().map(|&(v, q)| (coord(q, 1 - ax), Some(v))));
         stops.push((v1, None));
         let mut out = Vec::new();
         for w in stops.windows(2) {
-            for v in iso_points(&ctx, u, w[0].0, w[1].0, sag)? {
-                nv.push(ctx.eval(Point2::new(u, v))?);
+            for v in iso_points(&ctx, ax, u, w[0].0, w[1].0, sag)? {
+                nv.push(ctx.eval(iso_at(ax, u, v))?);
                 out.push((v, ChartVert::New(nv.len() - 1)));
             }
             if let Some(m) = w[1].1 {
@@ -1231,7 +1327,7 @@ pub(crate) fn domain_chart(
             let u_end = pa.x() + we.wind.0 as f64 * p;
             let fixed = on_seam(pa, foot);
             seam_verts.extend(fixed.iter().map(|f| f.0));
-            let seam = iso_seam(pa.x(), pa.y(), v_d, &fixed, &mut new_verts)?;
+            let seam = iso_seam(0, pa.x(), pa.y(), v_d, &fixed, &mut new_verts)?;
             let dv = deg_vert(d, pa.x(), &mut new_verts)?;
             let mut outer = Vec::new();
             let n = we.verts.len();
@@ -1302,7 +1398,7 @@ pub(crate) fn domain_chart(
                     )
                 })
                 .ok_or(DomainRefusal::NoSeam)?;
-            let seam = iso_seam(u_s, v_lo, v_hi, &[], &mut new_verts)?;
+            let seam = iso_seam(0, u_s, v_lo, v_hi, &[], &mut new_verts)?;
             let south = deg_vert(v_lo.to_bits(), u_s, &mut new_verts)?;
             let north = deg_vert(v_hi.to_bits(), u_s, &mut new_verts)?;
             let pieces = (p / MAX_DEGENERATE_PIECE).ceil().max(1.0) as usize;
@@ -1326,6 +1422,60 @@ pub(crate) fn domain_chart(
             let holes = place_holes(&mut b, &walks, &all, &outer, wrap_axis)?;
             (outer, holes)
         }
+        DomainClass::Whole => {
+            let (u_s, v_s) = cell_origin.ok_or(DomainRefusal::Cycles)?;
+            let (pu, pv) = (
+                ctx.period[0].ok_or(DomainRefusal::Cycles)?,
+                ctx.period[1].ok_or(DomainRefusal::Cycles)?,
+            );
+            // The domain rectangle: one new vertex at its corner, on all four
+            // corners, and each seam circle's points on two opposite sides.
+            new_verts.push(ctx.eval(Point2::new(u_s, v_s))?);
+            let corner = ChartVert::New(new_verts.len() - 1);
+            let along_u = iso_seam(1, v_s, u_s, u_s + pu, &[], &mut new_verts)?;
+            let along_v = iso_seam(0, u_s, v_s, v_s + pv, &[], &mut new_verts)?;
+            let mut outer = vec![b.push(Point2::new(u_s, v_s), corner, false)];
+            for &(u, c) in &along_u {
+                outer.push(b.push(Point2::new(u, v_s), c, false));
+            }
+            outer.push(b.push(Point2::new(u_s + pu, v_s), corner, false));
+            for &(v, c) in &along_v {
+                outer.push(b.push(Point2::new(u_s + pu, v), c, false));
+            }
+            outer.push(b.push(Point2::new(u_s + pu, v_s + pv), corner, false));
+            for &(u, c) in along_u.iter().rev() {
+                outer.push(b.push(Point2::new(u, v_s + pv), c, false));
+            }
+            outer.push(b.push(Point2::new(u_s, v_s + pv), corner, false));
+            for &(v, c) in along_v.iter().rev() {
+                outer.push(b.push(Point2::new(u_s, v), c, false));
+            }
+            let outer = b.ccw(outer)?;
+            // No cycle crosses a seam circle, so each lies in the cell whole,
+            // on the copy its first vertex is on.
+            let mut holes = Vec::with_capacity(walks.len());
+            for w in &walks {
+                let at = cell(w.pts[0], (u_s, v_s), (pu, pv));
+                let (du, dv) = (at.x() - w.pts[0].x(), at.y() - w.pts[0].y());
+                if !point_in_polygon(at, &outer, &b.pts) {
+                    return Err(DomainRefusal::Polygon);
+                }
+                holes.push(
+                    w.verts
+                        .iter()
+                        .zip(&w.pts)
+                        .map(|(&v, &p)| {
+                            b.push(
+                                Point2::new(p.x() + du, p.y() + dv),
+                                ChartVert::Mesh(v),
+                                false,
+                            )
+                        })
+                        .collect(),
+                );
+            }
+            (outer, holes)
+        }
     };
 
     let (outer, holes, passes) = if one_point_passes {
@@ -1345,6 +1495,17 @@ pub(crate) fn domain_chart(
             continue;
         }
         let q = match wrap_axis {
+            None if class == DomainClass::Whole => {
+                let (o, p) = (
+                    cell_origin.ok_or(DomainRefusal::Cycles)?,
+                    (
+                        ctx.period[0].ok_or(DomainRefusal::Cycles)?,
+                        ctx.period[1].ok_or(DomainRefusal::Cycles)?,
+                    ),
+                );
+                let q = cell(base, o, p);
+                b.inside(q, &outer, &holes).then_some(q)
+            }
             None => b.inside(base, &outer, &holes).then_some(base),
             Some((ax, p)) => [0.0, -1.0, 1.0, -2.0, 2.0]
                 .iter()
@@ -1826,7 +1987,7 @@ mod tests {
     }
 
     #[test]
-    fn a_torus_with_a_hole_is_refused_by_its_lattice() {
+    fn a_torus_with_a_hole_charts_as_its_whole_domain() {
         let m = grid(
             &torus(),
             (0.0, TAU, 12),
@@ -1835,7 +1996,75 @@ mod tests {
             true,
             |i, j| !(i == 3 && j == 2),
         );
-        assert_eq!(chart(torus(), &m).unwrap_err(), DomainRefusal::Lattice);
+        let c = chart(torus(), &m).expect("the whole domain charts");
+        assert_eq!(c.class, DomainClass::Whole);
+        // The rectangle is one period by one period, and the hole lies in it.
+        let (lo, hi) = c.polygon.boundary.iter().fold(
+            ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+            |(lo, hi), &i| {
+                let q = c.polygon.verts[i as usize];
+                (
+                    [lo[0].min(q.x()), lo[1].min(q.y())],
+                    [hi[0].max(q.x()), hi[1].max(q.y())],
+                )
+            },
+        );
+        assert!((hi[0] - lo[0] - TAU).abs() < 1e-12 && (hi[1] - lo[1] - TAU).abs() < 1e-12);
+        assert_eq!(c.polygon.holes.len(), 1);
+        for &i in &c.polygon.holes[0] {
+            let q = c.polygon.verts[i as usize];
+            assert!(lo[0] < q.x() && q.x() < hi[0] && lo[1] < q.y() && q.y() < hi[1]);
+        }
+        // One new vertex is on all four corners; every other seam vertex is
+        // on two opposite sides.
+        let mut copies: BTreeMap<usize, usize> = BTreeMap::new();
+        for &i in &c.polygon.boundary {
+            match c.back[i as usize] {
+                ChartVert::New(k) => *copies.entry(k).or_default() += 1,
+                ChartVert::Mesh(v) => panic!("mesh vertex {v} on a seam through no vertex"),
+            }
+        }
+        assert_eq!(copies.values().filter(|&&n| n == 4).count(), 1);
+        assert!(copies.values().all(|&n| n == 2 || n == 4));
+        assert_eq!(copies.len(), c.new_verts.len());
+        // Every vertex of the patch off the hole is carried inside.
+        let on_hole: BTreeSet<u32> = loops(&m.tris).into_iter().flatten().collect();
+        let all: BTreeSet<u32> = m.tris.iter().flatten().copied().collect();
+        assert_eq!(c.interior.len(), all.len() - on_hole.len());
+        assert_eq!(c.removed_outside, 0);
+        let plan = rebuild_holds(torus(), &m);
+        assert_eq!(plan.new_verts.len(), c.new_verts.len());
+    }
+
+    #[test]
+    fn a_torus_with_two_holes_charts_whole_where_a_seam_circle_is_clear() {
+        // Two holes on different columns and rows: a circle of each family
+        // still misses both.
+        let m = grid(
+            &torus(),
+            (0.0, TAU, 12),
+            (-PI, PI, 8),
+            true,
+            true,
+            |i, j| !((i == 3 && j == 2) || (i == 8 && j == 5)),
+        );
+        let c = chart(torus(), &m).expect("the whole domain charts");
+        assert_eq!(c.class, DomainClass::Whole);
+        assert_eq!(c.polygon.holes.len(), 2);
+        rebuild_holds(torus(), &m);
+        // A hole in every column leaves no clear circle round the tube.
+        let m = grid(
+            &torus(),
+            (0.0, TAU, 12),
+            (-PI, PI, 8),
+            true,
+            true,
+            |i, j| j != [0, 3, 6, 1, 4, 7, 2, 5, 0, 3, 6, 3][i],
+        );
+        match chart(torus(), &m) {
+            Err(DomainRefusal::NoSeam) => {}
+            other => panic!("expected NoSeam, got {:?}", other.map(|c| c.class)),
+        }
     }
 
     #[test]

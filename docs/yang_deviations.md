@@ -221,7 +221,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N119 | OPEN (2026-11-17; F2, F1, F7) | I6.6 `cancel_subresolution_pleats` (`boolean.rs`) deletes an opposite-winding twin pair of kept triangles with no `f64` area before the I6 `NonManifoldInput` guard (R0049, R0019); the paper keeps implicit points, so the twins never exist (`:510-516`) |
 | N120 | OPEN (2026-11-17; F5a, F2, F7) | Post-Stage-2 near-welds before `keep_set`: KV10 (all-planar pairs) and KV15 (planar-only vertices of mixed pairs) weld vertices within `TAU_WORK·(1+scale)` to reconcile `f64` rounding of implicit points (matrix 4.2-22); PR-6 is N103, `weld_lpi_pencils` N70 |
 | N121 | **RESOLVED 2026-11-28** (the junction-twin collapse DELETED, roadmap F2: on the corpus it merged the point-pinch copies the Stage-4 entry split had just made — F0058, F0060; the entry call now separates line pinches only — and two exact twins of F0059, which the N47 weld takes) | PR-KV9 collapsed ellipse-junction vertices that relocated onto the same exact `f64` point (one curve crossing met by the chords several times); bit-exact, no band; §4.3 removes same-loop points during optimization (`:535-536`) |
-| N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam, an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
+| N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20; a torus with holes in it is charted as its whole domain since 2026-12-05) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam (both periods: along one circle of each family), an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
 
@@ -10436,14 +10436,16 @@ sphere's pole are edges of its rectangular domain and part of its loop.
 `specs/yang_f2_patch_chart.md`) charts a patch on its surface's
 `ParamSurface` domain from the patch's own triangles (developed onto the
 universal cover; the period lattice, covered degenerate points and cycle
-windings choose DISC, U-BAND, V-BAND, CAP or ZONE). Our faces carry no seam
-or degenerate edge, so it supplies them: (1) a patch that wraps a period is
-cut along a SEAM it chooses — the shortest chart segment between the two
+windings choose DISC, U-BAND, V-BAND, CAP, ZONE or WHOLE). Our faces carry no
+seam or degenerate edge, so it supplies them: (1) a patch that wraps a period
+is cut along a SEAM it chooses — the shortest chart segment between the two
 encircling cycles clear of every cycle (bands), the iso-line from the
-nearest clear cycle vertex to the degenerate line (caps), or a meridian
-through no vertex (zones); iso-line seams are subdivided to half the d(T)
-budget at their midpoints, interior vertices lying exactly on a seam become
-seam vertices; (2) a cone apex or sphere pole inside the patch is a
+nearest clear cycle vertex to the degenerate line (caps), a meridian
+through no vertex (zones), or, for a torus with holes in it, one circle of
+each family through no vertex and across no cycle edge, the four sides of
+the whole domain rectangle (whole; spec §8); iso-line seams are subdivided
+to half the d(T) budget at their midpoints, interior vertices lying exactly
+on a seam become seam vertices; (2) a cone apex or sphere pole inside the patch is a
 DEGENERATE EDGE of the polygon, split into pieces of at most π/2 in u, every
 copy mapped to one mesh vertex (the old one on the point, else a new one);
 a CDT triangle with two corners on it has two identical 3D corners and is
@@ -10472,8 +10474,12 @@ way), and the d(T) gate certifies every triangle.
 face loop with seam and degenerate edges, D14 / F5b's Stage 1 on the
 interface) make the cut and the degenerate edge inputs rather than choices;
 the scaled metric goes with N106's d(T) remediation. Not refused: a patch
-whose apex or pole lies ON a cycle (`DegenerateOnCycle`) and a torus patch of
-genus ≥ 1 (`Lattice`) keep their triangles, named in the census. **State:
-OPEN** (2026-11-18, F2 increment 2; 2026-11-20, increment 3: one chart for
-the update, corpus held with no category move — 16,345 domain charts, cone
-patches rebuilt 2,357 → 2,519, torus 7 → 20; spec §6).
+whose apex or pole lies ON a cycle (`DegenerateOnCycle`) and a torus with
+holes that leave no circle of one family clear (`NoSeam`) keep their
+triangles, named in the census. **State: OPEN** (2026-11-18, F2 increment 2;
+2026-11-20, increment 3: one chart for the update, corpus held with no
+category move — 16,345 domain charts, cone patches rebuilt 2,357 → 2,519,
+torus 7 → 20; spec §6. 2026-12-05: a torus with holes in it charts as its
+whole domain — C0065's patch, the corpus's one chart refusal, is charted and
+then refused by the d(T) budget (N106); corpus `results.json` and all 1,870
+rotation-sweep lines identical; spec §8).
