@@ -220,6 +220,16 @@ like this. the fixes must be principled. the principles are the paper."*
   vertices keep their indices at one position and must go to the CDT as one
   point; and `git add` a new source file before `./scripts/build-wasm.sh`,
   or the fingerprint certifies a bundle without it.
+- **A cap triangulation change moves the seam of a later operation.**
+  kernel-v2's curve recovery (`recover.rs`, `recover_output_curves`) takes
+  a hole wall's seam foot from the rim vertices by azimuth, then by vertex
+  index, so the order yang writes a loop in decides where the next boolean
+  samples that circle from. A change in mesh hash or in placed-vertex counts
+  of a LATER operation with identical exact volume is this, not a geometry
+  change (read on `F0087`, ledger N86). Run
+  `cargo clippy --all-targets -p yang-rs -p kernel-v2 -- -D warnings` by hand
+  before starting a gate chain: the chain does not stop at a failed lint and
+  the fix changes the kernel fingerprint the rewrite tier recorded.
 - **T6's capture test reads the pair's own two faces.** A contact pair is
   the arrangement's own when it joined some pair of the two triangles'
   one-rings, and each one-ring is taken in the triangle's own face mesh

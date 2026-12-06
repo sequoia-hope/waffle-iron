@@ -8159,14 +8159,35 @@ a mesh volume digit, one in an edge index of its error text).
 Nothing is deleted. The flip, re-fan and region arms still act in the
 second group, and the merge and split arms take their candidates from the
 re-fan's refusal (`RelocOutcome::NonSimple`), so `stage0/reloc.rs` goes as
-a whole with F6's 2D Boolean on the curves. Two things are not read: the
-later operations of `F0087`, `F0088`, `F0089` and `F0090` place fewer rim
-vertices with the update on (67,800 → 66,122 over the corpus) while every
-oracle holds, and the n-ary path (`stage0/nary.rs`) has its own flip and
-revert, not converted. Census lines `s0_nary_fold_flip` and
-`s0_nary_fold_revert` now count them: neither fired in the corpus run (how
-many groups reach the n-ary overlay there was not counted, and the rotation
-sweep is not censused).
+a whole with F6's 2D Boolean on the curves. The n-ary path
+(`stage0/nary.rs`) has its own flip and revert, not converted. Census lines
+`s0_nary_fold_flip` and `s0_nary_fold_revert` now count them: neither fired
+in the corpus run (how many groups reach the n-ary overlay there was not
+counted, and the rotation sweep is not censused).
+
+**Why later operations place fewer rim vertices with the update on (read on
+`F0087`, 2026-12-05).** Over the corpus the overlays of `F0087`, `F0088`,
+`F0089` and `F0090` place 66,122 vertices where they placed 67,800; every
+oracle holds and exact volume, body count and Euler characteristic are the
+same. On `F0087` the sixth overlay places 180 for 182, straight after the
+fifth cut's region is rebuilt where it was flipped. The fifth boolean's
+output is the same set of edges either way: the new hole's two rims are
+four arcs each, cut at the quadrant points. What differs is the edge the
+cap face's hole loop is written from (at 270° with the update, at 180°
+without) — the loop walk starts where the cap's triangles put it. The
+result then goes through kernel-v2's curve recovery
+(`kernel-v2/src/recover.rs`, `recover_output_curves`, N77), which makes
+the hole wall one seamed band and takes the seam's foot from the rims'
+vertices: the pair closest in azimuth, and among equals the lowest vertex
+index. The sixth boolean receives the hole with its seam at 270° in one
+run and at 180° in the other, Stage 1 samples that circle from the seam, so
+its 14 rim points sit half a step apart and the overlay with the next
+cutter meets a different polygon. So the seam of a hole a boolean leaves
+untouched follows the order the result was written in, not the geometry:
+an index rule outside yang-rs, at the restoration of the boundary curves
+(§4.4.2, `:586-598`), F6's. Not read: which clause of the recovery's
+choice decided here (the azimuth comparison or the index tie), and the
+other three cases.
 Pins (`stage0/region_update.rs`): `a_folded_region_is_rebuilt_from_its_boundary`,
 `merged_vertices_are_one_point_of_the_polygon`,
 `a_boundary_that_crosses_itself_is_refused_and_kept`,

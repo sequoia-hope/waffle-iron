@@ -410,3 +410,15 @@ whose ladder only re-triangulated, it no longer acts. Corpus 360C / 0W /
 Not done here: the n-ary overlay (`stage0/nary.rs`) has its own flip and
 revert; and the update's census (`YANG_441_UPDATE_CENSUS`) now carries a
 `DOMAIN patch=0` line for each Stage-0 region ahead of Stage 4's lines.
+
+**A different triangulation moves a later operation's seam.** With the
+update on, later overlays of `F0087`–`F0090` place fewer vertices (66,122
+for 67,800 over the corpus) with every oracle and the exact volume
+unchanged. Read on `F0087`: the fifth boolean emits the same edges either
+way, but the cap's hole loop is written from a different arc, and
+kernel-v2's curve recovery (`recover_output_curves`) takes the hole wall's
+seam foot from the rim vertices by azimuth and then by vertex index. The
+next boolean gets the hole with its seam a quarter turn away and samples
+its circle from there. The seam of an untouched hole follows the order
+the result was written in; that rule is outside yang-rs and belongs to
+F6's emission (ledger N86).
