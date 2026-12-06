@@ -8111,6 +8111,68 @@ not yet a measurement: the first group ends when the overlay's regions are
 triangulated after their points are placed, and the second when the 2D
 Boolean reads the curves themselves, which is F6's.
 
+**The first group is rebuilt by the §4.4.1 update (2026-12-05).**
+`stage0/region_update.rs` (`update_folded_regions`) runs at the head of
+every pass of the ladder. A region of one class that holds a folded
+triangle with a placed vertex is a trimmed patch: its class-boundary and
+domain-boundary edges are its cycles, and `rebuild_patch_domain` — the
+function Stage 4's update calls — triangulates it again on the pair's
+plane, "through CDT" (`:552-556`). Vertices the overlay merged onto one
+position keep their indices; a run of them along the boundary is one point
+of the polygon (Fig. 11(b) to (c)), and the triangles of no area between
+them are written back so every index stays on the boundary it was on. Every
+new triangle passes the overlay's own validity gate (`gate_tri_valid_ex`,
+exact positions). A region the update refuses keeps its triangles and the
+ladder takes its folds as before.
+
+Measured from one binary, the update off and on, corpus at `8ebc7525`:
+
+| arm | off | on |
+|---|---|---|
+| region rebuilt by the update | — | 134 in 20 cases |
+| edge flip | 272 in 20 cases | 79 in 9 |
+| one vertex's star re-fanned | 98 in 14 | 14 in 2 |
+| a region of several re-triangulated | 176 in 16 | 23 in 7 |
+| Fig. 11(b) merge | 68 in 6 | 68 in 6 |
+| Fig. 11(a) split | 1 | 1 |
+| Fig. 11(a) slide | 6 in 2 | 8 in 2 (`F0072` 4 → 6) |
+| revert to the chord position (N115) | 199 in 10 | 195 in 10 (`F0072` 40 → 36) |
+| rim-order settle | 16 in 4 | 16 in 4 |
+
+In all 14 cases of the first group the ladder no longer acts. Of the
+second group `F0088` keeps one flip and its two reverts, `R0063` only its
+reverts, and the other eight still flip, re-fan or re-triangulate
+(`F0064`, `F0067`, `F0072`, `R0026`, `R0051`, `R0059`, `R0072`, `R0099`).
+The update refuses 140 regions, all in the second group: 106 at the CDT
+(10 cases), 17 where it would remove an interior vertex of the region
+(`F0064`, `F0067` — the overlay's tables are indexed by vertex and by
+triangle, so the region is kept), and 17 where a new triangle stands on
+three exactly collinear sweep vertices (`F0067`, `R0099`). The CDT refusals
+were read on five cases before merged vertices were taken as one point:
+with no merged vertex on the boundary every one was the boundary crossing
+itself (`TriangulationFailed`), which is the second group's definition.
+Corpus 360C / 0W / 9E / 5EE / 0T with no category move (four detail
+strings, `F0072`, `F0087`, `F0088`, `F0090`); rotation sweep 1,386 OK /
+104 ERR / 6 DIFF with no status move (41 lines differ in hash, one also in
+a mesh volume digit, one in an edge index of its error text).
+
+Nothing is deleted. The flip, re-fan and region arms still act in the
+second group, and the merge and split arms take their candidates from the
+re-fan's refusal (`RelocOutcome::NonSimple`), so `stage0/reloc.rs` goes as
+a whole with F6's 2D Boolean on the curves. Two things are not read: the
+later operations of `F0087`, `F0088`, `F0089` and `F0090` place fewer rim
+vertices with the update on (67,800 → 66,122 over the corpus) while every
+oracle holds, and the n-ary path (`stage0/nary.rs`) has its own flip and
+revert, not converted. Census lines `s0_nary_fold_flip` and
+`s0_nary_fold_revert` now count them: neither fired in the corpus run (how
+many groups reach the n-ary overlay there was not counted, and the rotation
+sweep is not censused).
+Pins (`stage0/region_update.rs`): `a_folded_region_is_rebuilt_from_its_boundary`,
+`merged_vertices_are_one_point_of_the_polygon`,
+`a_boundary_that_crosses_itself_is_refused_and_kept`,
+`a_rebuild_that_drops_an_interior_vertex_is_refused_and_kept`,
+`a_region_with_no_fold_is_left_alone`.
+
 ### N87 — The crease and corner transits apply §4.5.1 to the boundary and corner points the paper sends to §4.5.2 (matrix U-3)
 
 **Paper.** §4.5.1 (`:635-657`, Fig. 13): strategy 1 (optimize across the

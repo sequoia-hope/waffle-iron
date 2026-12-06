@@ -359,3 +359,54 @@ test-only, kept as the second construction
 `SurfaceChart` still charts the construct pass's whole-patch rebuild
 (`rebuild_patch_planar_bounded`, line collapse — it goes with F6).
 
+## 10. Stage-0 overlay regions (2026-12-05)
+
+The §4.5.5 overlay (`coplanar_overlay`) runs its 2D Boolean and its
+triangulation in one call, on the chord positions of the rims. Stage 0 then
+places the rim vertices on their circles, and a triangle a placed vertex
+folded was repaired by a ladder of Stage 0's own (`stage0/reloc.rs`, ledger
+N86): edge flips, a re-fan of one vertex's star, a re-triangulation of a
+region of several.
+
+A folded region is a trimmed patch whose boundary moved, which is what the
+§4.4.1 update answers (`refs/text/yang2025_hybrid_boolean.txt:552-561`).
+`stage0/region_update.rs` (`update_folded_regions`) runs at the head of
+every pass of the ladder:
+
+- **The patch.** Triangles joined across an edge that two triangles of one
+  class share are one region. Every other edge — a class boundary (the
+  intersection curve) or a domain boundary — is a boundary edge, and the
+  directed boundary edges chain into the cycles. A boundary that reaches
+  one vertex twice is refused.
+- **The update.** `rebuild_patch_domain` on `Surface::Plane` of the pair's
+  frame: the domain chart, the CDT with the cycles as constraints,
+  orientation from the boundary. d(T) is zero on a plane, so the budget
+  refuses nothing.
+- **Merged vertices.** The overlay's merges are positions only: the merged
+  vertices keep their indices and share one position, with triangles of no
+  area between them. A run of them along a cycle is one point of the
+  polygon; the triangles of no area are written back as a fan from the next
+  boundary vertex, so each index stays on the boundary it was on and the
+  triangle count is unchanged. One position reached by two runs, or by an
+  interior vertex, is refused.
+- **What Stage 0 keeps of its own.** The overlay's tables are indexed by
+  triangle and by vertex, so a rebuild that removes an interior vertex or
+  changes the count is refused. Every new triangle must pass
+  `gate_tri_valid_ex`, the ladder's validity on exact positions: the chart
+  is f64, and three exactly collinear sweep vertices can show it a sliver
+  of area.
+
+A refused region keeps its triangles and the ladder takes its folds.
+
+**Measured, one binary, off and on (corpus at `8ebc7525`).** 134 regions
+rebuilt in 20 cases, 140 refused in 10 (106 at the CDT, 17 for an interior
+vertex, 17 for a collinear triple). Flips 272 → 79, re-fans 98 → 14,
+region re-triangulations 176 → 23; merges, the split and the settle
+unchanged; slides 6 → 8 and reverts 199 → 195 (`F0072`). In the 14 cases
+whose ladder only re-triangulated, it no longer acts. Corpus 360C / 0W /
+9E / 5EE / 0T, four detail strings; rotation sweep 1,386 OK / 104 ERR /
+6 DIFF, no status moving, 41 lines differing.
+
+Not done here: the n-ary overlay (`stage0/nary.rs`) has its own flip and
+revert; and the update's census (`YANG_441_UPDATE_CENSUS`) now carries a
+`DOMAIN patch=0` line for each Stage-0 region ahead of Stage 4's lines.

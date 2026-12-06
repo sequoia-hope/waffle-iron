@@ -213,6 +213,13 @@ like this. the fixes must be principled. the principles are the paper."*
 - **Grade a matrix row FAITHFUL only when the code does what the row's quote
   says,** including its trigger. A Claude session reviews every kernel commit
   independently before it lands; an overclaimed grade gets reverted.
+- **Stage 0 rebuilds a folded overlay region with the §4.4.1 update before
+  its own ladder** (`stage0/region_update.rs`, N86). Three traps: the update
+  removes an interior vertex of a plane patch, and Stage 0's tables are
+  indexed by vertex and triangle, so that rebuild is refused; merged overlay
+  vertices keep their indices at one position and must go to the CDT as one
+  point; and `git add` a new source file before `./scripts/build-wasm.sh`,
+  or the fingerprint certifies a bundle without it.
 - **T6's capture test reads the pair's own two faces.** A contact pair is
   the arrangement's own when it joined some pair of the two triangles'
   one-rings, and each one-ring is taken in the triangle's own face mesh

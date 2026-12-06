@@ -72,6 +72,7 @@ pub(crate) use frame::*;
 mod reloc;
 #[allow(unused_imports)]
 pub(crate) use reloc::*;
+mod region_update;
 mod rim_chords;
 #[allow(unused_imports)]
 pub(crate) use rim_chords::*;
@@ -1593,6 +1594,23 @@ pub(crate) fn stage0_preprocess(a: &BRep, b: &BRep) -> Result<Option<Stage0>, Ya
         );
         loop {
             let mut changed = false;
+            // The §4.4.1 update of every region a placed vertex folded
+            // (`region_update`, N86): the region is triangulated again from
+            // its boundary. A region it refuses keeps its triangles, and
+            // the arms below take its folds.
+            let done = region_update::update_folded_regions(
+                &mut overlay.tris,
+                &overlay.class,
+                &mut edge_map,
+                &coords,
+                frame,
+                &exact_pos!(),
+                &minted_mark,
+            );
+            crate::repair_census::log("s0_region_update", done.rebuilt);
+            for why in &done.refused {
+                crate::repair_census::log(why.tag(), 1);
+            }
             for ti in 0..overlay.tris.len() {
                 let t = overlay.tris[ti];
                 if tri_degenerate(&t, &coords) || tri_area(&t, &coords) > 0.0 {

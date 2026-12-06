@@ -744,6 +744,7 @@ pub(crate) fn overlay_nary_group(
                             .push(idx);
                     }
                 }
+                crate::repair_census::log("s0_nary_fold_flip", 1);
                 flipped = true;
                 changed = true;
                 break;
@@ -768,6 +769,7 @@ pub(crate) fn overlay_nary_group(
                             ),
                         );
                         coords[vi] = lifted;
+                        crate::repair_census::log("s0_nary_fold_revert", 1);
                         changed = true;
                     }
                 }
