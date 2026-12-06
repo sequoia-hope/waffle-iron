@@ -408,7 +408,9 @@ whose ladder only re-triangulated, it no longer acts. Corpus 360C / 0W /
 6 DIFF, no status moving, 41 lines differing.
 
 Not done here: the n-ary overlay (`stage0/nary.rs`) has its own flip and
-revert; and the update's census (`YANG_441_UPDATE_CENSUS`) now carries a
+revert, which act in no corpus case and in three moved builds of the
+rotation sweep (`R0046` motion 3, `R0015` motion 1, `R0063` motion 3), so
+it is left for F6; and the update's census (`YANG_441_UPDATE_CENSUS`) now carries a
 `DOMAIN patch=0` line for each Stage-0 region ahead of Stage 4's lines.
 
 **A different triangulation moves a later operation's seam.** With the

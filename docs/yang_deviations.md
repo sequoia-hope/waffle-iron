@@ -8162,8 +8162,20 @@ re-fan's refusal (`RelocOutcome::NonSimple`), so `stage0/reloc.rs` goes as
 a whole with F6's 2D Boolean on the curves. The n-ary path
 (`stage0/nary.rs`) has its own flip and revert, not converted. Census lines
 `s0_nary_fold_flip` and `s0_nary_fold_revert` now count them: neither fired
-in the corpus run (how many groups reach the n-ary overlay there was not
-counted, and the rotation sweep is not censused).
+in the corpus run, and over the rotation sweep's 1,870 builds they act in
+three moved ones — 2 flips and 2 reverts on `R0046` motion 3 (a loud ERROR
+either way), 2 reverts on `R0015` motion 1 and 21 on `R0063` motion 3 (both
+OK). How many groups reach the n-ary overlay was not counted. With one
+build that flips, the n-ary gate is left as it is; its reverts are N115's
+and go with F6.
+
+Over the same sweep the pair ladder's census (builds, not cases): 508
+regions rebuilt by the update in 101 builds and 380 refused (295 at the
+CDT in 50, 72 collinear in 28, 13 interior vertex in 2); the ladder still
+flips 187 times in 35 builds, re-fans 32 in 11, re-triangulates 53 regions
+in 23, merges 218 in 44, splits 2, slides 48 in 8, reverts 399 in 44 and
+settles 25 in 14. No sweep was censused with the update off, so these have
+no before figure.
 
 **Why later operations place fewer rim vertices with the update on (read on
 `F0087`, 2026-12-05).** Over the corpus the overlays of `F0087`, `F0088`,
