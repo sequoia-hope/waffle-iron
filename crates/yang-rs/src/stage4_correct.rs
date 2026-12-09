@@ -910,6 +910,11 @@ pub(crate) fn stage4_chord_band(a: &BRep, b: &BRep) -> Option<f64> {
 /// With `pinch_sheets` given, two intersection points of one intersection
 /// loop are one class whether or not a mesh edge joins them (§4.3.3's
 /// "another point on the same loop"). Returns whether a merge was made.
+///
+/// With `curves` (the operands and the sweep's d_ε) a merge that joins the
+/// two ends of an intersection curve with one point between them is followed
+/// by §4.5.3's removal of that point: the curve now runs out from the merged
+/// end and back ([`reversal::remove_out_and_back_point`], `:746-751`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn merge_same_point_classes(
     pass: &str,
@@ -922,6 +927,7 @@ pub(crate) fn merge_same_point_classes(
     pinch_sheets: Option<&std::collections::BTreeMap<u32, u32>>,
     full_arrangement: bool,
     mut tangential_verts: Option<&mut std::collections::BTreeSet<u32>>,
+    curves: Option<(&BRep, &BRep, f64)>,
 ) -> Result<bool, YangError> {
     let max_rounds = mesh.verts.len() + 1;
     let mut rounds = 0usize;
@@ -964,6 +970,39 @@ pub(crate) fn merge_same_point_classes(
         if std::env::var_os("YANG_DOUBLECOVER_PROBE").is_some() {
             eprintln!("[collapse-site] same-point classes ({pass}) {map:?}");
         }
+        // The curves that this merge closes on themselves, read while the
+        // mesh still holds them as chains. Two points of one class can make
+        // the curves unreadable until they are merged (an intersection edge
+        // between them matches two curves); such a mesh has no chain to read
+        // a site from, and the sweep reads it after the merge.
+        let out_and_back = match curves {
+            Some((a, b, _)) => {
+                let attribution = TriangleAttributionMap {
+                    attributions: std::mem::take(attr_vec),
+                };
+                let labels = TriangleSideLabelMap {
+                    labels: if full_arrangement {
+                        std::mem::take(side_labels)
+                    } else {
+                        Vec::new()
+                    },
+                };
+                let read = reversal::curve_chains(
+                    mesh,
+                    &attribution,
+                    full_arrangement.then_some(&labels),
+                    a,
+                    b,
+                );
+                *attr_vec = attribution.attributions;
+                if full_arrangement {
+                    *side_labels = labels.labels;
+                }
+                read.map(|chains| reversal::out_and_back_after_merge(mesh, &chains, &map))
+                    .unwrap_or_default()
+            }
+            None => Vec::new(),
+        };
         collapse::merge_vertex_classes_with_bounds(
             mesh,
             attr_vec,
@@ -973,6 +1012,29 @@ pub(crate) fn merge_same_point_classes(
             full_arrangement,
             tangential_verts.as_deref_mut(),
         );
+        if let Some((_, _, d_eps)) = curves {
+            for (point, end) in out_and_back {
+                let removed = reversal::remove_out_and_back_point(
+                    mesh,
+                    attr_vec,
+                    side_labels,
+                    tri_bounds,
+                    point,
+                    end,
+                    d_eps,
+                    full_arrangement,
+                    tangential_verts.as_deref_mut(),
+                );
+                crate::repair_census::log(
+                    if removed {
+                        "s433_merge_out_and_back"
+                    } else {
+                        "s433_merge_out_and_back_refused"
+                    },
+                    1,
+                );
+            }
+        }
     }
 }
 
@@ -4638,6 +4700,7 @@ fn stage4_relocate_and_correct_inner(
             Some(pinch_sheets),
             full_arrangement,
             Some(&mut *tangential_verts),
+            Some((a, b, d_eps)),
         ) {
             Ok(any) => collapsed_any |= any,
             Err(e) => {
@@ -4753,6 +4816,7 @@ fn stage4_relocate_and_correct_inner(
             Some(pinch_sheets),
             full_arrangement,
             Some(&mut *tangential_verts),
+            Some((a, b, d_eps)),
         ) {
             Ok(any) => collapsed_any |= any,
             Err(e) => {

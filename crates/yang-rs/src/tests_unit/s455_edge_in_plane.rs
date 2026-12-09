@@ -54,7 +54,13 @@ fn unit(a: [f64; 3]) -> [f64; 3] {
 /// `n = u × v` (unit), extruded by `depth` along `n`. Bottom cap normal `−n`,
 /// top cap `+n`, one side face per polygon edge, one edge copy per face loop
 /// (the per-loop-copy convention). A CW polygon is reversed.
-fn prism(poly: &[[f64; 2]], origin: [f64; 3], u: [f64; 3], v: [f64; 3], depth: f64) -> BRep {
+pub(crate) fn prism(
+    poly: &[[f64; 2]],
+    origin: [f64; 3],
+    u: [f64; 3],
+    v: [f64; 3],
+    depth: f64,
+) -> BRep {
     let mut poly: Vec<[f64; 2]> = poly.to_vec();
     let area2: f64 = (0..poly.len())
         .map(|i| {

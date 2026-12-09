@@ -487,14 +487,10 @@ pub(crate) fn sweep_reversed_intersections(
                 // §4.5.3 (`:746-751`): the removal reconnects C. A closed
                 // chain of three points is, after it, two points joined
                 // twice: C runs out from its endpoint to the other point and
-                // back, a reversal there by the paper's own test (the
-                // polyline's tangent turns through π), and its next point is
-                // C's endpoint, so "we remove p_r". The chain reader cannot
-                // present that site — the doubled edge bounds no patch any
-                // more — so it is read here, at the removal that makes it.
-                // The same 2·d_ε gate holds it; where the edge's triangles
-                // have all cancelled the point is already gone and nothing
-                // is removed.
+                // back ([`remove_out_and_back_point`]). The chain reader
+                // cannot present that site — the doubled edge bounds no
+                // patch any more — so it is read here, at the removal that
+                // makes it.
                 if closed && m == 3 {
                     let rest: Vec<usize> = (0..m).filter(|&k| verts[k] != victim).collect();
                     let out_and_back = match rest[..] {
@@ -503,37 +499,17 @@ pub(crate) fn sweep_reversed_intersections(
                         _ => None,
                     };
                     if let Some((point, end)) = out_and_back {
-                        let (pp, pe) = (
-                            mesh.verts[point as usize].as_array(),
-                            mesh.verts[end as usize].as_array(),
-                        );
-                        let dist = ((pp[0] - pe[0]).powi(2)
-                            + (pp[1] - pe[1]).powi(2)
-                            + (pp[2] - pe[2]).powi(2))
-                        .sqrt();
-                        if dist > 2.0 * d_eps {
-                            crate::boolean::failures::record_reversal_unresolved(
-                                mesh,
-                                attribution,
-                                &[point, end],
-                                format!(
-                                    "v{point} reversal left in place: its curve runs out from \
-                                     v{end} and back, and removal moves {dist:.3e} > 2·d_eps {:.3e}",
-                                    2.0 * d_eps
-                                ),
-                            );
-                        } else {
-                            let gone = collapse_vertex_scoped_with_bounds(
-                                mesh,
-                                attribution,
-                                side_labels,
-                                tri_bounds,
-                                point,
-                                end,
-                                full_arrangement,
-                                tangential_verts.as_deref_mut(),
-                            );
-                            crate::repair_census::log("s453_out_and_back", usize::from(gone > 0));
+                        if remove_out_and_back_point(
+                            mesh,
+                            attribution,
+                            side_labels,
+                            tri_bounds,
+                            point,
+                            end,
+                            d_eps,
+                            full_arrangement,
+                            tangential_verts.as_deref_mut(),
+                        ) {
                             last_pr = point;
                         }
                     }
@@ -590,6 +566,125 @@ pub(crate) fn sweep_reversed_intersections(
             return Ok(collapsed_any);
         }
     }
+}
+
+/// Yang §4.5.3 (`refs/text/yang2025_hybrid_boolean.txt:746-751`): "If no
+/// such next point can be found, we remove p_r and restart the correction
+/// from p_b." A curve that runs out from its endpoint `end` to one point and
+/// back is that site: the polyline's tangent turns through π at `point`, and
+/// its next point is the curve's endpoint, which is never removed. `point`
+/// is removed onto `end` under the sweep's 2·d_ε gate; a longer move is
+/// recorded as an unresolved reversal (T7) and the point stays. Returns
+/// whether the gate let the removal through. Where the triangles on the
+/// doubled edge have all cancelled the point is already gone and nothing is
+/// removed.
+///
+/// Two steps make the site, and both read it here: a §4.5.3 removal that
+/// reduces a closed chain of three to its endpoint and one point (the sweep),
+/// and a §4.3.3 same-point merge of the two ends of a chain that has one
+/// point between them ([`out_and_back_after_merge`]). The reading is the
+/// owner's, signed 2026-12-09 (ledger N29).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn remove_out_and_back_point(
+    mesh: &mut Mesh,
+    attribution: &mut Vec<Option<TriangleAttribution>>,
+    side_labels: &mut Vec<TriangleSideLabel>,
+    tri_bounds: &mut Vec<f64>,
+    point: u32,
+    end: u32,
+    d_eps: f64,
+    full_arrangement: bool,
+    tangential_verts: Option<&mut std::collections::BTreeSet<u32>>,
+) -> bool {
+    let (pp, pe) = (
+        mesh.verts[point as usize].as_array(),
+        mesh.verts[end as usize].as_array(),
+    );
+    let dist = ((pp[0] - pe[0]).powi(2) + (pp[1] - pe[1]).powi(2) + (pp[2] - pe[2]).powi(2)).sqrt();
+    if dist > 2.0 * d_eps {
+        crate::boolean::failures::record_reversal_unresolved(
+            mesh,
+            attribution,
+            &[point, end],
+            format!(
+                "v{point} reversal left in place: its curve runs out from \
+                 v{end} and back, and removal moves {dist:.3e} > 2·d_eps {:.3e}",
+                2.0 * d_eps
+            ),
+        );
+        return false;
+    }
+    let gone = collapse_vertex_scoped_with_bounds(
+        mesh,
+        attribution,
+        side_labels,
+        tri_bounds,
+        point,
+        end,
+        full_arrangement,
+        tangential_verts,
+    );
+    crate::repair_census::log("s453_out_and_back", usize::from(gone > 0));
+    true
+}
+
+/// The out-and-back sites a same-point merge is about to make: every open
+/// chain `end, point, end'` of intersection edges of ONE surface pair whose
+/// two ends `map` sends to one vertex and whose point it sends elsewhere.
+/// `chains` is read ahead of the merge — after it the two edges are one edge
+/// that bounds no patch, and no chain holds the point. Returns
+/// `(point, end)` as the merge leaves them.
+///
+/// §4.5.3 judges a reversal against C's exact tangent `t = n_A × n_B`
+/// (`:736-742`), so the site exists only where the two surfaces cross at
+/// the point. Where they are tangent there (within Yang §5's angular
+/// tolerance) C has no direction: the two edges are the two sides of a
+/// tangent contact — a cylinder touching a plane along a ruling, measured
+/// on F0055 and P0026 moved rigidly, where the ruling's far end is the
+/// "point" at every density — and nothing is removed.
+pub(crate) fn out_and_back_after_merge(
+    mesh: &Mesh,
+    chains: &CurveChains,
+    map: &std::collections::BTreeMap<u32, u32>,
+) -> Vec<(u32, u32)> {
+    const ANG_TOL: f64 = 1e-6; // radians (Yang §5).
+    let to = |v: u32| map.get(&v).copied().unwrap_or(v);
+    let pair_of = |u: u32, v: u32| both_input_pair(&chains.incidence, (u.min(v), u.max(v)));
+    let crosses_at = |pair: &[(InputId, Surface); 2], v: u32| {
+        pair_tangent(pair, mesh.verts[v as usize])
+            .is_some_and(|t| (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt() > ANG_TOL)
+    };
+    let mut out: Vec<(u32, u32)> = chains
+        .chains
+        .iter()
+        .filter_map(|(verts, closed)| match verts[..] {
+            [e0, p, e1] if !closed && to(e0) == to(e1) && to(p) != to(e0) => {
+                let (pair, back) = (pair_of(e0, p)?, pair_of(p, e1)?);
+                (pair == back && crosses_at(&pair, p)).then_some((to(p), to(e0)))
+            }
+            _ => None,
+        })
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// C's exact tangent `n_A × n_B` at `at`, `n_A` the unit normal of A's
+/// surface and `n_B` of B's (Yang §4.5.3, `:736-742`). Its length is the
+/// sine of the angle the two surfaces cross at.
+fn pair_tangent(pair: &[(InputId, Surface); 2], at: Point3) -> Option<[f64; 3]> {
+    let (sa, sb) = if pair[0].0 == InputId::A {
+        (pair[0].1, pair[1].1)
+    } else {
+        (pair[1].1, pair[0].1)
+    };
+    let (na, nb) = (surface_normal_at(sa, at)?, surface_normal_at(sb, at)?);
+    Some([
+        na[1] * nb[2] - na[2] * nb[1],
+        na[2] * nb[0] - na[0] * nb[2],
+        na[0] * nb[1] - na[1] * nb[0],
+    ])
 }
 
 /// What the §4.5.3 sweep reads from the mesh on each pass ([`curve_chains`]).
@@ -789,19 +884,7 @@ pub(crate) fn chain_runs_along_tangent(
 ) -> Option<bool> {
     const ANG_TOL: f64 = 1e-6; // radians (Yang §5).
     let m = verts.len();
-    let tangent = |pair: &[(InputId, Surface); 2], at: Point3| -> Option<[f64; 3]> {
-        let (sa, sb) = if pair[0].0 == InputId::A {
-            (pair[0].1, pair[1].1)
-        } else {
-            (pair[1].1, pair[0].1)
-        };
-        let (na, nb) = (surface_normal_at(sa, at)?, surface_normal_at(sb, at)?);
-        Some([
-            na[1] * nb[2] - na[2] * nb[1],
-            na[2] * nb[0] - na[0] * nb[2],
-            na[0] * nb[1] - na[1] * nb[0],
-        ])
-    };
+    let tangent = pair_tangent;
     let (mut along, mut length) = (0.0f64, 0.0f64);
     for k in 0..if closed { m } else { m.saturating_sub(1) } {
         let (u, v) = (verts[k], verts[(k + 1) % m]);

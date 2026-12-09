@@ -357,6 +357,7 @@ fn the_class_merge_runs_to_a_mesh_with_no_class() {
         None,
         false,
         None,
+        None,
     )
     .expect("merge");
     assert!(merged);
@@ -375,6 +376,7 @@ fn the_class_merge_runs_to_a_mesh_with_no_class() {
         &|_| 0,
         None,
         false,
+        None,
         None,
     )
     .expect("merge");
@@ -490,6 +492,7 @@ fn the_class_merge_removes_a_point_of_the_loop_no_edge_joins() {
         &|_| 0,
         Some(&none),
         false,
+        None,
         None,
     )
     .expect("merge");

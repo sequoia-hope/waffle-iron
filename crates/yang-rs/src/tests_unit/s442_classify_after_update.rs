@@ -429,3 +429,150 @@ fn a_refused_operand_shell_names_its_faces_by_the_gates_own_count() {
     assert_eq!(sites.len(), 1);
     assert_eq!(sites[0].faces, vec![(InputId::B, 7)]);
 }
+
+/// P0038's third boolean, turned a quarter about x so that the helper
+/// cylinder's seam is the case's. A plane of A cuts the cylinder along a
+/// ruling that ends on an edge of A. The cylinder's mesh holds the ruling as
+/// an edge up to that end; one facet beyond it dips through the plane and
+/// meets A's edge again, 0.02 off. Both meetings relocate to the one corner
+/// (A's two faces and the cylinder) and are merged as one point (§4.3.3),
+/// which leaves the curve between them running out to its one point and back
+/// (`refs/text/yang2025_hybrid_boolean.txt:746-751`: the point is removed).
+/// Left in place the point lies on the ruling, between its two ends, and a
+/// triangle of A's plane on the side inside the cylinder has zero area:
+/// `A ∩ B` stopped on it classifying first, and every op classifying after
+/// the update.
+#[test]
+fn merging_the_two_ends_of_a_curve_removes_the_point_between_them() {
+    let backend = crate::native_backend().expect("native backend");
+    let turn = |p: [f64; 3]| [p[0], -p[2], p[1]];
+    let prism = crate::tests_unit::s455_edge_in_plane::prism;
+    let diamond = prism(
+        &[[0.7, 0.0], [0.0, 0.7], [-0.7, 0.0], [0.0, -0.7]],
+        [0.0, 0.0, 0.0],
+        turn([1.0, 0.0, 0.0]),
+        turn([0.0, 1.0, 0.0]),
+        0.8,
+    );
+    let o = [0.3, -0.4, 0.7];
+    let unit = |p: [f64; 3]| {
+        let d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+        let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        [d[0] / l, d[1] / l, d[2] / l]
+    };
+    let tilted = prism(
+        &[[0.8, 0.0], [0.0, 0.8], [-0.8, 0.0], [0.0, -0.8]],
+        turn(o),
+        turn(unit([
+            1.099001871102276,
+            -0.36004990644488605,
+            0.6999999999999998,
+        ])),
+        turn(unit([
+            0.26805429748899146,
+            0.23891405022017526,
+            0.2196164984907057,
+        ])),
+        2.0,
+    );
+    let a = crate::boolean(&diamond, &tilted, BoolOp::Union, &backend).expect("A");
+    let b = rj_cylinder(turn([-0.6, -0.53, 0.92]), [1.0, 0.0, 0.0], 1.0, 1.4);
+    let volume = |op: BoolOp, what: &str| {
+        let out = crate::boolean(&a, &b, op, &backend)
+            .unwrap_or_else(|e| panic!("P0038 pair, {what}: {e:?}"));
+        signed_volume(out.as_mesh())
+    };
+
+    // Classify first: the part of A inside B and the part outside it add up
+    // to A, whose faces are planes.
+    let inside = volume(BoolOp::Intersect, "intersect");
+    let outside = volume(BoolOp::Subtract, "subtract");
+    let whole = signed_volume(a.as_mesh());
+    assert!(
+        (inside + outside - whole).abs() <= 1e-9 * whole,
+        "A∩B {inside} + A−B {outside} against A {whole}"
+    );
+
+    // Classify after the update: the op that drops the patch meets it too.
+    let union = volume(BoolOp::Union, "union");
+    let _order = ClassifyAfterUpdate::on();
+    let after = volume(BoolOp::Union, "union, classify after update");
+    assert!(
+        (after - union).abs() <= 1e-9 * union,
+        "union {after} classifying after the update against {union}"
+    );
+}
+
+/// The reader of the sites a same-point merge is about to make: an open
+/// chain of two intersection edges of one surface pair whose ends the merge
+/// joins, where the two surfaces cross at the point between them — and only
+/// that. A longer chain stays a ring the sweep reads; a chain of an
+/// operand's own edges is no curve of the two surfaces; and where the
+/// surfaces are tangent at the point the two edges are the two sides of a
+/// tangent contact, which §4.5.3 has no direction to judge.
+#[test]
+fn a_merge_of_a_curves_two_ends_is_read_as_out_and_back() {
+    use crate::stage4_correct::{out_and_back_after_merge, CurveChains};
+    use crate::Surface;
+    use cad_primitives::Vector3;
+    use std::collections::BTreeMap;
+    // A's plane z = 0 against three surfaces of B: a plane that crosses it,
+    // a cylinder of radius 1 about the x axis lifted to touch it along
+    // y = 0, and (for the chain of four) the crossing plane again.
+    let floor = (
+        InputId::A,
+        Surface::Plane {
+            normal: Vector3::new(0.0, 0.0, 1.0),
+            d: 0.0,
+        },
+    );
+    let wall = (
+        InputId::B,
+        Surface::Plane {
+            normal: Vector3::new(0.0, 1.0, 0.0),
+            d: 0.0,
+        },
+    );
+    let touching = (
+        InputId::B,
+        Surface::Cylinder {
+            axis_point: pt(0.0, 0.0, 1.0),
+            axis_dir: Vector3::new(1.0, 0.0, 0.0),
+            radius: 1.0,
+        },
+    );
+    // Every vertex on the line y = z = 0, which all three curves share.
+    let verts: Vec<Point3> = (0..32).map(|k| pt(f64::from(k), 0.0, 0.0)).collect();
+    let mesh = Mesh::new(verts, Vec::new());
+    let mut incidence = BTreeMap::new();
+    for e in [(1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (10, 11), (11, 12)] {
+        incidence.insert(e, vec![floor, wall]);
+    }
+    for e in [(14, 15), (15, 16)] {
+        incidence.insert(e, vec![floor, touching]);
+    }
+    for e in [(20, 21), (21, 22)] {
+        incidence.insert(e, vec![floor]);
+    }
+    let chains = CurveChains {
+        chains: vec![
+            (vec![1, 2, 3], false),    // ends 1 and 3, one point: the site
+            (vec![4, 5, 6, 7], false), // ends 4 and 7, two points
+            (vec![20, 21, 22], false), // A's own edges
+            (vec![10, 11, 12], false), // ends that stay apart
+            (vec![14, 15, 16], false), // the two sides of a tangent contact
+        ],
+        incidence,
+        curves: BTreeMap::new(),
+        walk: [0; 4],
+    };
+    let merge: BTreeMap<u32, u32> = [(3, 1), (7, 4), (22, 20), (16, 14)].into_iter().collect();
+    assert_eq!(
+        out_and_back_after_merge(&mesh, &chains, &merge),
+        vec![(2, 1)]
+    );
+    // The point merged onto the same vertex as the ends: nothing is left.
+    let all: BTreeMap<u32, u32> = [(3, 1), (2, 1)].into_iter().collect();
+    assert!(out_and_back_after_merge(&mesh, &chains, &all).is_empty());
+    assert!(out_and_back_after_merge(&mesh, &chains, &BTreeMap::new()).is_empty());
+}

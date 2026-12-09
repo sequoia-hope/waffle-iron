@@ -351,8 +351,8 @@ boundary the walk refuses, a zero-area triangle, a removed curve point left
 as a patch vertex. They are customers of the update, of the kind F2 worked
 through on the kept side.
 
-**What the flip waits on.** (1) P0038's zero-area triangle (§6.3; R0061
-is answered, §6.2). (2) F0060's line pinch on the whole
+**What the flip waits on.** (1) ~~P0038's zero-area triangle~~ — answered,
+§6.3 (R0061: §6.2). (2) F0060's line pinch on the whole
 arrangement. (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
 before. (4) The mock arrangements of `yr8`–`yr23`, which need their
@@ -430,19 +430,76 @@ today's order does not reach it). R0061 on the whole arrangement: natural
 `NonManifoldMesh faces=[(A, 2)]`, adopted at the first rung, CORRECT. Pin:
 `s442_classify_after_update::a_refused_operand_shell_names_its_faces_by_the_gates_own_count`.
 
-### 6.3 P0038: read, not answered (2026-12-09)
+### 6.3 P0038: a curve whose two ends are one point (2026-12-09, landed)
 
-The zero-area triangle `[14, 15, 11]` is on A's face 2 (the plane `z = 0`),
-on the side inside B, which union drops. Vertices 14 and 15 are joined by a
-mesh edge that triangles of A's face 2 and of B's face 2 both use, on the
-line `y = −0.13808, z = 0`. Vertex 11 enters Stage 4 at
-`(0.5325, −0.15912, 0)` and is relocated 0.021 to `(0.5325, −0.13808, 0)`:
-onto that line, between 14 and 15. The failure names A's face 2 alone, the
-loop refines A's faces 2–6 and none of B's, and the four refined rungs stop
-on the same triangle. The pair is a cylinder cut by a plane parallel to its
-axis, so the curve is a pair of the cylinder's rulings (the relocation's
-line arm). Unread: how vertex 11 comes to lie 0.021 off a ruling the mesh
-already holds as the edge 14–15, and why the site does not name B's face.
+P0038's third boolean unites a diamond prism (with a tilted prism on it)
+and a cylinder. A's bottom plane cuts the cylinder along a ruling, and the
+ruling ends on an edge of A. The cylinder's mesh holds the ruling as an
+edge up to that end. One facet beyond it dips through the plane and meets
+A's edge a second time, 0.02 off. Both meetings are the corner of A's two
+faces and the cylinder; they relocate to one position and §4.3.3's
+same-point merge makes them one vertex. The curve between them had one
+point. After the merge it runs out from the corner to that point and back,
+its two edges one mesh edge that bounds no patch — §6.1's site, made by a
+merge and not by a removal. The point, relocated onto the ruling, lies
+between the ruling's two ends, and the triangle of A's plane on those three
+vertices has zero area.
+
+**It was a defect of today's order.** That triangle is on the side of A's
+plane inside the cylinder. Union drops it, so P0038 was CORRECT; `A ∩ B`
+of the same two operands keeps it and stopped on
+`Stage4RegionInvalid { DegenerateTriangle }` at every density (the failure
+names A's plane alone, whose refinement changes nothing). No corpus case
+holds that intersect.
+
+**The rule.** `merge_same_point_classes` reads the chains ahead of each
+merge (`reversal::out_and_back_after_merge`): an open chain `end, point,
+end'` of intersection edges of one surface pair whose ends the merge joins.
+After the merge the point is removed onto the end by the helper §6.1's
+site uses (`reversal::remove_out_and_back_point`: the 2·d_ε gate, a longer
+move recorded as an unresolved reversal).
+
+**Only where the surfaces cross.** §4.5.3 judges a reversal against C's
+tangent `n_A × n_B` (`:736-742`). Where the two surfaces are tangent at the
+point the curve has no direction, and the two edges are the two sides of a
+tangent contact: a cylinder touching a plane along a ruling, whose mesh
+makes a lens of two rulings that close at both ends. The far end of the
+lens is then the "point", at the same distance at every density. Read
+without this condition the gate refused it loudly and F0055 moved rigidly
+(motion 1) went from OK to ERROR, and P0026 (motion 1) from one ERROR to
+another; with it both lines are this morning's.
+
+**A chain that cannot be read ahead of the merge has no site.** Two points
+of one class can leave an intersection edge matching two curves until they
+are merged (C0058 moved rigidly: `AmbiguousCurve`). The merge is made and
+the sweep reads the chains after it, as before.
+
+**Measured, today's order.** Corpus 360C / 0W / 9E / 5EE, `results.json`
+byte-identical. The rule removes a point in 8 corpus cases (P0005, P0020,
+P0028, P0038, P0053, P0055, R0016, R0061) and 40 rigid-motion builds of 11
+cases (those and F0049, P0035, P0051). The gate refuses a site in 13 sweep
+builds of 4 cases (P0020, P0053, P0055, R0016). The sweep is 1,386 OK /
+104 ERR / 6 DIFF as before, and 6 of its 1,870 lines change, all OK → OK
+with the body count, χ and exact volume unchanged: P0055 motion 3, and
+R0016 unmoved and under its four motions. In R0016 the refusal is new work:
+the natural run and the first rung now record the reversal (the removal
+would move 1.856e-3 against 2·d_ε = 1.3e-3) and the build is adopted at the
+second rung, where it was adopted at natural density with the point left in
+a patch.
+
+**Measured, order flipped (scratch build).** 358C / 1W / 10E / 5EE: the
+movers are F0060 and F0055. P0038 and R0061 are CORRECT.
+
+Pins: `s442_classify_after_update::merging_the_two_ends_of_a_curve_removes_the_point_between_them`
+(P0038's operands; red without the rule on `A ∩ B` classifying first) and
+`a_merge_of_a_curves_two_ends_is_read_as_out_and_back` (the reader: a
+crossing pair, a tangent pair, a longer chain, an operand's own edges).
+
+**The reading.** The owner signed the out-and-back reading of `:746-751`
+on 2026-12-09 as put for the removal-made site: "applied where the
+reconnected curve returns to the point it left". This is that statement at
+the second step that reconnects a curve; it is recorded under N29 as the
+same reading at a second site and reported to the owner as such.
 
 ## 7. Ledger
 
