@@ -1301,6 +1301,18 @@ pub(crate) fn reconstruct_topology_stage4(
         )?;
         infos = ik;
         intersection_curves = cvk;
+        // Yang §4.3 curve-interior domain certificate (T9, ledger N107), read
+        // where each edge has the two faces the output gives it. On the
+        // whole arrangement a mesh edge of one operand's crease lying in a
+        // face of the other carries three surfaces and is given no curve,
+        // so Stage 4 cannot read the arc the output types it with.
+        crate::stage4_correct::curve_domain_postcondition(
+            mesh,
+            attribution,
+            &intersection_curves,
+            a,
+            b,
+        );
     }
 
     // F1-I1 (`specs/yang_442_classify_after_update.md` §5 I1; Yang §4.4.2,

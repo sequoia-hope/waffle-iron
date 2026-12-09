@@ -503,6 +503,73 @@ fn merging_the_two_ends_of_a_curve_removes_the_point_between_them() {
     );
 }
 
+/// `tests/s43_curve_domain.rs`'s cylinder on a box top (the F0076 site moved
+/// rigidly), turned 10° about z so that the helper cylinder's seam leaves no
+/// regular rim sample in the 12° window where the base rim is outside the
+/// box's wall. The chord between the two minted rim samples lies in the wall
+/// plane; the output types it wall ∩ cylinder, an arc that leaves the
+/// cylinder face across its base rim, and the curve-domain certificate (T9)
+/// refuses that body. On the whole arrangement the chord is also an edge of
+/// the cylinder's own base rim: it carries three surfaces, Stage 4 gives it
+/// no curve, and a certificate read there passes the nine-face body with the
+/// sliver of the base disc missing. Read on the kept mesh, where the edge
+/// has the two faces the output gives it, the certificate fires under either
+/// order and the union has the sliver.
+#[test]
+fn a_curve_on_an_operands_own_rim_is_held_to_its_faces_after_the_keep() {
+    use crate::Surface;
+    let backend = crate::native_backend().expect("native backend");
+    let (half_x, half_y, depth) = (
+        0.114_629_883_864_957_29,
+        0.126_494_443_168_207_38,
+        0.177_051_792_849_347_63,
+    );
+    let (radius, height) = (0.115_293_319_946_664_7, 0.299_407_598_498_290_8);
+    let (c, s) = (10.0_f64.to_radians().cos(), 10.0_f64.to_radians().sin());
+    let turn = |p: [f64; 3]| [c * p[0] + s * p[1], -s * p[0] + c * p[1], p[2]];
+    let (ax, ay) = (0.902_f64.to_radians().sin(), 2.276_f64.to_radians().sin());
+    let axis = turn([ax, ay, (1.0 - ax * ax - ay * ay).sqrt()]);
+    let prism = crate::tests_unit::s455_edge_in_plane::prism;
+    let a = prism(
+        &[
+            [-half_x, -half_y],
+            [half_x, -half_y],
+            [half_x, half_y],
+            [-half_x, half_y],
+        ],
+        [0.0, 0.0, 0.0],
+        turn([1.0, 0.0, 0.0]),
+        turn([0.0, 1.0, 0.0]),
+        depth,
+    );
+    let b = rj_cylinder([0.0, 0.0, depth], axis, radius, height);
+    // Faces of the union on the cylinder's base plane: the half of the disc
+    // above the box top, and the sliver outside the wall.
+    let on_base = |out: &crate::BRep| {
+        out.faces()
+            .iter()
+            .filter(|f| match f.surface {
+                Surface::Plane { normal, d } => {
+                    let n = normal.as_array();
+                    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                    let along = (n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2]) / l;
+                    (along.abs() - 1.0).abs() < 1e-9 && ((n[2] * depth + d) / l).abs() < 1e-9
+                }
+                _ => false,
+            })
+            .count()
+    };
+    let check = |what: &str| {
+        let out = crate::boolean(&a, &b, BoolOp::Union, &backend)
+            .unwrap_or_else(|e| panic!("{what}: {e:?}"));
+        assert_eq!(on_base(&out), 2, "{what}: faces on the base plane");
+        assert_eq!(out.faces().len(), 10, "{what}: face count");
+    };
+    check("classify first");
+    let _order = ClassifyAfterUpdate::on();
+    check("classify after the update");
+}
+
 /// The reader of the sites a same-point merge is about to make: an open
 /// chain of two intersection edges of one surface pair whose ends the merge
 /// joins, where the two surfaces cross at the point between them — and only

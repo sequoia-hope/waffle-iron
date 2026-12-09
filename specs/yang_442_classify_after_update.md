@@ -353,10 +353,12 @@ through on the kept side.
 
 **What the flip waits on.** (1) ~~P0038's zero-area triangle~~ — answered,
 §6.3 (R0061: §6.2). (2) F0060's line pinch on the whole
-arrangement. (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
+arrangement (read, §6.4: the sheets must exist before the same-point
+merge). (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
 before. (4) The mock arrangements of `yr8`–`yr23`, which need their
-dropped triangles, and the two unread native tests. Until then the constant
+dropped triangles. (5) ~~The two unread native tests~~ — read, §6.5: one
+answered, one a pin to restate when the flip lands. Until then the constant
 stays `false` and the production path is unchanged.
 
 ### 6.1 The removed curve point: a curve left running out and back (2026-12-09, landed)
@@ -500,6 +502,115 @@ on 2026-12-09 as put for the removal-made site: "applied where the
 reconnected curve returns to the point it left". This is that statement at
 the second step that reconnects a curve; it is recorded under N29 as the
 same reading at a second site and reported to the owner as such.
+
+### 6.4 F0060: the line pinch on the whole arrangement — read, not built (2026-12-09)
+
+F0060 is A, a cylinder with caps at z = ±0.3, less B, an equal cylinder on
+the y axis: B's side is tangent to both cap planes along a diameter, and
+A's side to B's caps. The result is pinched along those lines. By the
+owner's ruling (2026-11-26, `yang_f2_fig11b_cdt_input_merge.md` §8.3) each
+sheet holds its own copy of the line.
+
+**Today's order.** The kept mesh at Stage-4 entry has 14 edges used four
+times, all on the tangent lines, each `2 × A + 2 × B` with one triangle of
+each operand in each direction. That signature forces the pairing
+(`edge_pinch_sheets`), the entry split makes one copy of each line vertex
+per sheet (10 copies), and the same-point merge keeps the copies apart
+(`pinch_sheets`). `yang_tangency_pinch_split.md` §0a.3 measured why the
+split is at entry: after the merge the whole diameter is one edge that B's
+side covers four times, "with no A/B split left to read".
+
+**The order flipped.** At entry the mesh is the whole arrangement: 482
+triangles, 113 edges used more than twice, because every intersection edge
+there carries two triangles of each operand. A tangent line's edges have
+the signature of any crossing; only the keep tells them apart. The built
+code therefore records the tangential vertices at entry and splits after
+the keep. Between the two, Stage 4's same-point merge and sweep run with no
+sheets to respect, and they do what §0a.3 measured: after them the mesh has
+three edges that ONE operand covers four times and the other not at all —
+`(1,9)` the bottom diameter (4 × B's side), `(24,36)` the top one, `(9,36)`
+A's side on B's cap plane. The per-operand gate refuses B's shell (χ = 3,
+edge `(1,7)`) at natural density and the first two rungs, naming B's side
+alone. At the third rung the gate passes, the post-keep split certifies
+what it finds, and the emitted body has three render edges used four times
+that the B-Rep does not back: WRONG at the harness.
+
+**What it needs.** The sheets have to exist before the same-point merge,
+and a sheet is a pairing of kept triangles, so it is known only with the
+op. Two ways:
+
+1. *Split at entry on the kept view.* Read the keep from the side labels at
+   Stage-4 entry (`keep_for_op_with_membrane`, the winding as the op will
+   leave it), run today's certificate and split on the kept triangles only,
+   and leave the dropped triangles at a line vertex on the copy they share
+   an edge with. The merges then have `pinch_sheets` as today. Stage 4
+   reads the op at this one place.
+2. *Carry the pairing and split after the keep.* Record at entry, per
+   tangent-line edge, which kept triangles pair; forbid the merge and the
+   sweep to join the line's points across the record; split after the keep
+   from the record. Stage 4 stays blind to the op, at the cost of a second
+   protection mechanism through every collapse.
+
+Either way the per-operand gate must read the copies of a pinch vertex as
+one point, or an operand's own shell is cut along the line.
+
+The paper has no line pinch (its curves are regular, `:561-562`; its
+tangent case is a point, §4.3.3), so which of the two is built is this
+kernel's choice under the owner's ruling. It is put to the owner, with (1)
+recommended: it reuses the certificate, the split and the merge protection
+today's order has, and reads the op where the ruling's "sheet" is defined.
+
+A body the kernel's own gate passes and the harness finds wrong is a silent
+WRONG for as long as it stands. It is reached only with the constant on.
+
+### 6.5 The two native tests the flip changes (2026-12-09)
+
+**`s43_curve_domain::union_holds_the_sliver_at_every_rim_phase` — a
+certificate read where the edge has no curve; answered.** A cylinder stands
+on a box top with a 12° arc of its base rim outside the box's wall. With no
+regular rim sample in that window the chord between the two minted samples
+lies in the wall plane, the output types it wall ∩ cylinder, and that arc
+leaves the cylinder face across its base rim: T9
+(`curve_domain_postcondition`, ledger N107) refuses the body and the first
+refinement rung builds the sliver. With the order flipped the union came
+back with nine faces, the sliver missing, and an EMPTY failure set, at
+phase 10° and its like.
+
+The certificate was read at the end of Stage 4 on Stage 4's own typing. On
+the whole arrangement the chord is also an edge of the cylinder's own base
+rim: its four triangles are the wall twice, the cylinder's side and the
+base disc, so the edge carries three surfaces and
+`build_intersection_curves` (two entries, two operands) gives it no curve.
+The keep then leaves the wall and the side on it, and emission types it.
+The certificate reads the arc the OUTPUT will carry, so on that order it is
+read on the kept mesh, from the typing emission uses
+(`reconstruct_topology_stage4`, after `keep_op_triangles_after_update`);
+today's order reads it where it did. All 72 phases build the ten-face body
+under the flip; pin
+`tests_unit/s442_classify_after_update.rs::a_curve_on_an_operands_own_rim_is_held_to_its_faces_after_the_keep`
+(the same solids turned 10° about z; fails with the read left in Stage 4).
+The flipped corpus is unchanged by it (358C / 1W / 10E / 5EE, F0060 and
+F0055).
+
+The other Stage-4 reads of a two-surface edge on the whole arrangement
+(`collect_rim_curves`, the rim relocation) have the same blind spot and no
+measured customer.
+
+**`m8_disc_coplanar::disc_disc_crossing_subtract_is_loud_until_exact_arc_crossing`
+— the flip builds the body the test waits for.** Two unit cylinders stacked
+cap on cap, offset by one radius; `B − A` removes nothing. Today the lens
+where the caps overlap is its own output face, its two corners are loop
+vertices of B's side, and each stands where two rim CHORDS cross, 4.4e-3
+off the cylinder: T8 refuses it at every density and the build is loud.
+With the order flipped the corners are optimized on the whole arrangement,
+where each is a point of both rims, and the kept top cap is one face: the
+build returns B — three faces, every rim edge an arc of its own circle
+between points on it, every side-triangle vertex within 1.1e-16 of the
+cylinder, outward, with the mesh volume of the refined prism (6.0315
+against 2π). The test's own text names that body as the right one ("B
+unchanged") and says to restate the pin when the crossing is exact. It is
+restated in the commit that flips the constant; until then it pins today's
+loud stop.
 
 ## 7. Ledger
 

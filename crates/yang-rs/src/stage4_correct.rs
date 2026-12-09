@@ -5471,8 +5471,14 @@ fn stage4_relocate_and_correct_inner(
     boundary_domain_postcondition(mesh, attribution, brep_a, brep_b, &s4_entry_pos)?;
     s4_lap("boundary-domain", mesh);
     // Yang §4.3 curve-interior domain certificate: the arc each typed
-    // intersection edge will carry, read against its faces' creases.
-    curve_domain_postcondition(mesh, attribution, &curves_final, brep_a, brep_b);
+    // intersection edge will carry, read against its faces' creases. On the
+    // whole arrangement (F1 I3b) an edge of one operand's crease that lies
+    // in a face of the other carries three surfaces here and no curve; the
+    // certificate reads the kept mesh instead, where the edge has the two
+    // faces the output gives it (`stage5_topology::reconstruct_topology_stage4`).
+    if !full_arrangement {
+        curve_domain_postcondition(mesh, attribution, &curves_final, brep_a, brep_b);
+    }
     s4_lap("curve-domain", mesh);
 
     Ok((relocations, collapsed_any))
