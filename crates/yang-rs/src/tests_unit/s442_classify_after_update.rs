@@ -358,3 +358,74 @@ fn a_curve_left_running_out_and_back_loses_its_point_on_the_whole_arrangement() 
         "union volume {vol} against {expect}"
     );
 }
+
+/// The per-operand shell gate counts an edge that two side-label patches
+/// each cross as their own interior diagonal as two edges of the glued
+/// surface. The failure site of a shell it refuses is read with the same
+/// count: on the gate's own fixture (two quads glued along their boundary,
+/// both cut by the diagonal 0–2) the labelled reader passes the shell the
+/// gate passes and names the faces of the one it refuses. Read with the
+/// plain count, a shell the gate refuses can come out even — it did on
+/// R0061 with Stage 4 on the whole arrangement — and then names no face,
+/// which leaves the §4.5.2 loop nothing to refine.
+#[test]
+fn a_refused_operand_shell_names_its_faces_by_the_gates_own_count() {
+    use crate::boolean::failures::{euler_sites, euler_sites_with_patch_labels};
+    let verts = vec![
+        pt(0.0, 0.0, 0.0),
+        pt(1.0, 0.0, 0.0),
+        pt(1.0, 1.0, 0.0),
+        pt(0.0, 1.0, 0.0),
+    ];
+    let tris = vec![[0, 2, 1], [0, 3, 2], [0, 1, 2], [0, 2, 3]];
+    let mesh = Mesh::new(verts, tris);
+    let attribution = TriangleAttributionMap {
+        attributions: (0..4)
+            .map(|_| {
+                Some(TriangleAttribution {
+                    input: InputId::B,
+                    face: 7,
+                })
+            })
+            .collect(),
+    };
+    let label = |patch: u32, inside_a: bool| TriangleSideLabel {
+        cherchi_patch: patch,
+        inside: [inside_a, false],
+        surface: [false, true],
+        sheet_opposite: None,
+    };
+    let (out, inn) = (label(10, false), label(11, true));
+    let two_patches = TriangleSideLabelMap {
+        labels: vec![out, out, inn, inn],
+    };
+    let one_patch = TriangleSideLabelMap {
+        labels: vec![out; 4],
+    };
+    let gate = |labels: &TriangleSideLabelMap| {
+        crate::stage4_relocate::check_watertight_2manifold_per_operand(
+            &mesh,
+            &attribution,
+            labels,
+            false,
+        )
+    };
+
+    // Two patches: a sphere. The gate passes it and the labelled reader has
+    // no site; the plain count reads the diagonal once and calls it χ = 3.
+    assert!(gate(&two_patches).is_ok());
+    assert!(
+        euler_sites_with_patch_labels(&mesh, &attribution, Some(&two_patches.labels)).is_empty()
+    );
+    assert_eq!(euler_sites(&mesh, &attribution).len(), 1);
+
+    // One patch: the same triangles are a fold. The gate refuses it and the
+    // site names the face.
+    assert!(matches!(
+        gate(&one_patch),
+        Err(YangError::NonManifoldOutput)
+    ));
+    let sites = euler_sites_with_patch_labels(&mesh, &attribution, Some(&one_patch.labels));
+    assert_eq!(sites.len(), 1);
+    assert_eq!(sites[0].faces, vec![(InputId::B, 7)]);
+}

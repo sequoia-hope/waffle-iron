@@ -351,9 +351,8 @@ boundary the walk refuses, a zero-area triangle, a removed curve point left
 as a patch vertex. They are customers of the update, of the kind F2 worked
 through on the kept side.
 
-**What the flip waits on.** (1) The two update states left after §6.1 —
-R0061's folded patch and P0038's zero-area triangle — each as the paper's
-rule with a pin that fails without it. (2) F0060's line pinch on the whole
+**What the flip waits on.** (1) P0038's zero-area triangle (§6.3; R0061
+is answered, §6.2). (2) F0060's line pinch on the whole
 arrangement. (3) The owner's word on F0055's dip, which the flip makes
 unavoidable. (4) The mock arrangements of `yr8`–`yr23`, which need their
 dropped triangles, and the two unread native tests. Until then the constant
@@ -408,6 +407,38 @@ without the rule it ends `RefinementExhausted` on "v70 left A:0 across edge
 **A reading.** The paper states the rule for a point of C with a next
 point; applying it where the reconnected curve returns to the point it left
 is this spec's reading of `:746-751`, and is put to the owner as one.
+
+### 6.2 R0061: a refused operand shell named no face (2026-12-09, landed)
+
+With §6.1 in, R0061's natural run on the whole arrangement ends at the
+per-operand shell gate: one operand's shell reads χ = −1 (13 over-covered
+edges around a gear-tooth corner about 1e-4 across, where the sweep removes
+28 points). Today's order meets the same region at natural density, names
+its faces and is adopted at the first refined rung. On the whole
+arrangement the failure named no face (`ReassemblyStop faces=[]`), so the
+§4.5.2 loop had nothing to refine and the natural stop stood.
+
+The gate (`check_watertight_2manifold_per_operand`, I3a) counts an edge that
+two side-label patches each cross as their own interior diagonal as two
+edges of the glued surface. Its failure site was read by `euler_sites`,
+which counts it once: the shell the gate refused at χ = −1 came out even
+there, and no site was made. The site is now read with the gate's count
+(`failures::euler_sites_with_patch_labels`, called only from that gate;
+today's order does not reach it). R0061 on the whole arrangement: natural
+`NonManifoldMesh faces=[(A, 2)]`, adopted at the first rung, CORRECT. Pin:
+`s442_classify_after_update::a_refused_operand_shell_names_its_faces_by_the_gates_own_count`.
+
+### 6.3 P0038: read, not answered (2026-12-09)
+
+The zero-area triangle `[14, 15, 11]` is on A's face 2 (the plane `z = 0`),
+on the side inside B, which union drops. Vertices 14 and 15 are joined by a
+mesh edge that triangles of A's face 2 and of B's face 2 both use, on the
+line `y = −0.13808, z = 0`. Vertex 11 enters Stage 4 at
+`(0.5325, −0.15912, 0)` and is relocated 0.021 to `(0.5325, −0.13808, 0)`:
+onto that line, between 14 and 15. The failure names A's face 2 alone, the
+loop refines A's faces 2–6 and none of B's, and the four refined rungs stop
+on the same triangle. Unread: which curve carries vertex 11, and why the
+site does not name the face of B whose chord puts it 0.021 off the line.
 
 ## 7. Ledger
 

@@ -387,9 +387,21 @@ pub(crate) fn record_curve_domain_fires(fires: &[crate::stage4_correct::CurveDom
 /// T4 producer: the watertightness gate records every non-manifold seam
 /// region's attribution keys as one site.
 pub(crate) fn record_nonmanifold_mesh(mesh: &Mesh, attribution: &TriangleAttributionMap) {
+    record_nonmanifold_mesh_with_patch_labels(mesh, attribution, None);
+}
+
+/// [`record_nonmanifold_mesh`] for one operand's shell of the whole
+/// arrangement (`stage4_relocate::check_watertight_2manifold_per_operand`):
+/// with `patch_labels` the Euler condition counts edges as that gate does,
+/// so a shell the gate refuses is a site that names its faces.
+pub(crate) fn record_nonmanifold_mesh_with_patch_labels(
+    mesh: &Mesh,
+    attribution: &TriangleAttributionMap,
+    patch_labels: Option<&[crate::brep::TriangleSideLabel]>,
+) {
     let seams = nonmanifold_sites(mesh, attribution);
     let sites = if seams.is_empty() {
-        let mut s = euler_sites(mesh, attribution);
+        let mut s = euler_sites_with_patch_labels(mesh, attribution, patch_labels);
         s.extend(membrane_sites(mesh, attribution));
         s
     } else {
@@ -440,7 +452,22 @@ pub(crate) fn membrane_sites(
 /// of every triangle on those edges (measured P0029 with the rim × plane
 /// arm off: a rim chord lying in the partner's cap plane, the edge used by
 /// both cap faces and the cylinder, χ = 1).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn euler_sites(mesh: &Mesh, attribution: &TriangleAttributionMap) -> Vec<FailureSite> {
+    euler_sites_with_patch_labels(mesh, attribution, None)
+}
+
+/// [`euler_sites`] on one operand's shell of the whole arrangement. There an
+/// edge that two or more side-label patches each cross as their own interior
+/// diagonal (one triangle each way, per patch) is that many edges of the
+/// glued surface, as `check_watertight_2manifold_per_operand` counts it; the
+/// site is read with the same count, or a shell that gate refuses on its χ
+/// would name no face and the §4.5.2 loop would have nothing to refine.
+pub(crate) fn euler_sites_with_patch_labels(
+    mesh: &Mesh,
+    attribution: &TriangleAttributionMap,
+    patch_labels: Option<&[crate::brep::TriangleSideLabel]>,
+) -> Vec<FailureSite> {
     use std::collections::BTreeMap;
     let n = mesh.verts.len();
     let mut parent: Vec<usize> = (0..n).collect();
@@ -479,8 +506,29 @@ pub(crate) fn euler_sites(mesh: &Mesh, attribution: &TriangleAttributionMap) -> 
         *f_of.entry(root).or_default() += 1;
     }
     let mut e_of: BTreeMap<usize, i64> = BTreeMap::new();
-    for &(a, _) in inc.keys() {
-        *e_of.entry(find(&mut parent, a as usize)).or_default() += 1;
+    for (&(a, b), tris) in &inc {
+        let mut count = 1i64;
+        if let Some(labels) = patch_labels {
+            // (uses a → b, uses b → a) of this edge, per patch.
+            let mut by_patch: BTreeMap<crate::brep::TriangleSideLabel, (u32, u32)> =
+                BTreeMap::new();
+            for &ti in tris {
+                let tri = mesh.tris[ti];
+                let fwd = [(0usize, 1usize), (1, 2), (2, 0)]
+                    .iter()
+                    .any(|&(i, j)| tri[i] == a && tri[j] == b);
+                let entry = by_patch.entry(labels[ti]).or_insert((0, 0));
+                if fwd {
+                    entry.0 += 1;
+                } else {
+                    entry.1 += 1;
+                }
+            }
+            if by_patch.len() >= 2 && by_patch.values().all(|&uses| uses == (1, 1)) {
+                count = by_patch.len() as i64;
+            }
+        }
+        *e_of.entry(find(&mut parent, a as usize)).or_default() += count;
     }
     let mut out = Vec::new();
     for (&root, verts) in &v_of {

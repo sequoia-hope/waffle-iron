@@ -2815,7 +2815,11 @@ pub(crate) fn check_watertight_2manifold_per_operand(
             check_watertight_2manifold_with_patch_labels(&op_mesh, Some(&op_labels))
         {
             if record_t4 {
-                crate::boolean::failures::record_nonmanifold_mesh(&op_mesh, &op_attr);
+                crate::boolean::failures::record_nonmanifold_mesh_with_patch_labels(
+                    &op_mesh,
+                    &op_attr,
+                    Some(&op_labels),
+                );
             }
             return Err(gate_err);
         }
