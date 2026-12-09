@@ -437,8 +437,10 @@ line `y = −0.13808, z = 0`. Vertex 11 enters Stage 4 at
 `(0.5325, −0.15912, 0)` and is relocated 0.021 to `(0.5325, −0.13808, 0)`:
 onto that line, between 14 and 15. The failure names A's face 2 alone, the
 loop refines A's faces 2–6 and none of B's, and the four refined rungs stop
-on the same triangle. Unread: which curve carries vertex 11, and why the
-site does not name the face of B whose chord puts it 0.021 off the line.
+on the same triangle. The pair is a cylinder cut by a plane parallel to its
+axis, so the curve is a pair of the cylinder's rulings (the relocation's
+line arm). Unread: how vertex 11 comes to lie 0.021 off a ruling the mesh
+already holds as the edge 14–15, and why the site does not name B's face.
 
 ## 7. Ledger
 
