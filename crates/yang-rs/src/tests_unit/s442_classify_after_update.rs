@@ -327,3 +327,34 @@ fn classify_after_update_agrees_with_classify_first_on_plain_crossings() {
         }
     }
 }
+
+/// The C0058 pair (two equal cylinders tangent at two points) on the whole
+/// arrangement. A relocated intersection point lands 7.66e-3 past a minted
+/// tangent point; the §4.5.3 sweep removes its two neighbours onto the
+/// tangent point, which leaves the curve running out to it and back
+/// (`refs/text/yang2025_hybrid_boolean.txt:746-751`: its next point is the
+/// curve's endpoint, so the point itself is removed). Left in place it is
+/// an interior vertex of the one patch whose triangles around it do not
+/// cancel — A inside B, which union drops — at a position across A's seam,
+/// and the build ends `RefinementExhausted` on a boundary-domain failure.
+#[test]
+fn a_curve_left_running_out_and_back_loses_its_point_on_the_whole_arrangement() {
+    let backend = crate::native_backend().expect("native backend");
+    let r = 0.4;
+    let a = rj_cylinder([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], r, 2.0);
+    let b = rj_cylinder(
+        [-0.8749999999999999, 0.0, -0.5155444566227678],
+        [0.49999999999999994, 0.0, 0.8660254037844387],
+        r,
+        3.5,
+    );
+    let _order = ClassifyAfterUpdate::on();
+    let out = crate::boolean(&a, &b, BoolOp::Union, &backend)
+        .unwrap_or_else(|e| panic!("C0058 pair, union, classify after update: {e:?}"));
+    // Corpus meta volume of C0058; the mesh under-fills by its chords.
+    let (vol, expect) = (signed_volume(out.as_mesh()), 2.0819348684923513);
+    assert!(
+        vol <= expect * 1.005 && vol >= 0.90 * expect,
+        "union volume {vol} against {expect}"
+    );
+}

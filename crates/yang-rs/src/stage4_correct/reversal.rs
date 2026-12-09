@@ -484,6 +484,60 @@ pub(crate) fn sweep_reversed_intersections(
                 collapsed_any = true;
                 acted = true;
                 last_pr = p_r;
+                // §4.5.3 (`:746-751`): the removal reconnects C. A closed
+                // chain of three points is, after it, two points joined
+                // twice: C runs out from its endpoint to the other point and
+                // back, a reversal there by the paper's own test (the
+                // polyline's tangent turns through π), and its next point is
+                // C's endpoint, so "we remove p_r". The chain reader cannot
+                // present that site — the doubled edge bounds no patch any
+                // more — so it is read here, at the removal that makes it.
+                // The same 2·d_ε gate holds it; where the edge's triangles
+                // have all cancelled the point is already gone and nothing
+                // is removed.
+                if closed && m == 3 {
+                    let rest: Vec<usize> = (0..m).filter(|&k| verts[k] != victim).collect();
+                    let out_and_back = match rest[..] {
+                        [k0, k1] if endpoint[k0] && !endpoint[k1] => Some((verts[k1], verts[k0])),
+                        [k0, k1] if endpoint[k1] && !endpoint[k0] => Some((verts[k0], verts[k1])),
+                        _ => None,
+                    };
+                    if let Some((point, end)) = out_and_back {
+                        let (pp, pe) = (
+                            mesh.verts[point as usize].as_array(),
+                            mesh.verts[end as usize].as_array(),
+                        );
+                        let dist = ((pp[0] - pe[0]).powi(2)
+                            + (pp[1] - pe[1]).powi(2)
+                            + (pp[2] - pe[2]).powi(2))
+                        .sqrt();
+                        if dist > 2.0 * d_eps {
+                            crate::boolean::failures::record_reversal_unresolved(
+                                mesh,
+                                attribution,
+                                &[point, end],
+                                format!(
+                                    "v{point} reversal left in place: its curve runs out from \
+                                     v{end} and back, and removal moves {dist:.3e} > 2·d_eps {:.3e}",
+                                    2.0 * d_eps
+                                ),
+                            );
+                        } else {
+                            let gone = collapse_vertex_scoped_with_bounds(
+                                mesh,
+                                attribution,
+                                side_labels,
+                                tri_bounds,
+                                point,
+                                end,
+                                full_arrangement,
+                                tangential_verts.as_deref_mut(),
+                            );
+                            crate::repair_census::log("s453_out_and_back", usize::from(gone > 0));
+                            last_pr = point;
+                        }
+                    }
+                }
                 break 'outer;
             }
         }

@@ -309,10 +309,9 @@ switch since replaced by the constant):
   (the base disc is emitted as 1 face for 2) and
   `m8_disc_coplanar::disc_disc_crossing_subtract_is_loud_until_exact_arc_crossing`
   (returns a body). The last two are unread.
-- Corpus: 356C / 1W / 12E / 5EE / 0T for 360C / 0W / 9E / 5EE / 0T. That
-  run predates the lines-only restriction above and counted C0046 as CORRECT
-  and C0055 as ERROR; re-run singly with the restriction, both read as they
-  do today. The four that move:
+- Corpus: 356C / 1W / 12E / 5EE / 0T for 360C / 0W / 9E / 5EE / 0T
+  (re-measured with the constant flipped in a scratch build, after §6.1's
+  rule: the same four). The four that move:
 
 | Case | Today | Switched on | What it is |
 |---|---|---|---|
@@ -352,12 +351,63 @@ boundary the walk refuses, a zero-area triangle, a removed curve point left
 as a patch vertex. They are customers of the update, of the kind F2 worked
 through on the kept side.
 
-**What the flip waits on.** (1) The three update states above, each as the
-paper's rule with a pin that fails without it. (2) F0060's line pinch on
-the whole arrangement. (3) The owner's word on F0055's dip, which the flip
-makes unavoidable. (4) The mock arrangements of `yr8`–`yr23`, which need
-their dropped triangles. Until then the constant stays `false` and the
-production path is unchanged.
+**What the flip waits on.** (1) The two update states left after §6.1 —
+R0061's folded patch and P0038's zero-area triangle — each as the paper's
+rule with a pin that fails without it. (2) F0060's line pinch on the whole
+arrangement. (3) The owner's word on F0055's dip, which the flip makes
+unavoidable. (4) The mock arrangements of `yr8`–`yr23`, which need their
+dropped triangles, and the two unread native tests. Until then the constant
+stays `false` and the production path is unchanged.
+
+### 6.1 The removed curve point: a curve left running out and back (2026-12-09, landed)
+
+**The paper.** §4.5.3: "For a reversal point p_r, we remove its next point
+and reconnect the curve … If no such next point can be found, we remove p_r
+and restart the correction from p_b" (`:746-751`). The test is on the
+reconnected curve.
+
+**The site the sweep could not read.** The sweep reads each curve from the
+mesh as a chain of edges that bound a patch (`curve_chains`). A closed chain
+of three points, one of them C's endpoint, becomes on a removal two points
+joined twice: C runs out from its endpoint to the other point and back. By
+the paper's test that point is reversed (the polyline's tangent turns
+through π there) and its next point is the endpoint, so it is removed. But
+the doubled edge bounds no patch — on each side its two triangles either
+face each other or are one triple twice and cancel — so no chain holds it
+and the sweep never visits the point. Where the triangles around it all
+cancel the vertex goes with them; where one patch keeps a closed fan around
+it, it stays, as a vertex of that patch on no curve. That is the C0058 pin's
+vertex above.
+
+**The rule, at the removal that makes the site.** When a removal leaves a
+closed chain of three with two points, exactly one of them an endpoint of
+C, the other is removed onto the endpoint, under the sweep's 2·d_ε gate (a
+longer move is recorded as an unresolved reversal, loud). Nothing else
+changes: an open chain, a longer one, two endpoints or none are left as
+they are.
+
+**Measured, today's order** (rule on against off, one binary, a temporary
+switch since deleted):
+
+- Corpus: `results.json` identical, 360C / 0W / 9E / 5EE / 0T. The rule
+  removes a point in five cases (P0020 19 times, R0061 7, P0053 4, P0028 and
+  P0052 once each).
+- Rigid-motion sweep, 1,870 lines: 1,386 OK / 104 ERR / 6 DIFF. The rule
+  removes a point in 38 builds of 11 cases (those five, and moved builds of
+  C0058, P0002, P0035, P0046, R0016, R0020); every line of those 11 cases
+  is identical with the rule off, hash included.
+
+On these builds the points it removes change no emitted body.
+
+**Measured, the order flipped:** the C0058 pin's pair completes in union at
+natural density (pin
+`s442_classify_after_update::a_curve_left_running_out_and_back_loses_its_point_on_the_whole_arrangement`;
+without the rule it ends `RefinementExhausted` on "v70 left A:0 across edge
+2"). The corpus is the four of the table.
+
+**A reading.** The paper states the rule for a point of C with a next
+point; applying it where the reconnected curve returns to the point it left
+is this spec's reading of `:746-751`, and is put to the owner as one.
 
 ## 7. Ledger
 
