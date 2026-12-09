@@ -353,8 +353,9 @@ through on the kept side.
 
 **What the flip waits on.** (1) P0038's zero-area triangle (§6.3; R0061
 is answered, §6.2). (2) F0060's line pinch on the whole
-arrangement. (3) The owner's word on F0055's dip, which the flip makes
-unavoidable. (4) The mock arrangements of `yr8`–`yr23`, which need their
+arrangement. (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
+F0055's loud ERROR is a named dip of the flip, taken when it lands and not
+before. (4) The mock arrangements of `yr8`–`yr23`, which need their
 dropped triangles, and the two unread native tests. Until then the constant
 stays `false` and the production path is unchanged.
 
@@ -406,7 +407,8 @@ without the rule it ends `RefinementExhausted` on "v70 left A:0 across edge
 
 **A reading.** The paper states the rule for a point of C with a next
 point; applying it where the reconnected curve returns to the point it left
-is this spec's reading of `:746-751`, and is put to the owner as one.
+is this spec's reading of `:746-751`. The owner signed it 2026-12-09
+(N29 amendment).
 
 ### 6.2 R0061: a refused operand shell named no face (2026-12-09, landed)
 

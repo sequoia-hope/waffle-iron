@@ -138,7 +138,10 @@ on the wrong substrate. Spec: `specs/yang_442_classify_after_update.md`.
       reads 356C / 1W / 12E / 5EE: F0060 WRONG (the line pinch), R0061 and
       P0038 loud on a dropped-side patch the §4.4.1 update does not rebuild,
       F0055 loud on the owner-held dip; the C0058 pin is a removed curve
-      point left as a patch vertex. The flip waits on those.)*
+      point left as a patch vertex. The flip waits on those. The pin and
+      R0061 are answered since (spec §6.1, §6.2). **F0055 is a named dip of
+      the flip (owner, 2026-12-09): its loud ERROR is taken when the flip
+      lands, not before.**)*
 - **Resolves:** N80. **Consolidates:** N81's three §4.4.1 sites (finished
   in F2). **Unblocks:** F2 and F3's Case-IV rule-out (I2).
 - **Gate:** corpus held, and the kept set equals today's set except where
@@ -205,6 +208,21 @@ Merge-with-retriangulation replaces relocate-then-repair. Specs:
 `specs/yang_441_phase2b_patch_update.md` (increments 2–3) and cleanup
 Phase 2b/2c. Per-patch re-CDT has been live since 2026-10-16 on 85 % of
 intersected patches.
+
+**CLOSED 2026-12-09 (owner), with every open box carried by a later
+milestone or held.** The boxes below stay unchecked as the record of what
+was carried; none of them is F2 work any more, and the ledger entries F2
+was to resolve stay OPEN under their new homes.
+
+| open box | carried by |
+|---|---|
+| refusal classes of `update_patch` | the d(T) budget → F5b (N106); a crossing cycle is a recorded T3 site (F3); the cycle that passes one chart point twice is built and held unwired (`PASSES_WIRED`, owner 2026-12-05: C0056 → F3's locality, F0055 → gate 3.7) |
+| the patch chart is the parameter domain | done for the update, decimation and the fan rebuilds; the construct pass's line collapse goes with F6 |
+| retire the repairs | the pinch split stays for line pinches (owner ruling 2026-11-26; N74); the sub-τ collapse's Stage-1 twins → F5b; the construct line collapse → F6 |
+| Fig. 11(b) threshold | increment 2b (classes as CDT input) → F5b with N106; the survivor's face record stays open under N55, re-adjudicated on touch; two points of two curves at one position is a tangent crossing → gate 3.7 |
+| sub-step split of Stage 4 | the Case-IV rule-out → F3 (I2) |
+| Stage-1 junction mints | F0059 and C0043 → F4 (§4.3.3); P3a stays with its four customers, open under N82 |
+| Stage-0 Fig-11 relocation | → F6's 2D Boolean on the curves (N86) |
 
 - [ ] Every refusal class of `update_patch` is either built or named as a
       §4.5.2 site (F-2 did the crossing class). *(2026-10-31: the hole-first
@@ -415,7 +433,7 @@ intersected patches.
       the update, for every build that enters Stage 4 (corpus and sweep
       hold); its band, read as the paper's d_p, is signed by the owner
       (2026-11-30, N56).)*
-- [ ] Re-site the Stage-5 `merge_conic_seam_runs` /
+- [x] Re-site the Stage-5 `merge_conic_seam_runs` /
       ~~`decimate_intersection_runs`~~ into §4.4.1 *(2026-10-28/30:
       `stage5_chain_decimate` deleted and re-sited to
       `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4
@@ -426,7 +444,8 @@ intersected patches.
       is cut from its first point by position, so the merge reads no vertex
       index — `R0021`, which held that back, is CORRECT under the rewritten
       volume oracle. The merge is §4.4.2's restoration of the boundary curve
-      and stays at emission — see `N81` / `N58` / `N105`)*.
+      (`:593-595`) and stays at emission — closed on that reading by the
+      owner 2026-12-09; see `N81` / `N58` / `N105`)*.
       `merge_same_plane_patches` reviewed 2026-12-05, each arm off alone:
       *the cylinder arm is deleted (N111 RESOLVED: no corpus category,
       rotation-sweep status or kernel test moved; two stacked cylinders keep
@@ -708,3 +727,4 @@ the first known item.
 | 2026-12-09 | F1's flip (I3b) rebuilt and landed built, not wired (N80; `specs/yang_442_classify_after_update.md` §6). Every open F2 box is re-homed or owner-held, so the next item in order is the flip. `boolean::CLASSIFY_AFTER_UPDATE` (`false`) sends the whole arrangement through Stage 4 and keeps the op's triangles after the update (`keep_op_triangles_after_update`); the two coincident-triangle guards ahead of Stage 4 are scoped to one side there. Off: corpus identical. Switched on: 356C / 1W / 12E / 5EE for 360C / 0W / 9E / 5EE — F0060 WRONG (line pinch on the whole arrangement), R0061 (folded dropped-side patch, update declined), P0038 (zero-area dropped-side triangle), F0055 (the owner-held dip, forced: the boundary must be read after the keep). The C0058 pin is read to its cause: a curve point the §4.5.3 sweep removes stays as an interior vertex of the one patch whose triangles around it do not cancel. Stage 4 ahead of the keep does not read the op, so what it leaves on a patch is there for every op, and today's order escapes it only in the op that drops the patch (on the C0058 pin's pair `B − A` fails today; cause unread). Scoreboard unchanged. |
 | 2026-12-09 | F1's flip, first customer: a curve a removal leaves running out and back (N29 amended; `specs/yang_442_classify_after_update.md` §6.1). §4.5.3 removes p_r when its next point is the curve's endpoint (`:746-751`). A closed chain of three that a removal reduces to the endpoint and one point is that site, and the sweep could not read it — the doubled edge bounds no patch — so the point stayed wherever one patch kept a closed fan around it. It is now removed at the removal that makes the site, under the 2·d_ε gate. Today's order: corpus `results.json` identical (360C / 0W / 9E / 5EE); the rule acts in 5 corpus cases and 38 rigid-motion builds of 11 cases, every sweep line identical with it off (1,386 OK / 104 ERR / 6 DIFF). Order flipped: the C0058 pin's pair completes at natural density; the corpus still reads 356C / 1W / 12E / 5EE (F0060, R0061, P0038, F0055). A reading, to be put to the owner. Scoreboard unchanged. |
 | 2026-12-09 | F1's flip, R0061 (N80; `specs/yang_442_classify_after_update.md` §6.2–§6.3). On the whole arrangement R0061's natural run stops at the per-operand shell gate (χ = −1 at a gear-tooth corner) and named no face, so the §4.5.2 loop had nothing to refine: the failure site was read with a plain edge count where the gate counts a diagonal two side-label patches each cross as two. The site is read with the gate's count; R0061 is then adopted at the first refined rung, as today's order adopts it. The change is reached only on the unwired order. P0038 read: a dropped-side triangle of A's plane whose third vertex is relocated 0.021 onto the mesh edge joining the other two; the site names A alone and refining A repeats it. Left for the flip: P0038, F0060's line pinch, the owner's word on F0055, the mock arrangements. Scoreboard unchanged. |
+| 2026-12-09 | Owner rulings, no code. Four questions put in prose with their paper cites and one recommendation each; the owner accepted all four ("yeah, I accept your recommendations"). (1) F0055's loud ERROR is a named dip of F1's flip, taken when the flip lands and not before (N80). (2) The out-and-back reading of §4.5.3 `:746-751` is signed (N29 amendment). (3) The conic seam merge stays at emission as §4.4.2's restoration of the boundary curve (`:593-595`); the F2 item closes (N81). (4) F2 is closed with every open box carried by a later milestone or held (table under F2). The earliest open milestone is F1's flip: P0038, F0060's line pinch, the mock arrangements. Scoreboard unchanged. |
