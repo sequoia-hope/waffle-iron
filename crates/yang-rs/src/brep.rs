@@ -494,7 +494,6 @@ impl TriangleSideLabel {
     /// membrane retention on `surface == [true, true]` sheets). Returns `None`
     /// only when a kept `[true, true]` overlap sheet lacks a resolved
     /// `sheet_opposite` bit (loud `FaceResolutionFailed` in `boolean_once`).
-    #[allow(dead_code)]
     pub(crate) fn keep_for_op_with_membrane(&self, op: cad_primitives::BoolOp) -> Option<bool> {
         if !self.keep_for_op(op) {
             return Some(false);
@@ -514,7 +513,6 @@ impl TriangleSideLabel {
     /// (`Subtract` flips pure-B triangles; `[true, true]` overlap sheets carry
     /// A's winding in `la.mesh` and keep it, matching Cherchi `booleans.cpp:1480`;
     /// `Xor` flips triangles with any `inside` bit set, `booleans.cpp:1506`).
-    #[allow(dead_code)]
     pub(crate) fn flip_winding_for_op(&self, op: cad_primitives::BoolOp) -> bool {
         match op {
             cad_primitives::BoolOp::Union | cad_primitives::BoolOp::Intersect => false,

@@ -1,0 +1,329 @@
+//! Roadmap F1, increment I3b (`specs/yang_442_classify_after_update.md` §6):
+//! Stage 4 on the whole arrangement, the op's triangles kept after the
+//! §4.4.1 update — Yang §4.4.2's order
+//! (`refs/text/yang2025_hybrid_boolean.txt:574-578`). Built, not wired
+//! (`crate::boolean::CLASSIFY_AFTER_UPDATE`); these tests run it through the
+//! test-only switch.
+
+use cad_primitives::{BoolOp, Point3};
+use cherchi_rs::Mesh;
+
+use crate::boolean::{
+    cancel_subresolution_pleats, cancel_subresolution_pleats_scoped, CLASSIFY_AFTER_UPDATE_IN_TEST,
+    CLASSIFY_AFTER_UPDATE_RUNS,
+};
+use crate::brep::{
+    InputId, TriangleAttribution, TriangleAttributionMap, TriangleErrorBoundMap, TriangleSideLabel,
+    TriangleSideLabelMap,
+};
+use crate::errors::YangError;
+use crate::stage5_topology::keep_op_triangles_after_update;
+use crate::tests_unit::n2_junction::{rj_box, rj_cylinder};
+
+fn pt(x: f64, y: f64, z: f64) -> Point3 {
+    Point3::new(x, y, z)
+}
+
+/// Runs this thread's booleans in the I3b order until dropped.
+struct ClassifyAfterUpdate;
+
+impl ClassifyAfterUpdate {
+    fn on() -> Self {
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(true));
+        Self
+    }
+}
+
+impl Drop for ClassifyAfterUpdate {
+    fn drop(&mut self) {
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(false));
+    }
+}
+
+const TETRA: [[u32; 3]; 4] = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+
+/// Operand A: a tetrahedron wholly outside B. Operand B: a small
+/// tetrahedron wholly inside A. No triangle of one touches the other, so
+/// the arrangement is the two shells with one side label each.
+struct Nested {
+    mesh: Mesh,
+    attribution: TriangleAttributionMap,
+    side_labels: TriangleSideLabelMap,
+    tri_bounds: TriangleErrorBoundMap,
+}
+
+fn nested() -> Nested {
+    let mut verts = vec![
+        pt(0.0, 0.0, 0.0),
+        pt(8.0, 0.0, 0.0),
+        pt(0.0, 8.0, 0.0),
+        pt(0.0, 0.0, 8.0),
+    ];
+    verts.extend([
+        pt(1.0, 1.0, 1.0),
+        pt(2.0, 1.0, 1.0),
+        pt(1.0, 2.0, 1.0),
+        pt(1.0, 1.0, 2.0),
+    ]);
+    let mut tris: Vec<[u32; 3]> = TETRA.to_vec();
+    tris.extend(TETRA.iter().map(|t| t.map(|v| v + 4)));
+    let a_label = TriangleSideLabel {
+        cherchi_patch: 0,
+        inside: [false, false],
+        surface: [true, false],
+        sheet_opposite: None,
+    };
+    let b_label = TriangleSideLabel {
+        cherchi_patch: 1,
+        inside: [true, false],
+        surface: [false, true],
+        sheet_opposite: None,
+    };
+    let attr = |input: InputId, face: u32| Some(TriangleAttribution { input, face });
+    Nested {
+        mesh: Mesh::new(verts, tris),
+        attribution: TriangleAttributionMap {
+            attributions: (0..4)
+                .map(|f| attr(InputId::A, f))
+                .chain((0..4).map(|f| attr(InputId::B, f)))
+                .collect(),
+        },
+        side_labels: TriangleSideLabelMap {
+            labels: [a_label; 4].into_iter().chain([b_label; 4]).collect(),
+        },
+        tri_bounds: TriangleErrorBoundMap::from_bounds(
+            (0..8).map(|i| f64::from(i) * 0.5).collect(),
+        ),
+    }
+}
+
+fn keep(n: &mut Nested, op: BoolOp, stage4_ran: bool) -> Result<usize, YangError> {
+    keep_op_triangles_after_update(
+        &mut n.mesh,
+        &mut n.attribution,
+        &mut n.side_labels,
+        &mut n.tri_bounds,
+        &mut Vec::new(),
+        None,
+        &std::collections::BTreeSet::new(),
+        op,
+        stage4_ran,
+    )
+}
+
+/// §4.4.2 (`:574-578`): the triangles an op retains are read from the side
+/// labels the arrangement gave them, after Stage 4. Union keeps A's shell,
+/// intersection B's, and `A − B` both with B's reversed — and the three maps
+/// that ride the triangles stay 1:1 with what is kept, unreferenced vertices
+/// gone.
+#[test]
+fn keep_after_update_retains_and_orients_by_side_label() {
+    let b_shell: Vec<[u32; 3]> = TETRA.iter().map(|t| t.map(|v| v + 4)).collect();
+
+    let mut u = nested();
+    assert!(matches!(keep(&mut u, BoolOp::Union, true), Ok(0)));
+    assert_eq!(u.mesh.tris, TETRA.to_vec(), "union: A's shell, as wound");
+    assert_eq!(u.mesh.verts.len(), 4, "B's vertices are compacted out");
+    assert!(u
+        .attribution
+        .attributions
+        .iter()
+        .all(|a| a.is_some_and(|a| a.input == InputId::A)));
+    assert_eq!(u.tri_bounds.bounds, vec![0.0, 0.5, 1.0, 1.5]);
+    assert_eq!(u.side_labels.labels.len(), 4);
+
+    let mut i = nested();
+    assert!(matches!(keep(&mut i, BoolOp::Intersect, true), Ok(0)));
+    assert_eq!(i.mesh.tris, TETRA.to_vec(), "intersection: B's shell alone");
+    assert_eq!(i.mesh.verts[0].as_array(), [1.0, 1.0, 1.0]);
+    assert!(i
+        .attribution
+        .attributions
+        .iter()
+        .all(|a| a.is_some_and(|a| a.input == InputId::B)));
+    assert_eq!(i.tri_bounds.bounds, vec![2.0, 2.5, 3.0, 3.5]);
+
+    let mut s = nested();
+    assert!(matches!(keep(&mut s, BoolOp::Subtract, true), Ok(0)));
+    assert_eq!(s.mesh.tris.len(), 8);
+    assert_eq!(s.mesh.tris[..4], TETRA, "A − B: A's shell as wound");
+    let reversed: Vec<[u32; 3]> = b_shell.iter().map(|t| [t[0], t[2], t[1]]).collect();
+    assert_eq!(s.mesh.tris[4..], reversed[..], "A − B: B's shell reversed");
+    assert_eq!(s.side_labels.labels.len(), 8);
+    assert_eq!(s.attribution.attributions.len(), 8);
+    assert_eq!(s.tri_bounds.bounds.len(), 8);
+}
+
+/// §4.4.3: where Stage 4 ran, the kept mesh is closed or the build stops. A
+/// lines-only build is not gated here — Stage 4 did not run and nothing was
+/// updated (today's order gates it nowhere either).
+#[test]
+fn keep_after_update_gates_the_kept_mesh_where_stage4_ran() {
+    let open = || {
+        let mut n = nested();
+        n.mesh.tris.remove(3);
+        n.attribution.attributions.remove(3);
+        n.side_labels.labels.remove(3);
+        n.tri_bounds.bounds.remove(3);
+        n
+    };
+    assert!(
+        matches!(
+            keep(&mut open(), BoolOp::Union, true),
+            Err(YangError::NonManifoldOutput)
+        ),
+        "an open kept shell stops where Stage 4 ran"
+    );
+    // The missing triangle is A's; B's shell is whole.
+    assert!(matches!(keep(&mut open(), BoolOp::Intersect, true), Ok(0)));
+    assert!(matches!(keep(&mut open(), BoolOp::Union, false), Ok(0)));
+}
+
+/// §4.5.5: a kept overlap triangle (on both surfaces) is one sheet of two,
+/// and which one is retained is read from its resolved orientation. One
+/// that carries none stops the build; it is never guessed.
+#[test]
+fn keep_after_update_refuses_an_unresolved_overlap_sheet() {
+    let mut n = nested();
+    n.side_labels.labels[2].surface = [true, true];
+    assert!(matches!(
+        keep(&mut n, BoolOp::Union, true),
+        Err(YangError::FaceResolutionFailed { tri: 2 })
+    ));
+    // Resolved as same-normal: union keeps it.
+    let mut n = nested();
+    n.side_labels.labels[2].surface = [true, true];
+    n.side_labels.labels[2].sheet_opposite = Some(false);
+    assert!(matches!(keep(&mut n, BoolOp::Union, true), Ok(0)));
+    assert_eq!(n.mesh.tris.len(), 4);
+}
+
+/// The sub-resolution pleat (I6.6) pairs a sliver of each operand on one
+/// triple. On the whole arrangement the two are sheets of different sides
+/// awaiting classification (`:574-578`): scoped by side they are left alone,
+/// and in one scope — the kept mesh — they cancel as before.
+#[test]
+fn pleat_cancellation_is_scoped_to_one_side() {
+    let x = 0.002098864222810959_f64;
+    let build = || {
+        let verts = vec![
+            pt(0.0, 0.0, 0.0),
+            pt(1.0, 0.0, 0.0),
+            pt(0.0, 1.0, 0.0),
+            pt(0.0, 0.0, 1.0),
+            pt(x, -0.0021517584090181025, -0.0012358681872400303),
+            pt(
+                f64::from_bits(x.to_bits() + 1),
+                -0.0021517584090181016,
+                -0.0012358681872400305,
+            ),
+            pt(
+                f64::from_bits(x.to_bits() + 2),
+                -0.0021517584090181016,
+                -0.0012358681872400305,
+            ),
+        ];
+        let mut tris: Vec<[u32; 3]> = vec![[4, 5, 6], [4, 6, 5]];
+        tris.extend(TETRA);
+        let orig: Vec<usize> = vec![900, 901, 10, 11, 12, 13];
+        let remap: Vec<Option<u32>> = (0..7u32).map(Some).collect();
+        (verts, tris, orig, remap)
+    };
+
+    let (mut v, mut t, mut o, mut r) = build();
+    let by_side = |orig: usize| u8::from(orig == 900);
+    assert_eq!(
+        cancel_subresolution_pleats_scoped(&mut v, &mut t, &mut o, &mut r, &by_side),
+        Ok(0),
+        "two sides: nothing is paired"
+    );
+    assert_eq!(t.len(), 6);
+    assert_eq!(v.len(), 7);
+
+    let (mut v, mut t, mut o, mut r) = build();
+    assert_eq!(
+        cancel_subresolution_pleats_scoped(&mut v, &mut t, &mut o, &mut r, &|_| 0),
+        Ok(2),
+        "one side: the pair cancels"
+    );
+    let (mut v2, mut t2, mut o2, mut r2) = build();
+    assert_eq!(
+        cancel_subresolution_pleats(&mut v2, &mut t2, &mut o2, &mut r2),
+        Ok(2)
+    );
+    assert_eq!(
+        (v, t, o, r),
+        (v2, t2, o2, r2),
+        "the unscoped form is one scope"
+    );
+}
+
+fn signed_volume(mesh: &Mesh) -> f64 {
+    mesh.tris
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|v| mesh.verts[v as usize].as_array());
+            (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.0
+        })
+        .sum()
+}
+
+/// The two orders agree where the dropped side holds nothing Stage 4 has to
+/// repair: a cylinder through a box (Stage 4 runs), two crossing boxes
+/// (lines only) and two boxes sharing part of a face (the §4.5.5 sheet), in
+/// every op. Same face count, same volume.
+#[test]
+fn classify_after_update_agrees_with_classify_first_on_plain_crossings() {
+    let backend = crate::native_backend().expect("native backend");
+    let pairs = [
+        (
+            "cylinder through a box",
+            rj_box([-1.0, -1.0, 0.0], [1.0, 1.0, 1.0]),
+            rj_cylinder([0.1, 0.05, -0.5], [0.0, 0.0, 1.0], 0.4, 2.0),
+        ),
+        (
+            "crossing boxes",
+            rj_box([0.0, 0.0, 0.0], [2.0, 2.0, 2.0]),
+            rj_box([1.0, 1.0, 1.0], [3.0, 3.0, 3.0]),
+        ),
+        (
+            "boxes sharing part of a face",
+            rj_box([0.0, 0.0, 0.0], [2.0, 2.0, 2.0]),
+            rj_box([1.0, 0.0, 0.0], [3.0, 2.0, 2.0]),
+        ),
+    ];
+    for (what, a, b) in &pairs {
+        for op in [BoolOp::Union, BoolOp::Intersect, BoolOp::Subtract] {
+            let runs = || CLASSIFY_AFTER_UPDATE_RUNS.with(|c| c.get());
+            let runs_at_start = runs();
+            let first = crate::boolean(a, b, op, &backend)
+                .unwrap_or_else(|e| panic!("{what} {op:?}, classify first: {e:?}"));
+            assert_eq!(runs(), runs_at_start, "the order is off unless switched on");
+            let after = {
+                let _order = ClassifyAfterUpdate::on();
+                crate::boolean(a, b, op, &backend)
+                    .unwrap_or_else(|e| panic!("{what} {op:?}, classify after update: {e:?}"))
+            };
+            assert!(
+                runs() > runs_at_start,
+                "{what} {op:?}: the switched order ran"
+            );
+            assert_eq!(
+                after.faces().len(),
+                first.faces().len(),
+                "{what} {op:?}: face count"
+            );
+            let (v_first, v_after) = (
+                signed_volume(first.as_mesh()),
+                signed_volume(after.as_mesh()),
+            );
+            assert!(v_first > 0.0, "{what} {op:?}: a positive volume");
+            assert!(
+                (v_after - v_first).abs() <= 1e-9 * v_first,
+                "{what} {op:?}: volume {v_after} against {v_first}"
+            );
+        }
+    }
+}

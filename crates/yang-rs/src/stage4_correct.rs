@@ -991,34 +991,6 @@ pub(crate) fn merge_same_point_classes(
 /// exit, present and future, instead of an edit per site that the next site will
 /// forget.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn stage4_relocate_and_correct(
-    mesh: &mut Mesh,
-    attribution: &mut TriangleAttributionMap,
-    side_labels: &mut TriangleSideLabelMap,
-    tri_bounds: &mut crate::brep::TriangleErrorBoundMap,
-    vertex_params: &mut crate::param_surface::carried::VertexParamMap,
-    a: &BRep,
-    b: &BRep,
-    minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
-    edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
-) -> Result<(Vec<(u32, f64)>, bool), YangError> {
-    let mut dummy_tv = std::collections::BTreeSet::new();
-    stage4_relocate_and_correct_ex(
-        mesh,
-        attribution,
-        side_labels,
-        tri_bounds,
-        vertex_params,
-        a,
-        b,
-        minted_junction_keys,
-        edge_provenance,
-        false,
-        &mut dummy_tv,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn stage4_relocate_and_correct_ex(
     mesh: &mut Mesh,
     attribution: &mut TriangleAttributionMap,

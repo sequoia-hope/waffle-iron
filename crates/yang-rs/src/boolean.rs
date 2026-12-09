@@ -337,6 +337,39 @@ fn concat_breps(a: &BRep, b: &BRep) -> Result<BRep, YangError> {
     BRep::new(verts, edges, faces)
 }
 
+/// F1 I3b (`specs/yang_442_classify_after_update.md` §6): Yang §4.4.2's
+/// order — "After trimming the meshes using the intersection curves, we
+/// directly apply a standard inside/outside classification step … to
+/// identify the triangles that need to be retained"
+/// (`refs/text/yang2025_hybrid_boolean.txt:574-578`). When `true`, Stage 4
+/// runs on the whole arrangement, every triangle carrying its side label,
+/// and the op's triangles are kept after the §4.4.1 update
+/// (`stage5_topology::keep_op_triangles_after_update`).
+///
+/// **Built, not wired** (ledger N80). Measured wired, 2026-12-09: corpus
+/// 356C / 1W / 12E / 5EE for 360C / 0W / 9E / 5EE — F0060 WRONG (the line
+/// pinch), R0061, P0038 and F0055 loud. The spec's §6 reads each.
+pub(crate) const CLASSIFY_AFTER_UPDATE: bool = false;
+
+#[cfg(test)]
+thread_local! {
+    /// Test-only: run this thread's booleans in the [`CLASSIFY_AFTER_UPDATE`]
+    /// order.
+    pub(crate) static CLASSIFY_AFTER_UPDATE_IN_TEST: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+    /// Test-only: how many of this thread's pipeline runs took that order.
+    pub(crate) static CLASSIFY_AFTER_UPDATE_RUNS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
+fn classify_after_update() -> bool {
+    #[cfg(test)]
+    if CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.get()) {
+        return true;
+    }
+    CLASSIFY_AFTER_UPDATE
+}
+
 /// I6 coincident-triple guard with the I6.6 sub-resolution pleat exception.
 ///
 /// Scans the compacted kept set for two surviving triangles on the SAME
@@ -368,6 +401,22 @@ pub(crate) fn cancel_subresolution_pleats(
     tris: &mut Vec<[u32; 3]>,
     orig_tri: &mut Vec<usize>,
     remap: &mut [Option<u32>],
+) -> Result<usize, (usize, usize)> {
+    cancel_subresolution_pleats_scoped(verts, tris, orig_tri, remap, &|_| 0)
+}
+
+/// [`cancel_subresolution_pleats`] within one scope (`scope` of a triangle's
+/// `orig_tri` entry). On the full arrangement (F1 I3b,
+/// [`CLASSIFY_AFTER_UPDATE`]) two triangles on one triple with different
+/// side labels are two sheets awaiting classification (Yang §4.4.2,
+/// `refs/text/yang2025_hybrid_boolean.txt:574-578`), not a pair: only the
+/// kept mesh makes a sliver of each operand a pleat.
+pub(crate) fn cancel_subresolution_pleats_scoped(
+    verts: &mut Vec<Point3>,
+    tris: &mut Vec<[u32; 3]>,
+    orig_tri: &mut Vec<usize>,
+    remap: &mut [Option<u32>],
+    scope: &dyn Fn(usize) -> u8,
 ) -> Result<usize, (usize, usize)> {
     use std::collections::{BTreeSet, HashMap};
     debug_assert_eq!(tris.len(), orig_tri.len());
@@ -423,12 +472,13 @@ pub(crate) fn cancel_subresolution_pleats(
         let height = twice_area / longest;
         height.partial_cmp(&band) != Some(std::cmp::Ordering::Greater)
     };
-    let mut seen: HashMap<[u32; 3], usize> = HashMap::with_capacity(tris.len());
+    let mut seen: HashMap<([u32; 3], u8), usize> = HashMap::with_capacity(tris.len());
     let mut cancel: BTreeSet<usize> = BTreeSet::new();
     for (ci, t) in tris.iter().enumerate() {
         let mut sorted = *t;
         sorted.sort_unstable();
-        if let Some(&prev_ci) = seen.get(&sorted) {
+        let sc = scope(orig_tri[ci]);
+        if let Some(&prev_ci) = seen.get(&(sorted, sc)) {
             let opposite = winding_key(tris[prev_ci]) != winding_key(*t);
             // A third copy on an already-cancelled triple is a ≥3 group:
             // never silently paired (`seen` keeps the first copy so it is
@@ -448,7 +498,7 @@ pub(crate) fn cancel_subresolution_pleats(
             }
             return Err((prev_ci, ci));
         }
-        seen.insert(sorted, ci);
+        seen.insert((sorted, sc), ci);
     }
     if cancel.is_empty() {
         return Ok(0);
@@ -2261,6 +2311,20 @@ fn boolean_once_timed(
     if op == BoolOp::Xor && !kept.is_empty() {
         return Err(YangError::UnsupportedOp(op));
     }
+    // F1 I3b ([`CLASSIFY_AFTER_UPDATE`], built, not wired): every triangle
+    // of the arrangement goes to Stage 4, and the op's are kept after the
+    // §4.4.1 update (`stage5_topology::keep_op_triangles_after_update`).
+    let i3b = classify_after_update();
+    #[cfg(test)]
+    if i3b {
+        CLASSIFY_AFTER_UPDATE_RUNS.with(|c| c.set(c.get() + 1));
+    }
+    let kept: Vec<usize> = if i3b {
+        (0..la.mesh.tris.len()).collect()
+    } else {
+        kept
+    };
+    let mut sheet_of: std::collections::HashMap<usize, bool> = std::collections::HashMap::new();
 
     // (4) Compact kept sub-mesh: weld + per-op winding fix, then remap the
     // referenced (welded) verts to dense indices.
@@ -2272,8 +2336,24 @@ fn boolean_once_timed(
     // (I6.5, #146 inc-3a) Collapsed-wedge dedup bookkeeping: sorted welded
     // post-flip triple → the kept representative's (raw triple, welded
     // triple, `la` tri index). See the dedup arm inside the loop.
-    let mut wedge_seen: std::collections::HashMap<[u32; 3], ([u32; 3], [u32; 3], usize)> =
+    // (sorted triple, side scope) → (raw triple, welded triple, `la` index).
+    type WedgeKey = ([u32; 3], u8);
+    type WedgeFirst = ([u32; 3], [u32; 3], usize);
+    let mut wedge_seen: std::collections::HashMap<WedgeKey, WedgeFirst> =
         std::collections::HashMap::new();
+    // The side a triangle is on, as one key: on the full arrangement the
+    // two coincident-triangle guards below (I6.5, I6.6) pair triangles of
+    // one side only. One scope on the kept mesh.
+    let side_scope = |t: usize| -> u8 {
+        if !i3b {
+            return 0;
+        }
+        let l = crate::brep::TriangleSideLabel::from_arrangement(&la, t);
+        u8::from(l.inside[0])
+            | u8::from(l.inside[1]) << 1
+            | u8::from(l.surface[0]) << 2
+            | u8::from(l.surface[1]) << 3
+    };
     for &orig_t in &kept {
         let raw = la.mesh.tris[orig_t];
 
@@ -2386,7 +2466,9 @@ fn boolean_once_timed(
                 // configs anyway.
                 BoolOp::Xor => false,
             };
-            if !keep_sheet {
+            if i3b {
+                sheet_of.insert(orig_t, opposite);
+            } else if !keep_sheet {
                 continue;
             }
         }
@@ -2410,7 +2492,7 @@ fn boolean_once_timed(
         // result with reversed orientation and must be flipped so the output
         // is consistently outward-oriented (I9 signed volume). Union /
         // Intersection keep winding as-is.
-        if flip_for_op(op, &la, orig_t) {
+        if !i3b && flip_for_op(op, &la, orig_t) {
             tri.swap(1, 2);
         }
         // (I6.5, #146 inc-3a) Collapsed-wedge dedup — spec
@@ -2423,8 +2505,9 @@ fn boolean_once_timed(
         // coincidence falls through to the post-loop I6 `NonManifoldInput`
         // backstop unchanged (the a4 adversary contract).
         {
-            let mut key = tri;
-            key.sort_unstable();
+            let mut key3 = tri;
+            key3.sort_unstable();
+            let key = (key3, side_scope(orig_t));
             if let Some(&(raw_first, tri_first, o_first)) = wedge_seen.get(&key) {
                 let src = |o: usize| -> &[(LaInputId, u32)] {
                     if la.source.is_empty() {
@@ -2499,11 +2582,12 @@ fn boolean_once_timed(
     // image and cancels under the membrane rule (spec
     // `yang_collapse_membrane_cancellation`); see
     // `cancel_subresolution_pleats`. Everything else stays loud.
-    if let Err((prev_ci, ci)) = cancel_subresolution_pleats(
+    if let Err((prev_ci, ci)) = cancel_subresolution_pleats_scoped(
         &mut compact_verts,
         &mut compact_tris,
         &mut orig_tri,
         &mut remap,
+        &side_scope,
     ) {
         let mut sorted = compact_tris[ci];
         sorted.sort_unstable();
@@ -3090,7 +3174,13 @@ fn boolean_once_timed(
     let mut side_labels = crate::brep::TriangleSideLabelMap {
         labels: orig_tri
             .iter()
-            .map(|&orig_t| crate::brep::TriangleSideLabel::from_arrangement(&la, orig_t))
+            .map(|&orig_t| {
+                crate::brep::TriangleSideLabel::from_arrangement_with_sheet(
+                    &la,
+                    orig_t,
+                    sheet_of.get(&orig_t).copied(),
+                )
+            })
             .collect(),
     };
     // N106-D2 (Yang 2025 §4.1.2 / §4.4.1, `refs/text/yang2025_hybrid_boolean.txt:357-382, 566-571`):
@@ -3134,6 +3224,7 @@ fn boolean_once_timed(
         op,
         &minted_junction_keys,
         &edge_provenance,
+        i3b,
     )?;
     vertex_params.assert_lockstep(kept_submesh.verts.len(), "stage 4/5 exit");
     vertex_params.settle(

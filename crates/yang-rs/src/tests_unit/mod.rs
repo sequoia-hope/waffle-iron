@@ -70,6 +70,7 @@ mod s43_tangency_newton;
 mod s441_fig11b_classes;
 mod s441_fold_rebuild;
 mod s441a_split_winding;
+mod s442_classify_after_update;
 mod s442_side_labels;
 mod s451_crease_domain;
 mod s451_interior_continue;

@@ -269,7 +269,97 @@ C0117 and N68 are its customers; the Case-IV phantom boost retires with it.
 Order: I1, then I3, then I2 inside the M-1 work. I1 is safe to start now;
 I3 waits for the measurement of §5's cost on the corpus at I1.
 
-## 6. Ledger
+## 6. I3b built, not wired (2026-12-09)
+
+**What is built.** `boolean::CLASSIFY_AFTER_UPDATE` (a constant, `false`)
+selects §4.4.2's order (`:574-578`). With it on, `boolean_once` sends every
+triangle of the arrangement to `reconstruct_topology_stage4` with its side
+label, Stage 4 runs in its full-arrangement form (the I3a primitives; the
+passes F2 added since were written to take the flag), and
+`stage5_topology::keep_op_triangles_after_update` then keeps the op's
+triangles, gives them the result's winding, and reads the kept mesh's
+boundary again. The October trial was never committed and had to be
+rebuilt; this is that trial as code, off, with pins
+(`tests_unit/s442_classify_after_update.rs`: the keep by side label in every
+op, the shell gate, the unresolved overlap sheet, the scoped pleat, and both
+orders agreeing on three plain crossings in every op).
+
+**Two kept-only reads §4's table did not list.** The coincident-triangle
+guards ahead of Stage 4 — the collapsed-wedge dedup (I6.5) and the
+sub-resolution pleat cancellation (I6.6) — pair an A triangle with a B
+triangle on one triple by winding. On the whole arrangement those are two
+sheets awaiting classification, so both are scoped to one side there, and
+the pleat cancellation runs again on the kept mesh, where a sliver of each
+operand is a pleat.
+
+**A lines-only build is unchanged.** Stage 4 does not run on it, so nothing
+is updated between the arrangement and the keep, and the two orders are the
+same order. The pinch split and the shell gate of the kept mesh run only
+where Stage 4 ran, as today (C0046's corner contact stays the wall it is;
+C0055's tangent line stays CORRECT).
+
+**Measured with the order switched on** (one release binary, a temporary
+switch since replaced by the constant):
+
+- yang-rs unit tests: 1,119 pass, none fail.
+- yang-rs integration tests: 1,472 pass, 88 fail in 27 binaries. Most of the
+  88 are the `yr8`–`yr23` files, whose hand-built arrangements hold only the
+  kept triangles (not checked test by test). Three run the native producer:
+  the C0058 pin below, `s43_curve_domain::union_holds_the_sliver_at_every_rim_phase`
+  (the base disc is emitted as 1 face for 2) and
+  `m8_disc_coplanar::disc_disc_crossing_subtract_is_loud_until_exact_arc_crossing`
+  (returns a body). The last two are unread.
+- Corpus: 356C / 1W / 12E / 5EE / 0T for 360C / 0W / 9E / 5EE / 0T. That
+  run predates the lines-only restriction above and counted C0046 as CORRECT
+  and C0055 as ERROR; re-run singly with the restriction, both read as they
+  do today. The four that move:
+
+| Case | Today | Switched on | What it is |
+|---|---|---|---|
+| F0060 | CORRECT | **WRONG** | The line pinch. The render mesh has three four-use edges on the two tangent lines, each between four distinct faces, and no pairing of the four that the B-Rep backs (`line_pinch_sheets` returns none; "3 unpaired edges … 3 non-manifold", 4 solids). At entry the arrangement holds 27 / 33 / 45 / 69 tangential-contact vertices on the four rungs; 8 survive to the keep. Three rungs split 6 with one edge refused as four-valent; the adopted rung splits 8 with none refused. Which pairing the B-Rep holds is unread. |
+| R0061 | CORRECT | ERROR | A patch of the side the op drops is folded when the update reads it: two boundary half-edges run into vertex 215 and none out. The update's boundary walk refuses (`phase_a_err`), the update is declined, and the per-operand shell gate stops on the fold (double-cover edges around one vertex). The same on every rung. Today's order has the same refusal at natural density and the §4.5.2 loop repairs it at the next. |
+| P0038 | CORRECT | ERROR | A zero-area triangle of the dropped side, `[14, 15, 11]`: three points on one line of the plane `z = 0` (height ratio 7.5e-17), vertex 11 relocated. `validate_relocated_triangles` stops. The update census reads its patch as rebuilt with the triangle kept (`ok+degen`). The same triangle on all five rungs. |
+| F0055 | CORRECT | ERROR | The boundary is read on the kept mesh — it has to be: the keep renumbers every triangle — so the build is emitted from the refined mesh. That is `specs/yang_f2_fig11b_cdt_input_merge.md` §8.29's dip, same detail string, which the owner holds. |
+
+**The C0058 pin** (`tangency_pinch_split::c0058_authored_geometry_union_mints_its_tangent_points`;
+the corpus case C0058 is CORRECT in both orders), read to its cause. One
+intersection point (entry `(0.1223, 0.3603, 0.9593)`) is relocated, in both
+orders, 0.135 along its ellipse to `(−0.00198, 0.399995, 0.99260)`: 7.66e-3
+past the minted tangent point `(0, 0.4, 1)`, across cylinder A's seam. The
+§4.5.3 sweep removes its two chain neighbours onto the tangent point, which
+leaves the curve running out to the point and back. In three of the four
+patches around it the point's triangles are then two opposite pairs on one
+triple and cancel. In the fourth (A inside B) they are a closed fan of three
+around it, so it stays: a vertex in the interior of a patch, on no curve,
+at a position across the seam. The refinement then gives it 2,049 uses, the
+update leaves the patch as it is, and `boundary_domain_postcondition`
+reports it ("left A:0 across edge 2, 1.98e-3"); the refined rungs stop
+elsewhere and the build ends `RefinementExhausted`. Union keeps A outside
+B, where the point is gone, which is why today's order passes. The paper
+removes the point from the curve (`:746-751`) and rebuilds each patch from
+the curve and the operand's own mesh (`:550-561`); a removed point is in
+neither.
+
+**Today's order fails the same pair in another op.** On the C0058 pin's two
+cylinders today: `A ∪ B`, `A ∩ B` and `A − B` complete; `B − A` ends
+`NonManifoldOutput`. Unread, and no corpus case holds it.
+
+**What the four share.** Stage 4 ahead of the keep does not read the op, so
+whatever it leaves on a patch is there for every op; today only the op that
+drops the patch escapes it. Each of R0061, P0038 and the C0058 pin is a
+state of a patch that the §4.4.1 update does not rebuild: a folded
+boundary the walk refuses, a zero-area triangle, a removed curve point left
+as a patch vertex. They are customers of the update, of the kind F2 worked
+through on the kept side.
+
+**What the flip waits on.** (1) The three update states above, each as the
+paper's rule with a pin that fails without it. (2) F0060's line pinch on
+the whole arrangement. (3) The owner's word on F0055's dip, which the flip
+makes unavoidable. (4) The mock arrangements of `yr8`–`yr23`, which need
+their dropped triangles. Until then the constant stays `false` and the
+production path is unchanged.
+
+## 7. Ledger
 
 N80 moves OPEN → RESOLVED when I3 lands (the order) and I2 lands (the
 rule-out it enables); N68 resolves with I2; N81's three §4.4.1 sites become

@@ -522,6 +522,116 @@ use construct::*;
 pub(crate) use emit::*;
 pub(crate) use patches::*;
 
+/// Yang §4.4.2, mesh Booleans: "After trimming the meshes using the
+/// intersection curves, we directly apply a standard inside/outside
+/// classification step [Cherchi et al. 2022] to identify the triangles that
+/// need to be retained" (`refs/text/yang2025_hybrid_boolean.txt:574-578`).
+/// F1 I3b (`specs/yang_442_classify_after_update.md` §6): `mesh` is the
+/// whole arrangement after Stage 4, every triangle carrying the side label
+/// Stage 2 gave it. This keeps the triangles `op` retains
+/// ([`crate::brep::TriangleSideLabel::keep_for_op_with_membrane`], the
+/// §4.5.5 overlap sheet included), gives each the result's winding
+/// (`flip_winding_for_op`), and leaves `attribution`, `side_labels` and
+/// `tri_bounds` 1:1 with the kept triangles.
+///
+/// Three reads that are the kept mesh's and no arrangement's follow:
+///
+/// - the sub-resolution pleat (I6.6): a sliver of each operand on one
+///   triple, opposite only once the winding is the result's
+///   ([`crate::boolean::cancel_subresolution_pleats`]);
+/// - the pinch split, where Stage 4 ran (`stage4_ran`; a lines-only build
+///   splits no pinch): a point pinch, and a line pinch whose two ends Stage
+///   4 recorded at entry as the arrangement's own tangential contact
+///   (`tangential`), one copy per sheet;
+/// - the shell gate of §4.4.3, where Stage 4 ran: the kept mesh is closed
+///   and 2-manifold or the build stops (`NonManifoldOutput`).
+///
+/// Returns the number of pinch vertex copies made.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn keep_op_triangles_after_update(
+    mesh: &mut Mesh,
+    attribution: &mut TriangleAttributionMap,
+    side_labels: &mut crate::brep::TriangleSideLabelMap,
+    tri_bounds: &mut crate::brep::TriangleErrorBoundMap,
+    relocations: &mut Vec<(u32, f64)>,
+    mut vertex_params: Option<&mut crate::param_surface::carried::VertexParamMap>,
+    tangential: &std::collections::BTreeSet<u32>,
+    op: BoolOp,
+    stage4_ran: bool,
+) -> Result<usize, YangError> {
+    let n = mesh.tris.len();
+    let mut tris = Vec::new();
+    let mut attrs = Vec::new();
+    let mut labels = Vec::new();
+    let mut bounds = Vec::new();
+    for t in 0..n {
+        let lbl = side_labels.labels[t];
+        match lbl.keep_for_op_with_membrane(op) {
+            Some(true) => {}
+            Some(false) => continue,
+            None => return Err(YangError::FaceResolutionFailed { tri: t }),
+        }
+        let mut tri = mesh.tris[t];
+        if lbl.flip_winding_for_op(op) {
+            tri.swap(1, 2);
+        }
+        tris.push(tri);
+        attrs.push(attribution.attributions[t]);
+        labels.push(lbl);
+        bounds.push(tri_bounds.bounds[t]);
+    }
+    {
+        // The cancellation compacts the vertices it is given; here only its
+        // choice of triangles is taken, and the vertices are compacted once
+        // below with the maps that follow them.
+        let mut v2 = mesh.verts.clone();
+        let mut t2 = tris.clone();
+        let mut idx: Vec<usize> = (0..tris.len()).collect();
+        let mut no_remap: Vec<Option<u32>> = Vec::new();
+        if let Ok(k) =
+            crate::boolean::cancel_subresolution_pleats(&mut v2, &mut t2, &mut idx, &mut no_remap)
+        {
+            if k > 0 {
+                tris = idx.iter().map(|&t| tris[t]).collect();
+                attrs = idx.iter().map(|&t| attrs[t]).collect();
+                labels = idx.iter().map(|&t| labels[t]).collect();
+                bounds = idx.iter().map(|&t| bounds[t]).collect();
+            }
+        }
+    }
+    mesh.tris = tris;
+    attribution.attributions = attrs;
+    side_labels.labels = labels;
+    tri_bounds.bounds = bounds;
+    let splits = if stage4_ran {
+        crate::stage4_relocate::split_pinch_vertices_scoped_with_bounds(
+            mesh,
+            relocations,
+            &attribution.attributions,
+            &side_labels.labels,
+            &tri_bounds.bounds,
+            Some(tangential),
+            vertex_params.as_deref_mut(),
+        )
+    } else {
+        0
+    };
+    let _ = compact_unreferenced_verts_with_bounds(
+        mesh,
+        relocations,
+        &side_labels.labels,
+        &tri_bounds.bounds,
+        vertex_params,
+    );
+    if stage4_ran {
+        if let Err(e) = crate::stage4_relocate::check_watertight_2manifold(mesh) {
+            crate::boolean::failures::record_nonmanifold_mesh(mesh, attribution);
+            return Err(e);
+        }
+    }
+    Ok(splits)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn reconstruct_topology_stage4(
     mesh: &mut Mesh,
@@ -534,7 +644,18 @@ pub(crate) fn reconstruct_topology_stage4(
     op: BoolOp,
     minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
+    full: bool,
 ) -> Result<ReconstructedTopology, YangError> {
+    let mut tangential: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    let remap_tangential = |t: &mut std::collections::BTreeSet<u32>,
+                            remap: Option<&Vec<Option<u32>>>| {
+        if let Some(r) = remap {
+            *t = t
+                .iter()
+                .filter_map(|&v| r.get(v as usize).copied().flatten())
+                .collect();
+        }
+    };
     debug_assert_eq!(
         side_labels.len(),
         mesh.tris.len(),
@@ -558,7 +679,14 @@ pub(crate) fn reconstruct_topology_stage4(
     // (4) Phase A: per-patch ordered loops + inherited surface (`infos`), and the
     // exact per-edge intersection `Curve` map.
     let (mut infos, incidence, mut intersection_curves) =
-        compute_phase_a(mesh, attribution, a, b, edge_provenance)?;
+        crate::stage4_correct::compute_phase_a_with_side_labels(
+            mesh,
+            attribution,
+            full.then_some(&*side_labels),
+            a,
+            b,
+            edge_provenance,
+        )?;
 
     // KV9-F1 diagnosis probe (read-only, env-gated): kept-set attribution
     // census + per-patch summary at Stage-6 entry.
@@ -759,7 +887,7 @@ pub(crate) fn reconstruct_topology_stage4(
         }
     }
     if has_conic {
-        let (relocs, collapsed) = stage4_relocate_and_correct(
+        let (relocs, collapsed) = crate::stage4_correct::stage4_relocate_and_correct_ex(
             mesh,
             attribution,
             side_labels,
@@ -769,6 +897,8 @@ pub(crate) fn reconstruct_topology_stage4(
             b,
             minted_junction_keys,
             edge_provenance,
+            full,
+            &mut tangential,
         )?;
         crate::stage4_correct::s4_lap("s4-wrapper-returned", mesh);
         vertex_params.assert_lockstep(mesh.verts.len(), "stage4_relocate_and_correct exit");
@@ -817,9 +947,10 @@ pub(crate) fn reconstruct_topology_stage4(
                 &tri_bounds.bounds,
                 Some(&mut *vertex_params),
             );
-            let (i2, inc2, cv2) = compute_phase_a(
+            let (i2, inc2, cv2) = crate::stage4_correct::compute_phase_a_with_side_labels(
                 mesh,
                 attribution,
+                full.then_some(&*side_labels),
                 a,
                 b,
                 &crate::stage3_ssi::NO_EDGE_PROVENANCE,
@@ -827,6 +958,7 @@ pub(crate) fn reconstruct_topology_stage4(
             // The collapse renumbered vertices: re-key the probe maps or their
             // columns name the wrong vertices (no-op when the gate is off).
             probe_remap_pre_pos("s453", remap.as_ref());
+            remap_tangential(&mut tangential, remap.as_ref());
             crate::stage4_correct::coincident_vertex_census("s5-s453", mesh);
             probe_record_incidence(&inc2, &cv2);
             infos = i2;
@@ -851,8 +983,8 @@ pub(crate) fn reconstruct_topology_stage4(
             &mut infos,
             &mut intersection_curves,
             &mut relocations,
-            false,
-            None,
+            full,
+            full.then_some(&mut tangential),
             Some(&mut *vertex_params),
         )?;
         if chi_audit_enabled() {
@@ -927,7 +1059,7 @@ pub(crate) fn reconstruct_topology_stage4(
     {
         let kv15b_collapsed = !has_conic && {
             let mut attr_vec = std::mem::take(&mut attribution.attributions);
-            let c = collapse_subresolution_intersection_segments_with_bounds(
+            let c = collapse_subresolution_intersection_segments_ex_with_bounds(
                 mesh,
                 &mut attr_vec,
                 &mut side_labels.labels,
@@ -935,6 +1067,8 @@ pub(crate) fn reconstruct_topology_stage4(
                 &intersection_curves,
                 a,
                 b,
+                full,
+                full.then_some(&mut tangential),
                 Some(&mut *vertex_params),
             );
             attribution.attributions = attr_vec;
@@ -952,9 +1086,10 @@ pub(crate) fn reconstruct_topology_stage4(
                 &tri_bounds.bounds,
                 Some(&mut *vertex_params),
             );
-            let (i3, inc3, cv3) = compute_phase_a(
+            let (i3, inc3, cv3) = crate::stage4_correct::compute_phase_a_with_side_labels(
                 mesh,
                 attribution,
+                full.then_some(&*side_labels),
                 a,
                 b,
                 &crate::stage3_ssi::NO_EDGE_PROVENANCE,
@@ -963,6 +1098,7 @@ pub(crate) fn reconstruct_topology_stage4(
             // when Stage 4 did not collapse, so omitting it silently misaligns
             // the probe columns on cases that looked unaffected.
             probe_remap_pre_pos("kv15b", remap.as_ref());
+            remap_tangential(&mut tangential, remap.as_ref());
             crate::stage4_correct::coincident_vertex_census("s5-kv15b", mesh);
             probe_record_incidence(&inc3, &cv3);
             infos = i3;
@@ -978,11 +1114,13 @@ pub(crate) fn reconstruct_topology_stage4(
         // touched. Byte-identical no-op when no such edge exists.
         let s194_collapsed = {
             let mut attr_vec = std::mem::take(&mut attribution.attributions);
-            let c = collapse_subtauwork_mesh_edges_with_bounds(
+            let c = collapse_subtauwork_mesh_edges_ex_with_bounds(
                 mesh,
                 &mut attr_vec,
                 &mut side_labels.labels,
                 &mut tri_bounds.bounds,
+                full,
+                full.then_some(&mut tangential),
             );
             attribution.attributions = attr_vec;
             c
@@ -996,14 +1134,16 @@ pub(crate) fn reconstruct_topology_stage4(
                 &tri_bounds.bounds,
                 Some(&mut *vertex_params),
             );
-            let (i4, inc4, cv4) = compute_phase_a(
+            let (i4, inc4, cv4) = crate::stage4_correct::compute_phase_a_with_side_labels(
                 mesh,
                 attribution,
+                full.then_some(&*side_labels),
                 a,
                 b,
                 &crate::stage3_ssi::NO_EDGE_PROVENANCE,
             )?;
             probe_remap_pre_pos("s194", remap.as_ref());
+            remap_tangential(&mut tangential, remap.as_ref());
             crate::stage4_correct::coincident_vertex_census("s5-s194", mesh);
             probe_record_incidence(&inc4, &cv4);
             infos = i4;
@@ -1023,7 +1163,7 @@ pub(crate) fn reconstruct_topology_stage4(
             &intersection_curves,
             a,
             b,
-            false,
+            full,
             Some(&mut *vertex_params),
         )?;
         c441_log!(
@@ -1045,14 +1185,16 @@ pub(crate) fn reconstruct_topology_stage4(
                 &tri_bounds.bounds,
                 Some(&mut *vertex_params),
             );
-            let (i5, inc5, cv5) = compute_phase_a(
+            let (i5, inc5, cv5) = crate::stage4_correct::compute_phase_a_with_side_labels(
                 mesh,
                 attribution,
+                full.then_some(&*side_labels),
                 a,
                 b,
                 &crate::stage3_ssi::NO_EDGE_PROVENANCE,
             )?;
             probe_remap_pre_pos("s434-dec", remap.as_ref());
+            remap_tangential(&mut tangential, remap.as_ref());
             crate::stage4_correct::coincident_vertex_census("s5-s434-dec", mesh);
             probe_record_incidence(&inc5, &cv5);
             infos = i5;
@@ -1133,6 +1275,32 @@ pub(crate) fn reconstruct_topology_stage4(
                 );
             }
         }
+    }
+
+    // F1 I3b (`crate::boolean::CLASSIFY_AFTER_UPDATE`, built, not wired):
+    // Stage 4 ran on the whole arrangement; keep the op's triangles now and
+    // read the kept mesh's boundary.
+    if full {
+        keep_op_triangles_after_update(
+            mesh,
+            attribution,
+            side_labels,
+            tri_bounds,
+            &mut relocations,
+            Some(&mut *vertex_params),
+            &tangential,
+            op,
+            has_conic,
+        )?;
+        let (ik, _inck, cvk) = compute_phase_a(
+            mesh,
+            attribution,
+            a,
+            b,
+            &crate::stage3_ssi::NO_EDGE_PROVENANCE,
+        )?;
+        infos = ik;
+        intersection_curves = cvk;
     }
 
     // F1-I1 (`specs/yang_442_classify_after_update.md` §5 I1; Yang §4.4.2,
