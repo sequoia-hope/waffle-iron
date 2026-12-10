@@ -352,9 +352,8 @@ as a patch vertex. They are customers of the update, of the kind F2 worked
 through on the kept side.
 
 **What the flip waits on.** (1) ~~P0038's zero-area triangle~~ — answered,
-§6.3 (R0061: §6.2). (2) F0060's line pinch on the whole
-arrangement (read, §6.4: the sheets must exist before the same-point
-merge). (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
+§6.3 (R0061: §6.2). (2) ~~F0060's line pinch on the whole
+arrangement~~ — built 2026-12-10 on the owner's option 1, §6.4. (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
 before. (4) ~~The mock arrangements of `yr8`–`yr23`~~ — the whole
 arrangement, labelled truthfully, §6.6. (5) ~~The two unread native tests~~ — read, §6.5: one
@@ -503,7 +502,7 @@ reconnected curve returns to the point it left". This is that statement at
 the second step that reconnects a curve; it is recorded under N29 as the
 same reading at a second site and reported to the owner as such.
 
-### 6.4 F0060: the line pinch on the whole arrangement — read, not built (2026-12-09)
+### 6.4 F0060: the line pinch on the whole arrangement — read 2026-12-09, built 2026-12-10
 
 F0060 is A, a cylinder with caps at z = ±0.3, less B, an equal cylinder on
 the y axis: B's side is tangent to both cap planes along a diameter, and
@@ -574,6 +573,68 @@ the ruling's "sheet" is defined.
 
 A body the kernel's own gate passes and the harness finds wrong is a silent
 WRONG for as long as it stands. It is reached only with the constant on.
+
+**The owner's word (2026-12-10): option 1.** Built:
+
+- *The entry split on the whole arrangement*
+  (`stage4_relocate::split_kept_line_pinches`). At Stage-4 entry a vertex is
+  separated where `op` keeps all four triangles of a four-triangle edge
+  through it and the certificate holds, read in the RESULT's winding
+  (`edge_pinch_sheets_wound`: B of `A − B` still carries its own winding on
+  the whole arrangement). Every other edge through the vertex must be kept
+  or dropped whole: a two-triangle edge pairs its two, a four-triangle edge
+  the op drops entirely holds its four together. A vertex with an edge that
+  carries kept AND dropped triangles is not separated here. That is a
+  crossing curve, as at a line's END, and two things forbid separating
+  there, both measured on the pin below. The two sides of a crossing must be
+  one vertex, or the §4.4.1 update samples the curve once per side and the
+  operand's shell opens (2,048 unpaired edges of A's side). And the dropped
+  patch that meets a line's end between the two sheets (A's side inside B)
+  would join them. A line's ends are therefore left to the point split
+  after the keep, which reads the kept mesh. Today's order and this split
+  make the same copies at a line's interior.
+- *The per-operand gate reads a pinch vertex's copies as one point*
+  (`check_watertight_2manifold_per_operand`, `pinch_sheets`): the split cuts
+  the result's sheets apart, never an operand's own shell.
+- *A one-operand line after the keep* (`edge_pinch_sheets_by_patch`, only in
+  the post-keep split, only at vertices Stage 4 recorded as tangent-line
+  vertices). Where an operand's tangent ruling and the other operand's
+  points on it are separate edges in the arrangement (a facet of B's mesh
+  lies on the ruling; the cap's points on the line make zero-area triangles
+  of B against it), the same-point merge of a line end's two twins (5.5e-17
+  apart, a `curve-end` class) folds the two sides of the ruling into one
+  edge that B's patch on each side meets twice. On the kept mesh that is a
+  pinch of B alone. Two triangles of one patch, one forward and one reverse
+  on the edge, are one sheet. On today's order the end is split at entry
+  and the twin joins its sheet's copy, so this pairing is not reached there.
+
+Measured. F0060 under the flip: SUPPORTED_CORRECT, 4 shells. With the entry
+split alone it is ERROR (`NonManifoldOutput`, the one-operand ruling); with
+the patch pairing alone it is WRONG (3 non-manifold render edges): both are
+needed. Pin: `a_line_pinch_the_op_keeps_is_split_before_the_merges_on_the_whole_arrangement`,
+F0060's pair with B's seam on the top line. Union builds the same body under
+either order. Subtract builds at natural density under the flip (before, its
+shell was refused at natural density and the first two rungs, and the third
+was adopted WRONG), with the same faces. The pin fails without the patch
+pairing; the corpus case F0060 fails without the entry split. Today's
+order is unchanged (yang-rs 1,571 / 0). Flipped: corpus **359C / 0W / 10E /
+5EE**, the held figure less F0055 (the named dip); yang-rs 1,568 / 3, the
+three pins the flip commit restates (the constant's own, `m8_disc_coplanar`'s,
+and this pin's classify-first half).
+
+**What remains on the pin's subtract** (not a WRONG, recorded). (a) B's
+patches by the bottom line are rebuilt as fans from Stage-1 interior points
+to the dense crossing curve: 9,444 triangles spanning about 10° about B's
+axis, sag about 1.1e-3, inside the face's d_ε (natural density samples B at
+30°) but coarser than the classify-first mesh. The flipped volume (0.02450)
+is nearer the exact `πr²h − 16r³/3` = 0.02565 than classify-first's
+(0.02400). (b) Three zero-area triangles of B on the bottom line survive in
+the output mesh, and each sheet's bottom line keeps two interior points as
+B-Rep vertices (42 edges against 36). Both are the zero-area triangles
+B's ruling makes against the cap's points on the line, which today's order
+removes and this order does not; they belong to F6 (emission) unless the
+flip's measurement says otherwise. (c) `A ∩ B` of the pin's pair fails
+under classify-first already (`NonManifoldOutput`, unread).
 
 ### 6.5 The two native tests the flip changes (2026-12-09)
 

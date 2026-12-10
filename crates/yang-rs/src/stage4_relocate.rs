@@ -2353,6 +2353,23 @@ pub(crate) fn edge_pinch_sheets(
     star: &[u32],
     local: &[usize],
 ) -> Option<[(usize, usize); 2]> {
+    edge_pinch_sheets_wound(mesh, attribution, v, u, star, local, &|_| false)
+}
+
+/// [`edge_pinch_sheets`] read in the RESULT's winding: a triangle `flipped`
+/// names (by mesh index) is read with its winding reversed, as the keep will
+/// emit it (`TriangleSideLabel::flip_winding_for_op`). On the whole
+/// arrangement an operand the op reverses (B of `A − B`) still carries its own
+/// winding, and the certificate's forward/reverse pairing is the result's.
+pub(crate) fn edge_pinch_sheets_wound(
+    mesh: &Mesh,
+    attribution: &[Option<TriangleAttribution>],
+    v: u32,
+    u: u32,
+    star: &[u32],
+    local: &[usize],
+    flipped: &dyn Fn(usize) -> bool,
+) -> Option<[(usize, usize); 2]> {
     debug_assert_eq!(local.len(), 4);
     // `(local index, is-forward on v→u, operand)` for each of the four.
     let mut tagged: Vec<(usize, bool, InputId)> = Vec::with_capacity(4);
@@ -2364,6 +2381,7 @@ pub(crate) fn edge_pinch_sheets(
         if fwd == rev {
             return None; // degenerate winding — never guess
         }
+        let fwd = fwd != flipped(ti);
         let input = attribution.get(ti).copied().flatten()?.input;
         tagged.push((li, fwd, input));
     }
@@ -2384,6 +2402,46 @@ pub(crate) fn edge_pinch_sheets(
     let b_fwd = pick(InputId::B, true)?;
     let b_rev = pick(InputId::B, false)?;
     Some([(a_fwd, b_rev), (a_rev, b_fwd)])
+}
+
+/// The sheets of a four-triangle edge of ONE operand on the kept mesh, read
+/// from the patches: two triangles of one patch, one forward and one
+/// reverse on the edge, are one sheet. It is reached only after the keep on
+/// the §4.4.2 order, at a line recorded at Stage-4 entry
+/// (`detect_arrangement_tangential_contact_verts`): there the same-point
+/// merge of a line end's twins can fold the two sides of an operand's own
+/// tangent ruling into one edge, each side's patch meeting it twice (spec
+/// `yang_442_classify_after_update.md` §6.4). Anything else is `None`.
+pub(crate) fn edge_pinch_sheets_by_patch(
+    mesh: &Mesh,
+    side_labels: &[crate::brep::TriangleSideLabel],
+    v: u32,
+    u: u32,
+    star: &[u32],
+    local: &[usize],
+) -> Option<[(usize, usize); 2]> {
+    let mut by_patch: std::collections::BTreeMap<u32, Vec<(usize, bool)>> = Default::default();
+    for &li in local {
+        let ti = star[li] as usize;
+        let tri = mesh.tris[ti];
+        let fwd = (0..3).any(|k| tri[k] == v && tri[(k + 1) % 3] == u);
+        let rev = (0..3).any(|k| tri[k] == u && tri[(k + 1) % 3] == v);
+        if fwd == rev {
+            return None;
+        }
+        by_patch
+            .entry(side_labels.get(ti)?.cherchi_patch)
+            .or_default()
+            .push((li, fwd));
+    }
+    let groups: Vec<&Vec<(usize, bool)>> = by_patch.values().collect();
+    if groups.len() != 2 || groups.iter().any(|g| g.len() != 2 || g[0].1 == g[1].1) {
+        return None;
+    }
+    Some([
+        (groups[0][0].0, groups[0][1].0),
+        (groups[1][0].0, groups[1][1].0),
+    ])
 }
 
 /// Euclidean length of a candidate pinch edge `(v, u)` — reported by
@@ -2525,6 +2583,7 @@ pub(crate) fn split_pinch_vertices_with_bounds(
             None,
             params,
             true,
+            None,
         )
     } else {
         let empty = std::collections::BTreeSet::new();
@@ -2537,6 +2596,7 @@ pub(crate) fn split_pinch_vertices_with_bounds(
             Some(&empty),
             params,
             false,
+            None,
         )
     }
 }
@@ -2583,6 +2643,35 @@ pub(crate) fn split_pinch_vertices_scoped_with_bounds(
         allowed_edge_pinch_verts,
         params,
         false,
+        None,
+    )
+}
+
+/// The line-pinch split at Stage-4 entry on the WHOLE arrangement (§4.4.2
+/// order, ledger N80; spec `yang_442_classify_after_update.md` §6.4, owner
+/// 2026-12-10): a vertex is separated where `op` keeps all four triangles of
+/// a certified four-triangle edge through it, one copy per sheet of the
+/// result, and nowhere else. The sheets then exist before the same-point
+/// merge, as they do on the classify-first order.
+pub(crate) fn split_kept_line_pinches(
+    mesh: &mut Mesh,
+    relocations: &mut Vec<(u32, f64)>,
+    attribution: &[Option<TriangleAttribution>],
+    side_labels: &[crate::brep::TriangleSideLabel],
+    tri_bounds: &[f64],
+    op: cad_primitives::BoolOp,
+    params: Option<&mut crate::param_surface::carried::VertexParamMap>,
+) -> usize {
+    split_pinch_vertices_where(
+        mesh,
+        relocations,
+        attribution,
+        side_labels,
+        tri_bounds,
+        None,
+        params,
+        true,
+        Some(op),
     )
 }
 
@@ -2600,6 +2689,7 @@ fn split_pinch_vertices_where(
     allowed_edge_pinch_verts: Option<&std::collections::BTreeSet<u32>>,
     mut params: Option<&mut crate::param_surface::carried::VertexParamMap>,
     line_pinch_only: bool,
+    keep: Option<cad_primitives::BoolOp>,
 ) -> usize {
     debug_assert_eq!(
         side_labels.len(),
@@ -2662,7 +2752,49 @@ fn split_pinch_vertices_where(
         if line_pinch_only && by_u.values().all(|l| l.len() != 4) {
             continue;
         }
-        for (&u, l) in &by_u {
+        if let Some(op) = keep {
+            // The whole arrangement (§4.4.2 order): a line is a pinch of the
+            // RESULT only where the op keeps all four of its triangles; there
+            // the certificate pairs them in the result's winding. A vertex is
+            // separated here only where the op keeps or drops every triangle
+            // of each edge through it whole. Where an edge carries kept and
+            // dropped triangles (a crossing curve, as at a line's end), its
+            // two sides must stay one vertex for the update to sample that
+            // curve once, and a dropped patch touching both sheets would join
+            // them; such a vertex is left to the point split after the keep,
+            // which reads the kept mesh (spec §6.4).
+            let kept = |ti: usize| side_labels[ti].keep_for_op_with_membrane(op) == Some(true);
+            let flipped = |ti: usize| side_labels[ti].flip_winding_for_op(op);
+            let mut any_line = false;
+            for (&u, l) in &by_u {
+                let k = l.iter().filter(|&&li| kept(star[li] as usize)).count();
+                match (l.len(), k) {
+                    (2, 0 | 2) => pairs.push((l[0], l[1])),
+                    (4, 4) => {
+                        match edge_pinch_sheets_wound(mesh, attribution, v, u, star, l, &flipped) {
+                            Some([a, b]) => {
+                                pairs.push(a);
+                                pairs.push(b);
+                                any_line = true;
+                            }
+                            None => bail = true,
+                        }
+                    }
+                    (4, 0) => pairs.extend([(l[0], l[1]), (l[1], l[2]), (l[2], l[3])]),
+                    _ => bail = true,
+                }
+                if bail {
+                    break;
+                }
+            }
+            if std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() && any_line {
+                eprintln!("[edge-pinch] keep-scoped v{v} bail={bail}");
+            }
+            if bail || !any_line {
+                continue;
+            }
+        }
+        for (&u, l) in by_u.iter().filter(|_| keep.is_none()) {
             let edge_allowed =
                 allowed_edge_pinch_verts.is_none_or(|s| s.contains(&v) && s.contains(&u));
             match l.len() {
@@ -2678,13 +2810,23 @@ fn split_pinch_vertices_where(
                         pairs.push(a);
                         pairs.push(b);
                     }
-                    None => {
-                        if std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() {
-                            eprintln!("[edge-pinch] v{v} edge ({v},{u}) REFUSED (4-valent)");
+                    None => match allowed_edge_pinch_verts
+                        .is_some()
+                        .then(|| edge_pinch_sheets_by_patch(mesh, side_labels, v, u, star, l))
+                        .flatten()
+                    {
+                        Some([a, b]) => {
+                            pairs.push(a);
+                            pairs.push(b);
                         }
-                        bail = true;
-                        break;
-                    }
+                        None => {
+                            if std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() {
+                                eprintln!("[edge-pinch] v{v} edge ({v},{u}) REFUSED (4-valent)");
+                            }
+                            bail = true;
+                            break;
+                        }
+                    },
                 },
                 other => {
                     if std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() && other != 2 {
@@ -2807,10 +2949,22 @@ pub(crate) fn check_watertight_2manifold_per_operand(
     attribution: &TriangleAttributionMap,
     side_labels: &crate::brep::TriangleSideLabelMap,
     record_t4: bool,
+    pinch_sheets: Option<&std::collections::BTreeMap<u32, u32>>,
 ) -> Result<(), YangError> {
     for input in [InputId::A, InputId::B] {
-        let (op_mesh, op_attr, op_labels) =
+        let (mut op_mesh, op_attr, op_labels) =
             extract_operand_shell(mesh, attribution, side_labels, input);
+        // A line pinch's copies are one point of each operand: the split cut
+        // the RESULT's sheets apart, never an operand's own shell.
+        if let Some(sheets) = pinch_sheets.filter(|m| !m.is_empty()) {
+            for tri in &mut op_mesh.tris {
+                for v in tri.iter_mut() {
+                    if let Some(&point) = sheets.get(v) {
+                        *v = point;
+                    }
+                }
+            }
+        }
         if let Err(gate_err) =
             check_watertight_2manifold_with_patch_labels(&op_mesh, Some(&op_labels))
         {

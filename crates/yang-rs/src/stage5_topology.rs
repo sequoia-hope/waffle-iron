@@ -898,6 +898,7 @@ pub(crate) fn reconstruct_topology_stage4(
             minted_junction_keys,
             edge_provenance,
             full,
+            op,
             &mut tangential,
         )?;
         crate::stage4_correct::s4_lap("s4-wrapper-returned", mesh);

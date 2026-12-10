@@ -1064,6 +1064,7 @@ pub(crate) fn stage4_relocate_and_correct_ex(
     minted_junction_keys: &std::collections::BTreeSet<[u64; 3]>,
     edge_provenance: &crate::stage3_ssi::PosKeyedEdgeSet,
     full_arrangement: bool,
+    op: BoolOp,
     tangential_verts: &mut std::collections::BTreeSet<u32>,
 ) -> Result<(Vec<(u32, f64)>, bool), YangError> {
     tri_bounds.assert_lockstep(mesh.tris.len(), "stage4_relocate_and_correct_ex entry");
@@ -1123,25 +1124,39 @@ pub(crate) fn stage4_relocate_and_correct_ex(
     // copies (Mäntylä duplication, identical bits), and the assay's
     // position-welded shell count fused each pair at that point. Counting
     // shells by EDGE adjacency reads the honest 4 shells / χ = 8.
-    if full_arrangement {
-        *tangential_verts = detect_arrangement_tangential_contact_verts(mesh, &side_labels.labels);
-        if !tangential_verts.is_empty() && std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() {
-            eprintln!(
-                "[edge-pinch] full-arrangement recorded {} tangential contact verts for post-keep split",
-                tangential_verts.len()
-            );
+    //
+    // On the whole arrangement (§4.4.2 order, N80) the same split runs here,
+    // on the lines whose four triangles `op` keeps (spec
+    // `yang_442_classify_after_update.md` §6.4, owner 2026-12-10): a tangent
+    // line there is interior to a patch of each operand, and the merges below
+    // would remove its points before any post-keep split could read it.
+    {
+        if full_arrangement {
+            *tangential_verts =
+                detect_arrangement_tangential_contact_verts(mesh, &side_labels.labels);
         }
-    } else {
         let mut no_relocs: Vec<(u32, f64)> = Vec::new();
-        let splits = split_pinch_vertices_with_bounds(
-            mesh,
-            &mut no_relocs,
-            &attribution.attributions,
-            &side_labels.labels,
-            &tri_bounds.bounds,
-            true,
-            Some(&mut *vertex_params),
-        );
+        let splits = if full_arrangement {
+            split_kept_line_pinches(
+                mesh,
+                &mut no_relocs,
+                &attribution.attributions,
+                &side_labels.labels,
+                &tri_bounds.bounds,
+                op,
+                Some(&mut *vertex_params),
+            )
+        } else {
+            split_pinch_vertices_with_bounds(
+                mesh,
+                &mut no_relocs,
+                &attribution.attributions,
+                &side_labels.labels,
+                &tri_bounds.bounds,
+                true,
+                Some(&mut *vertex_params),
+            )
+        };
         if splits > 0 && std::env::var_os("YANG_EDGE_PINCH_PROBE").is_some() {
             eprintln!("[edge-pinch] entry split {splits} vertex copies");
         }
@@ -5124,7 +5139,13 @@ fn stage4_relocate_and_correct_inner(
     // operand holes, so M_A and M_B are checked independently as closed
     // 2-manifolds (`specs/yang_442_classify_after_update.md` §4).
     let gate_res = if full_arrangement {
-        check_watertight_2manifold_per_operand(mesh, attribution, side_labels, true)
+        check_watertight_2manifold_per_operand(
+            mesh,
+            attribution,
+            side_labels,
+            true,
+            Some(pinch_sheets),
+        )
     } else {
         check_watertight_2manifold(mesh)
     };

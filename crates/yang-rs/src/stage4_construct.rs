@@ -6967,6 +6967,7 @@ mod tests {
                 &attr,
                 &side_labels,
                 false,
+                None,
             )
             .expect("both operand shells must remain closed 2-manifolds after crease split");
 

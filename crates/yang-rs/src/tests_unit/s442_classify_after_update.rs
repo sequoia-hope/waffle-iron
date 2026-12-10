@@ -408,6 +408,7 @@ fn a_refused_operand_shell_names_its_faces_by_the_gates_own_count() {
             &attribution,
             labels,
             false,
+            None,
         )
     };
 
@@ -642,4 +643,89 @@ fn a_merge_of_a_curves_two_ends_is_read_as_out_and_back() {
     let all: BTreeMap<u32, u32> = [(3, 1), (2, 1)].into_iter().collect();
     assert!(out_and_back_after_merge(&mesh, &chains, &all).is_empty());
     assert!(out_and_back_after_merge(&mesh, &chains, &BTreeMap::new()).is_empty());
+}
+
+/// F0060's pair: a cylinder with caps at z = ±0.3 and an equal cylinder on
+/// a horizontal axis, whose side is tangent to both cap planes along a
+/// diameter. `A − B` keeps all four triangles of each tangent line, and the
+/// result is pinched there: one copy of the line per sheet (owner,
+/// 2026-11-26). On the whole arrangement the line is interior to a patch of
+/// each operand, so the split runs at Stage-4 entry on the lines the op
+/// keeps whole (spec `yang_442_classify_after_update.md` §6.4, owner
+/// 2026-12-10); `A ∪ B` keeps one operand's side of each line and leaves it
+/// whole.
+///
+/// Union builds the same body under either order. Subtract builds at natural
+/// density under the switched order — before the entry split it refused B's
+/// shell there and was adopted, WRONG, at the third rung — with the same
+/// faces and a volume within the meshes' chord tolerance: B's patches by the
+/// bottom line are rebuilt as fans to the crossing curve, inside d_ε but not
+/// the mesh classify-first makes, and that line keeps two points the
+/// classify-first body dissolves (spec §6.4, "What remains"). Intersect
+/// refuses this pair under classify-first already (`NonManifoldOutput`) and
+/// is not read here.
+#[test]
+fn a_line_pinch_the_op_keeps_is_split_before_the_merges_on_the_whole_arrangement() {
+    let backend = crate::native_backend().expect("native backend");
+    let a = rj_cylinder([0.0, 0.0, -0.3], [0.0, 0.0, 1.0], 0.3, 0.6);
+    // B on the x axis: the helper puts B's seam on the top tangent line,
+    // so a ruling of B's mesh lies along it, and A's seam (+y) is clear of
+    // both lines' ends.
+    let b = rj_cylinder([-0.3, 0.0, 0.0], [1.0, 0.0, 0.0], 0.3, 0.6);
+    let build = |op: BoolOp, after: bool| {
+        let runs = || CLASSIFY_AFTER_UPDATE_RUNS.with(|c| c.get());
+        let at_start = runs();
+        let out = if after {
+            let _order = ClassifyAfterUpdate::on();
+            crate::boolean(&a, &b, op, &backend)
+        } else {
+            crate::boolean(&a, &b, op, &backend)
+        }
+        .unwrap_or_else(|e| panic!("F0060 pair {op:?}, after the update {after}: {e:?}"));
+        // One Stage-4 run under the switched order: natural density, no rung.
+        assert_eq!(
+            runs() - at_start,
+            usize::from(after),
+            "F0060 pair {op:?}: runs"
+        );
+        out
+    };
+
+    let (first, after) = (build(BoolOp::Union, false), build(BoolOp::Union, true));
+    assert_eq!(
+        (after.faces().len(), after.edges().len()),
+        (first.faces().len(), first.edges().len()),
+        "F0060 pair Union: faces, edges"
+    );
+    let (v_first, v_after) = (
+        signed_volume(first.as_mesh()),
+        signed_volume(after.as_mesh()),
+    );
+    assert!(
+        (v_after - v_first).abs() <= 1e-9 * v_first,
+        "F0060 pair Union: volume {v_after} against {v_first}"
+    );
+
+    let (first, after) = (
+        build(BoolOp::Subtract, false),
+        build(BoolOp::Subtract, true),
+    );
+    assert_eq!(
+        after.faces().len(),
+        first.faces().len(),
+        "F0060 pair Subtract: faces"
+    );
+    let (v_first, v_after) = (
+        signed_volume(first.as_mesh()),
+        signed_volume(after.as_mesh()),
+    );
+    // The exact A − B is πr²h − 16r³/3; both meshes fall short of it by their
+    // chords, and by no more than the coarser one's.
+    let exact = std::f64::consts::PI * 0.09 * 0.6 - 16.0 * 0.027 / 3.0;
+    for (what, v) in [("classify first", v_first), ("after the update", v_after)] {
+        assert!(
+            v > 0.9 * exact && v < exact,
+            "F0060 pair Subtract, {what}: volume {v} against exact {exact}"
+        );
+    }
 }

@@ -1294,7 +1294,7 @@ fn synchronized_four_triangle_degenerate_split_keeps_both_operands_conformal() {
         "midpoint of tangential edge inherits tangential tag"
     );
 
-    check_watertight_2manifold_per_operand(&mesh, &attr_map, &lbl_map, false)
+    check_watertight_2manifold_per_operand(&mesh, &attr_map, &lbl_map, false, None)
         .expect("both operand shells must remain closed 2-manifolds after synchronized split");
 
     for op in [BoolOp::Union, BoolOp::Intersect, BoolOp::Subtract] {
@@ -1371,7 +1371,8 @@ fn per_operand_watertight_gate_catches_cancelling_cross_operand_holes() {
         "global half-edge balance passes vacuously on paired A+B cancelling holes"
     );
     assert!(
-        check_watertight_2manifold_per_operand(&mesh, &attribution, &side_labels, false).is_err(),
+        check_watertight_2manifold_per_operand(&mesh, &attribution, &side_labels, false, None)
+            .is_err(),
         "per-operand closed-manifold gate must reject open operand shells"
     );
 }
@@ -1485,6 +1486,7 @@ fn per_operand_manifold_gate_distinguishes_cross_patch_interior_chord_from_fold(
             &attrs,
             &split_labels,
             false,
+            None,
         )
         .is_ok(),
         "two distinct patches glued along equator 0-1-2-3 with independent interior chord (0,2) must pass with chi=2"
@@ -1503,6 +1505,7 @@ fn per_operand_manifold_gate_distinguishes_cross_patch_interior_chord_from_fold(
                 &attrs,
                 &folded_labels,
                 false,
+                None,
             ),
             Err(crate::YangError::NonManifoldOutput)
         ),
