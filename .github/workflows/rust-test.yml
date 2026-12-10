@@ -65,7 +65,14 @@ jobs:
     # cap cancelled the first honest run at 1h00m20s with the gate mid-flight
     # (run 33591279238). A timeout is a runaway bound, not a budget: raise it
     # to what the job actually costs plus headroom.
-    timeout-minutes: 120
+    #
+    # 2026-12-10: 120 → 150, and the categorized-assay smoke gate moved to
+    # the `test-harness` job. Yang §4.4.2's order (N80, 77d8b91b) runs Stage 4
+    # on the whole arrangement of both operands, the 1.6–2.7× measured before
+    # the flip: the shipping-crate step went from ~53 to ~81 min of test
+    # time (92 min wall), and the job was cancelled at 2h00m with the smoke
+    # gate 20 minutes in (run 48554963433).
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -140,24 +147,6 @@ jobs:
       - name: Annotation JSON Schema goldens
         run: cargo test -p waffle-types --features json-schema --test annotation_schema_golden
 
-      # RELEASE, matching `scripts/test.sh` (corpus replay is release-only
-      # policy, docs/TESTING.md): the gate runs 12 synthetic smoke_* scenarios
-      # and replays 153 pinned corpus cases (smoke_corpus_boundary_categories,
-      # 300 s CPU runaway guard per case), and unoptimized they burn ~4.5× the
-      # CPU. Measured 2026-10-28 (run 40652494180): 9 min 58 s for this step
-      # including the test-harness compile. Figures below are the 2026-09-29
-      # history that moved it to release, when the gate pinned 100 cases. In debug the
-      # step took 36 min on a quiet runner (run 36550869201) and on a loaded
-      # one ran past the job's 120-minute bound five pushes out of six on
-      # 2026-09-29 (runs 36506402663 … 36618859145 — every one cancelled
-      # mid-gate with every earlier step green). Release the kernel stack is
-      # already compiled by the render-view step above, so the extra build is
-      # the test-harness binary alone. Measured 2026-09-29: the 100-case gate
-      # passes in 238 s release on the dev box (load ≈ 1), 270 s including
-      # the test-harness compile on top of a warm release graph.
-      - name: Categorized-assay smoke gate (release)
-        run: cargo test --release -p test-harness --test assay_kv2
-
       - name: wasm32 check (M7 standing invariant)
         run: |
           cargo check -p cherchi-rs --target wasm32-unknown-unknown
@@ -170,12 +159,16 @@ jobs:
   # gated nothing. It runs beside `test` rather than inside it because that
   # job already uses ~65 of its 120 minutes. No hand-kept binary list: the
   # whole package runs, #[ignore]d tests stay skipped, and the corpus smoke
-  # (already gated by `test`) is skipped by name. Release, like every
+  # (gated by its own step below) is skipped by name. Release, like every
   # corpus-touching run. Measured 2026-10-29 on the dev box at 4 cores:
   # 99 binaries, 483 s wall including the release compile.
+  #
+  # 2026-12-10: the categorized-assay smoke gate runs here (moved from `test`,
+  # which F1's flip filled), after the always-on binaries, on the same
+  # release graph; 60 → 90 (this job took 43 min after the flip).
   test-harness:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -204,6 +197,24 @@ jobs:
 
       - name: test-harness, every always-on binary (release)
         run: cargo test --release -p test-harness --no-fail-fast -- --skip smoke_corpus_boundary_categories
+
+      # RELEASE, matching `scripts/test.sh` (corpus replay is release-only
+      # policy, docs/TESTING.md): the gate runs 12 synthetic smoke_* scenarios
+      # and replays 153 pinned corpus cases (smoke_corpus_boundary_categories,
+      # 300 s CPU runaway guard per case), and unoptimized they burn ~4.5× the
+      # CPU. Measured 2026-10-28 (run 40652494180): 9 min 58 s for this step
+      # including the test-harness compile. Figures below are the 2026-09-29
+      # history that moved it to release, when the gate pinned 100 cases. In debug the
+      # step took 36 min on a quiet runner (run 36550869201) and on a loaded
+      # one ran past the job's 120-minute bound five pushes out of six on
+      # 2026-09-29 (runs 36506402663 … 36618859145 — every one cancelled
+      # mid-gate with every earlier step green). The release kernel stack and
+      # test-harness are already compiled by the always-on step above, so the
+      # extra build is the assay_kv2 binary alone. Measured 2026-09-29: the 100-case gate
+      # passes in 238 s release on the dev box (load ≈ 1), 270 s including
+      # the test-harness compile on top of a warm release graph.
+      - name: Categorized-assay smoke gate (release)
+        run: cargo test --release -p test-harness --test assay_kv2
 
       # Remediation plan O7: the determinism suites' canonical geometry
       # hashes must be identical with cherchi-rs's `parallel` feature off

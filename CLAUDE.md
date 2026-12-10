@@ -248,7 +248,7 @@ off-surface vertex.
 
 **Pushing to main is gated** (`.githooks/pre-push`, decision D-1 of the
 remediation plan). The push is refused when the latest completed `Rust tests`
-run on main is not green (a `cancelled` run there means the 120-min limit was
+run on main is not green (a `cancelled` run there means the job's time limit was
 hit), and when the pushed commits change a kernel-stack crate with no passing
 `./scripts/test.sh rewrite` (or `fast`/`full`) recorded against exactly that
 kernel content; a passing run records itself. Overrides take a reason and
