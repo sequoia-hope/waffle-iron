@@ -654,11 +654,13 @@ impl MeshBoolean for LabelMock {
 //   - delta > 0 → OFF the cone by ~delta radially, yet still ON the cutting plane
 //     (the controlled chord-band offset). conic_residual ≈ delta.
 //
-// Union keep-rule (Cherchi: keep iff inside is all-false): every triangle has
-// `inside = [false, false]` so ALL are kept and NONE are flipped (`flip_for_op`
-// for Union is always false) — the whole arrangement mesh is the output, exactly
-// as yr11 does. The mandatory `mock_is_valid_genus0` self-check verifies the
-// closed shell directly (no `boolean()` call).
+// The apex-side piece is the boundary of `cone ∩ box`: the apex fan lies inside
+// the box (the apex is on the box's −n̂ side), the cap inside the cone. Labelled
+// as a backend labels it (fan `[false, true]`, cap `[true, false]`), the
+// mock-backed calls run `Intersect`, which keeps exactly those triangles and
+// flips none (until 2026-12-09 they were fed as a Union, labelled outside both
+// — an arrangement no backend returns). The mandatory `mock_is_valid_genus0`
+// self-check verifies the kept closed shell directly (no `boolean()` call).
 // =========================================================================
 
 /// In-plane azimuth basis perpendicular to the cone axis (+Z): e1=+X, e2=+Y.
@@ -732,10 +734,22 @@ fn build_cone_cap_arrangement(delta: f64) -> LabeledArrangement {
         surface.push(vec![LaInputId(1)]);
     }
 
+    // The rest of each operand's closed shell: the cone above the ellipse and
+    // its base disc (A), the cutting box outside the elliptical cap (B).
+    let rim_ids: Vec<u32> = (0..N_FACETS).map(rim).collect();
+    let rest_a = cone_rest(&mut verts, apex_id, &rim_ids);
+    let rest_b = box_rest(
+        &mut verts,
+        &halfspace_box_corners([0.0, 0.0, 2.0], 8.0, 8.0, plane_frame()),
+        &HALFSPACE_BOX_FACES,
+        &[(0, &rim_ids, cap_c)],
+    );
+    // The kept fan and cap are inside the other operand; the rest outside it.
+    let inside = push_rest(&verts, &mut tris, &mut surface, rest_a, rest_b);
+
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
-    // Union keep-rule: every triangle inside-count 0 ⇒ all kept, none flipped.
-    let inside = vec![vec![false, false]; n];
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -767,10 +781,11 @@ fn off_curve_arrangement() -> LabeledArrangement {
     build_cone_cap_arrangement(-relocate_band_delta())
 }
 
-/// Simulate the Union keep-set on the arrangement mesh: every triangle is kept,
-/// none flipped (Union). Used by the mandatory `mock_is_valid_genus0` self-check.
+/// Simulate the Intersect keep-set on the arrangement mesh: the triangles
+/// inside the other operand are kept, none flipped. Used by the mandatory
+/// `mock_is_valid_genus0` self-check.
 fn simulated_output_mesh(arr: &LabeledArrangement) -> Mesh {
-    Mesh::new(arr.mesh.verts.clone(), arr.mesh.tris.clone())
+    kept_submesh(arr)
 }
 
 // =========================================================================
@@ -830,7 +845,7 @@ fn analytic_normal_at_tri(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> Option<[f64;
 
 // =========================================================================
 // MANDATORY self-check (spec §4 oracle 7) — the authoritative fixture-validity
-// gate. Builds the SIMULATED Union output (keep-all, no flip) directly, NO
+// gate. Builds the SIMULATED Intersect output (no flip) directly, NO
 // boolean() call, and asserts the mock is a valid genus-0 closed shell:
 // watertight, χ=2, outward-oriented. This test PASSES today (no boolean() call →
 // does not touch the not-yet-wired cone-ellipse Stage-4 path); the relocation /
@@ -901,7 +916,7 @@ fn oracle1_oblique_cone_union_succeeds_with_ellipse_edge() {
     let mock = LabelMock {
         arrangement: on_ellipse_arrangement(),
     };
-    let r = boolean(&cone, &bx, BoolOp::Union, &mock);
+    let r = boolean(&cone, &bx, BoolOp::Intersect, &mock);
 
     // Must NOT be the LocalRefinementRequired STOP.
     assert!(
@@ -988,7 +1003,7 @@ fn oracle2_offcurve_relocate_on_ellipse_watertight() {
     // BEFORE: the off-curve ring vertices are off the exact ellipse by ~δ.
     let arr = off_curve_arrangement();
     let mut before_max_dev = 0.0_f64;
-    for v in &arr.mesh.verts {
+    for v in &kept_submesh(&arr).verts {
         let pt = v.as_array();
         if is_ring_point(pt) {
             before_max_dev = before_max_dev.max(conic_residual(pt));
@@ -1001,7 +1016,7 @@ fn oracle2_offcurve_relocate_on_ellipse_watertight() {
     );
 
     let mock = LabelMock { arrangement: arr };
-    let r = boolean(&cone, &bx, BoolOp::Union, &mock).expect(
+    let r = boolean(&cone, &bx, BoolOp::Intersect, &mock).expect(
         "yr21 §4.2: oblique cone ∪ box (off-curve mock) must return Ok after cone Stage-4 \
          ellipse relocate (NOT Err(Stage4RegionInvalid{LocalRefinementRequired}))",
     );
@@ -1123,7 +1138,7 @@ fn oracle2_offcurve_relocate_on_ellipse_watertight() {
     let mock2 = LabelMock {
         arrangement: off_curve_arrangement(),
     };
-    let r2 = boolean(&cone, &bx, BoolOp::Union, &mock2).expect("yr21 §4.5: determinism run 2");
+    let r2 = boolean(&cone, &bx, BoolOp::Intersect, &mock2).expect("yr21 §4.5: determinism run 2");
     assert_eq!(
         r, r2,
         "yr21 §4.5: identical inputs must produce a byte-identical output BRep"
@@ -1154,7 +1169,7 @@ fn oracle3_chord_deviation_strictly_decreases() {
 
     let arr = off_curve_arrangement();
     let mut before = 0.0_f64;
-    for v in &arr.mesh.verts {
+    for v in &kept_submesh(&arr).verts {
         let pt = v.as_array();
         if is_ring_point(pt) {
             before = before.max(dist_to_ellipse_sampled(pt, &ell));
@@ -1166,7 +1181,7 @@ fn oracle3_chord_deviation_strictly_decreases() {
     );
 
     let mock = LabelMock { arrangement: arr };
-    let r = boolean(&cone, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cone, &bx, BoolOp::Intersect, &mock)
         .expect("yr21 §4.3: oblique cone union must Ok after cone Stage-4 ellipse relocate");
 
     // Coarse measurement for the orders-of-magnitude strict-decrease check.
@@ -1203,7 +1218,7 @@ fn oracle4_no_inverted_or_degenerate_tris() {
     let mock = LabelMock {
         arrangement: off_curve_arrangement(),
     };
-    let r = boolean(&cone, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cone, &bx, BoolOp::Intersect, &mock)
         .expect("yr21 §4.4: oblique cone union must Ok after cone Stage-4 ellipse relocate");
     let mesh = r.as_mesh();
 
@@ -1526,6 +1541,9 @@ fn build_parabola_cap_arrangement() -> LabeledArrangement {
         surface.push(vec![LaInputId(1)]);
     }
 
+    // Kept triangles alone: the apex lies on the +n̂ side of the θ=α plane, so
+    // the cap closing the apex-side wedge is wound −n̂ — INTO the box, not in
+    // the box's own outward winding — and no closed shell of the box carries it.
     let nt = tris.len();
     let mesh = Mesh::new(verts, tris);
     let inside = vec![vec![false, false]; nt];
@@ -1600,3 +1618,365 @@ fn oracle8_e2e_oblique_cone_union_box_on_ellipse() {
         "yr21 E2E: max ellipse deviation after relocate must be ≤ TAU_MODEL, got {after_max_dev}"
     );
 }
+
+// =========================================================================
+// THE WHOLE ARRANGEMENT. A backend returns both operands' complete closed
+// shells, subdivided along the intersection, each triangle in its OWN
+// operand's outward winding, and the pipeline picks the op's triangles
+// itself (Yang §4.4.2: classify after the §4.4.1 update). The builders hold
+// their kept triangles first; these helpers add the rest of each operand's
+// surface on the kept boundary vertices (shared as they are, off-curve
+// positions included), each added triangle wound to its operand's analytic
+// outward normal.
+//
+// The kept piece of each completed mock is the boundary of `A ∩ B` (the
+// piece of the cone or cylinder inside the box, the caps of the box's faces
+// inside it), labelled as a backend labels it — the kept A triangles inside
+// B, the kept B triangles inside A — and the mock-backed calls run
+// `Intersect`. The rest of each operand lies outside the other. (Until
+// 2026-12-09 the kept triangles were fed as a Union, labelled outside both,
+// and the rest carried the labels that dropped it under Union — an
+// arrangement no backend returns.)
+// =========================================================================
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let n = cross(sub(q(t[1]), q(t[0])), sub(q(t[2]), q(t[0])));
+    if dot(n, out) >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction.
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+    }
+}
+
+/// Append the rest of A (`rest_a`) and of B (`rest_b`) after the kept
+/// triangles, each wound to its outward normal; returns every triangle's
+/// `inside` label (kept `A ∩ B` boundary: inside the other operand;
+/// the rest: outside the other operand).
+fn push_rest(
+    verts: &[Point3],
+    tris: &mut Vec<[u32; 3]>,
+    surface: &mut Vec<Vec<LaInputId>>,
+    rest_a: Vec<([u32; 3], [f64; 3])>,
+    rest_b: Vec<([u32; 3], [f64; 3])>,
+) -> Vec<Vec<bool>> {
+    let mut inside: Vec<Vec<bool>> = surface
+        .iter()
+        .map(|s| {
+            if s[0] == LaInputId(0) {
+                vec![false, true]
+            } else {
+                vec![true, false]
+            }
+        })
+        .collect();
+    for (id, rest) in [(0, rest_a), (1, rest_b)] {
+        for (t, out) in rest {
+            tris.push(wound_to(verts, t, out));
+            surface.push(vec![LaInputId(id)]);
+            inside.push(vec![false, false]);
+        }
+    }
+    inside
+}
+
+/// The kept triangles (each inside the other operand: the `Intersect` keep
+/// of the mock's `A ∩ B` labels), on the vertices they use, in their
+/// original order — the mock's simulated intersection output (no flips).
+fn kept_submesh(arr: &LabeledArrangement) -> Mesh {
+    let kept: Vec<[u32; 3]> = arr
+        .mesh
+        .tris
+        .iter()
+        .zip(arr.surface.iter().zip(&arr.inside))
+        .filter(|(_, (s, inside))| inside[1 - s[0].0 as usize])
+        .map(|(t, _)| *t)
+        .collect();
+    let mut remap = vec![u32::MAX; arr.mesh.verts.len()];
+    for t in &kept {
+        for &i in t {
+            remap[i as usize] = 0;
+        }
+    }
+    let mut verts = Vec::new();
+    for (i, r) in remap.iter_mut().enumerate() {
+        if *r == 0 {
+            *r = verts.len() as u32;
+            verts.push(arr.mesh.verts[i]);
+        }
+    }
+    let tris = kept.iter().map(|t| t.map(|i| remap[i as usize])).collect();
+    Mesh::new(verts, tris)
+}
+
+/// An orthonormal in-plane basis for the plane with normal `n`.
+fn plane_basis(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let nn = unit(n);
+    let seed = if nn[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u = unit(sub(seed, scale(nn, dot(seed, nn))));
+    (u, cross(nn, u))
+}
+
+/// The signed turn from angle `a` to angle `b`, in (−π, π].
+fn turn(a: f64, b: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    pi - (pi - (b - a)).rem_euclid(2.0 * pi)
+}
+
+/// A plane face of a box between its kept cap `ring` (a simple closed
+/// polygon) and the face's corners `outer` (convex): the ring bridged to its
+/// nearest corner, then ear-clipped.
+fn face_annulus(
+    verts: &[Point3],
+    ring: &[u32],
+    outer: &[u32],
+    center: [f64; 3],
+    normal: [f64; 3],
+) -> Vec<[u32; 3]> {
+    let (u, v) = plane_basis(normal);
+    let xy = |i: u32| {
+        let w = sub(verts[i as usize].as_array(), center);
+        [dot(w, u), dot(w, v)]
+    };
+    let orient = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    let area = |poly: &[u32]| {
+        (0..poly.len())
+            .map(|k| orient([0.0, 0.0], xy(poly[k]), xy(poly[(k + 1) % poly.len()])))
+            .sum::<f64>()
+    };
+    // The outer boundary counter-clockwise, the hole clockwise.
+    let mut outer = outer.to_vec();
+    if area(&outer) < 0.0 {
+        outer.reverse();
+    }
+    let mut hole = ring.to_vec();
+    if area(&hole) > 0.0 {
+        hole.reverse();
+    }
+    let d2 = |a: u32, b: u32| {
+        let (pa, pb) = (xy(a), xy(b));
+        (pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2)
+    };
+    let (mut hi, mut oj) = (0, 0);
+    for i in 0..hole.len() {
+        for j in 0..outer.len() {
+            if d2(hole[i], outer[j]) < d2(hole[hi], outer[oj]) {
+                (hi, oj) = (i, j);
+            }
+        }
+    }
+    let mut poly: Vec<u32> = Vec::new();
+    for k in 0..=outer.len() {
+        poly.push(outer[(oj + k) % outer.len()]);
+    }
+    for k in 0..=hole.len() {
+        poly.push(hole[(hi + k) % hole.len()]);
+    }
+    let mut tris = Vec::new();
+    while poly.len() > 3 {
+        let n = poly.len();
+        let ear = (0..n).find(|&k| {
+            let (a, b, c) = (poly[(k + n - 1) % n], poly[k], poly[(k + 1) % n]);
+            let (pa, pb, pc) = (xy(a), xy(b), xy(c));
+            orient(pa, pb, pc) > 0.0
+                && poly.iter().all(|&q| {
+                    q == a || q == b || q == c || {
+                        let pq = xy(q);
+                        orient(pa, pb, pq) < 0.0
+                            || orient(pb, pc, pq) < 0.0
+                            || orient(pc, pa, pq) < 0.0
+                    }
+                })
+        });
+        let k = ear
+            .expect("face_annulus: no ear (the cap ring is not a simple polygon inside its face)");
+        tris.push([poly[(k + n - 1) % n], poly[k], poly[(k + 1) % n]]);
+        poly.remove(k);
+    }
+    tris.push([poly[0], poly[1], poly[2]]);
+    tris
+}
+
+/// The rest of a box's surface: its six faces (`faces`, corner indices into
+/// `corners`, as its BRep builder lists them), each `holes` entry
+/// `(face, kept cap ring, cap center)` cut out of its face.
+fn box_rest(
+    verts: &mut Vec<Point3>,
+    corners: &[[f64; 3]; 8],
+    faces: &[[u32; 4]; 6],
+    holes: &[(usize, &[u32], [f64; 3])],
+) -> Vec<([u32; 3], [f64; 3])> {
+    let base = verts.len() as u32;
+    for c in corners {
+        verts.push(p(c[0], c[1], c[2]));
+    }
+    let mid = scale(corners.iter().fold([0.0; 3], |a, c| add(a, *c)), 1.0 / 8.0);
+    let mut rest = Vec::new();
+    for (f, q) in faces.iter().enumerate() {
+        let ids = q.map(|i| base + i);
+        let fc = scale(
+            q.iter().fold([0.0; 3], |a, &i| add(a, corners[i as usize])),
+            0.25,
+        );
+        let out = unit(sub(fc, mid));
+        match holes.iter().find(|h| h.0 == f) {
+            Some(&(_, ring, center)) => {
+                for t in face_annulus(verts, ring, &ids, center, out) {
+                    rest.push((t, out));
+                }
+            }
+            None => {
+                rest.push(([ids[0], ids[1], ids[2]], out));
+                rest.push(([ids[0], ids[2], ids[3]], out));
+            }
+        }
+    }
+    rest
+}
+
+/// The rest of the cone (`cone_brep(CONE_APEX, CONE_AXIS, cone_half_angle(),
+/// CONE_HEIGHT)`) outside the kept apex fan over `ring`: the lateral from the
+/// ring up to the base rim and the base disc. A ring that is an ARC closed by
+/// one wrap chord (the parabola / hyperbola mocks) also gets the other side of
+/// the kept chord triangle and the lateral the long way round from the apex.
+fn cone_rest(verts: &mut Vec<Point3>, apex_id: u32, ring: &[u32]) -> Vec<([u32; 3], [f64; 3])> {
+    let ax = unit(CONE_AXIS);
+    let tana = cone_half_angle().tan();
+    let (e1, e2) = plane_basis(ax);
+    let radius = CONE_HEIGHT * tana;
+    let base_c = add(CONE_APEX, scale(ax, CONE_HEIGHT));
+    let tau = 2.0 * std::f64::consts::PI;
+    let at = |phi: f64| {
+        add(
+            base_c,
+            scale(add(scale(e1, phi.cos()), scale(e2, phi.sin())), radius),
+        )
+    };
+    let push = |verts: &mut Vec<Point3>, x: [f64; 3]| {
+        verts.push(p(x[0], x[1], x[2]));
+        (verts.len() - 1) as u32
+    };
+    let m = ring.len();
+    let phis: Vec<f64> = ring
+        .iter()
+        .map(|&i| {
+            let w = sub(verts[i as usize].as_array(), CONE_APEX);
+            dot(w, e2).atan2(dot(w, e1))
+        })
+        .collect();
+    let span: f64 = (0..m - 1).map(|k| turn(phis[k], phis[k + 1])).sum();
+    let closed = (span + turn(phis[m - 1], phis[0])).abs() > std::f64::consts::PI;
+    let base: Vec<u32> = phis.iter().map(|&phi| push(verts, at(phi))).collect();
+    let mut lateral: Vec<[u32; 3]> = Vec::new();
+    let mut fixed: Vec<([u32; 3], [f64; 3])> = Vec::new();
+    let mut disc = base.clone();
+    for k in 0..(if closed { m } else { m - 1 }) {
+        let k1 = (k + 1) % m;
+        lateral.push([ring[k], ring[k1], base[k1]]);
+        lateral.push([ring[k], base[k1], base[k]]);
+    }
+    if !closed {
+        // The other side of the kept wrap triangle [apex, ring[0], ring[m−1]].
+        let q = |i: u32| verts[i as usize].as_array();
+        let nw = cross(sub(q(ring[0]), q(apex_id)), sub(q(ring[m - 1]), q(apex_id)));
+        fixed.push(([apex_id, ring[m - 1], ring[0]], scale(nw, -1.0)));
+        // The lateral the long way round, from the generator through ring[m−1]
+        // to the generator through ring[0].
+        let gap = tau - span.abs();
+        let steps = ((gap / (tau / 18.0)).ceil() as usize).max(2);
+        let way: Vec<u32> = (1..steps)
+            .map(|j| {
+                let phi = phis[m - 1] + span.signum() * gap * (j as f64) / (steps as f64);
+                push(verts, at(phi))
+            })
+            .collect();
+        let l = way.len();
+        lateral.push([ring[m - 1], base[m - 1], way[0]]);
+        lateral.push([apex_id, ring[m - 1], way[0]]);
+        for j in 0..l - 1 {
+            lateral.push([apex_id, way[j], way[j + 1]]);
+        }
+        lateral.push([apex_id, way[l - 1], ring[0]]);
+        lateral.push([ring[0], way[l - 1], base[0]]);
+        disc.extend(&way);
+    }
+    let bc = push(verts, base_c);
+    let mut rest = Vec::new();
+    for t in lateral {
+        let c = scale(
+            t.iter()
+                .fold([0.0; 3], |a, &i| add(a, verts[i as usize].as_array())),
+            1.0 / 3.0,
+        );
+        let w = sub(c, CONE_APEX);
+        let radial = unit(sub(w, scale(ax, dot(w, ax))));
+        rest.push((t, sub(radial, scale(ax, tana))));
+    }
+    let nd = disc.len();
+    for k in 0..nd {
+        rest.push(([bc, disc[k], disc[(k + 1) % nd]], ax));
+    }
+    rest.extend(fixed);
+    rest
+}
+
+/// The corners of an oblique half-space box (`oblique_halfspace_box` /
+/// `oblique_halfspace_box_framed`) in its vertex order: the top face t0..t3
+/// on the cutting plane, then the bottom b0..b3.
+fn halfspace_box_corners(
+    plane_center: [f64; 3],
+    h: f64,
+    d: f64,
+    frame: ([f64; 3], [f64; 3], [f64; 3]),
+) -> [[f64; 3]; 8] {
+    let (u, v, n) = frame;
+    let corner = |su: f64, sv: f64| add(plane_center, add(scale(u, su * h), scale(v, sv * h)));
+    let t = [
+        corner(-1.0, -1.0),
+        corner(1.0, -1.0),
+        corner(1.0, 1.0),
+        corner(-1.0, 1.0),
+    ];
+    let b = t.map(|x| add(x, scale(n, -d)));
+    [t[0], t[1], t[2], t[3], b[0], b[1], b[2], b[3]]
+}
+
+/// The half-space box's faces as its builder lists them (face 0: the top, on
+/// the cutting plane).
+const HALFSPACE_BOX_FACES: [[u32; 4]; 6] = [
+    [0, 3, 2, 1],
+    [4, 5, 6, 7],
+    [0, 1, 5, 4],
+    [1, 2, 6, 5],
+    [2, 3, 7, 6],
+    [3, 0, 4, 7],
+];

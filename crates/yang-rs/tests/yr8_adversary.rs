@@ -343,7 +343,11 @@ fn has_exact_cylinder_face(brep: &BRep) -> bool {
 // =========================================================================
 // Hand-built mock arrangement: a closed N-gon tube on the INDEPENDENT cylinder,
 // capped on the box's z=0 / z=1 planes. Lateral tris → label 0 (cylinder A);
-// caps → label 1 (box B). `inside` all-false ⇒ Union keeps everything.
+// caps → label 1 (box B). The band lies inside the box and the caps inside
+// the cylinder: the tube is the boundary of `cylinder ∩ box`, labelled as a
+// backend labels it, so `Intersect` keeps it whole (until 2026-12-09 these
+// triangles alone were fed as a Union, labelled outside both — an
+// arrangement no backend returns).
 //
 // `inject_cap_rim_sliver`: if set, append a zero-area degenerate triangle whose
 // 3 verts are collinear and whose centroid lies EXACTLY on the bottom cap rim
@@ -428,9 +432,35 @@ fn tube_arrangement() -> LabeledArrangement {
         push([ct, top[k], top[k1]], 1, &mut tris, &mut surface);
     }
 
+    // The kept tube ends here; the dropped rest of each shell follows.
+    // The band lies inside the box, the caps inside the cylinder.
+    let mut inside: Vec<Vec<bool>> = surface
+        .iter()
+        .map(|s| {
+            if s[0] == LaInputId(0) {
+                vec![false, true]
+            } else {
+                vec![true, false]
+            }
+        })
+        .collect();
+    inside.extend(complete_tube_shells(
+        &TubeShells {
+            bot: &bot,
+            top: &top,
+            axis: [cx, cy],
+            radius: r,
+            cyl_z: [A_AXIS_POINT[2], A_AXIS_POINT[2] + A_HEIGHT],
+            box_lo: BOX_LO,
+            box_hi: BOX_HI,
+        },
+        &mut verts,
+        &mut tris,
+        &mut surface,
+    ));
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
-    let inside = vec![vec![false, false]; n];
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
 
     LabeledArrangement {
@@ -446,6 +476,206 @@ fn tube_arrangement() -> LabeledArrangement {
 }
 
 // =========================================================================
+// The rest of each operand's closed shell. A backend returns the WHOLE
+// arrangement — both operands' shells, each in its own outward winding — and
+// the op's keep is the pipeline's (Yang §4.4.2: classify after the §4.4.1
+// update). The tube above is the boundary of `cylinder ∩ box`, labelled as
+// a backend labels it, and the mock-backed calls run `Intersect`; the
+// dropped rest of each shell lies outside the other operand.
+// =========================================================================
+
+/// A tube mock's kept rings and the operands' extents.
+struct TubeShells<'a> {
+    /// Ring vertices on the box's z = lo / z = hi faces, at angle `2πk/n`
+    /// about the axis, CCW seen from +z.
+    bot: &'a [u32],
+    top: &'a [u32],
+    /// The cylinder's axis (x, y), radius and own z extent.
+    axis: [f64; 2],
+    radius: f64,
+    cyl_z: [f64; 2],
+    /// The box.
+    box_lo: [f64; 3],
+    box_hi: [f64; 3],
+}
+
+/// Appends the cylinder's wall and caps beyond the box (operand 0) and the
+/// box's faces outside the rings (operand 1), each wound to its operand's
+/// outward normal, and returns the `inside` row of every appended triangle
+/// (outside the other operand).
+fn complete_tube_shells(
+    s: &TubeShells,
+    verts: &mut Vec<Point3>,
+    tris: &mut Vec<[u32; 3]>,
+    surface: &mut Vec<Vec<LaInputId>>,
+) -> Vec<Vec<bool>> {
+    let n = s.bot.len();
+    let [cx, cy] = s.axis;
+    let ang = |k: usize| 2.0 * std::f64::consts::PI * (k as f64) / (n as f64);
+    let mut added: Vec<([u32; 3], u32, [f64; 3])> = Vec::new();
+
+    // Cylinder (operand 0): its wall from each box face out to its own cap
+    // plane, and the cap. Outward radial / ±z.
+    for (ring, z_cap, up) in [(s.bot, s.cyl_z[0], -1.0), (s.top, s.cyl_z[1], 1.0)] {
+        let base = verts.len() as u32;
+        for k in 0..n {
+            let (x, y) = (cx + s.radius * ang(k).cos(), cy + s.radius * ang(k).sin());
+            verts.push(Point3::new(x, y, z_cap));
+        }
+        let center = verts.len() as u32;
+        verts.push(Point3::new(cx, cy, z_cap));
+        for k in 0..n {
+            let k1 = (k + 1) % n;
+            let mid = 0.5 * (ang(k) + ang(k + 1));
+            let radial = [mid.cos(), mid.sin(), 0.0];
+            let (c0, c1) = (base + k as u32, base + k1 as u32);
+            added.push(([ring[k], ring[k1], c1], 0, radial));
+            added.push(([ring[k], c1, c0], 0, radial));
+            added.push(([center, c0, c1], 0, [0.0, 0.0, up]));
+        }
+    }
+
+    // Box (operand 1): its two z-faces outside the rings, and its four sides.
+    // Corners CCW from (lo.x, lo.y).
+    let (lo, hi) = (s.box_lo, s.box_hi);
+    let xy = [
+        [lo[0], lo[1]],
+        [hi[0], lo[1]],
+        [hi[0], hi[1]],
+        [lo[0], hi[1]],
+    ];
+    let mut corner = [[0u32; 4]; 2];
+    for (zi, z) in [lo[2], hi[2]].into_iter().enumerate() {
+        for (c, q) in xy.iter().enumerate() {
+            corner[zi][c] = verts.len() as u32;
+            verts.push(Point3::new(q[0], q[1], z));
+        }
+    }
+    // Each annulus tiles its face minus the ring's polygon: no overlap, no gap.
+    let ring_area = 0.5 * (n as f64) * s.radius * s.radius * ang(1).sin();
+    let face_area = (hi[0] - lo[0]) * (hi[1] - lo[1]);
+    for (zi, ring, up) in [(0usize, s.bot, -1.0), (1, s.top, 1.0)] {
+        let mut area = 0.0;
+        for t in annulus(ring, &corner[zi], &xy, s.axis) {
+            let q = |i: u32| verts[i as usize].as_array();
+            let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+            area += 0.5 * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs();
+            added.push((t, 1, [0.0, 0.0, up]));
+        }
+        assert!(
+            (area - (face_area - ring_area)).abs() <= 1e-12,
+            "mock arrangement: box annulus area {area} ≠ {}",
+            face_area - ring_area
+        );
+    }
+    let side_out = [
+        [0.0, -1.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [-1.0, 0.0, 0.0],
+    ];
+    for (c, out) in side_out.into_iter().enumerate() {
+        let c1 = (c + 1) % 4;
+        let (b0, b1, t0, t1) = (corner[0][c], corner[0][c1], corner[1][c], corner[1][c1]);
+        added.push(([b0, b1, t1], 1, out));
+        added.push(([b0, t1, t0], 1, out));
+    }
+
+    let mut inside = Vec::with_capacity(added.len());
+    for (t, id, out) in added {
+        tris.push(wound_to(verts, t, out));
+        surface.push(vec![LaInputId(id)]);
+        // Outside the other operand.
+        inside.push(vec![false, false]);
+    }
+    inside
+}
+
+/// The region of a box face between its four corners and a ring (angle
+/// `2πk/n` about `axis`): each ring edge fans to the corner nearest it in angle
+/// about the axis, and each box side to the ring vertex where its two corners'
+/// fans meet. Unwound.
+fn annulus(ring: &[u32], corner: &[u32; 4], xy: &[[f64; 2]; 4], axis: [f64; 2]) -> Vec<[u32; 3]> {
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let n = ring.len();
+    let mut outer: Vec<(u32, f64)> = (0..4)
+        .map(|c| {
+            let a = (xy[c][1] - axis[1]).atan2(xy[c][0] - axis[0]);
+            (corner[c], if a < 0.0 { a + two_pi } else { a })
+        })
+        .collect();
+    outer.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let last = outer[3];
+    outer.insert(0, (last.0, last.1 - two_pi));
+    let mid = |i: usize| two_pi * (i as f64 + 0.5) / (n as f64);
+    let (mut i, mut j) = (0usize, 0usize);
+    let mut out = Vec::new();
+    while i < n || j < 4 {
+        if j == 4 || (i < n && mid(i) <= 0.5 * (outer[j].1 + outer[j + 1].1)) {
+            out.push([ring[i], ring[(i + 1) % n], outer[j].0]);
+            i += 1;
+        } else {
+            out.push([ring[i % n], outer[j].0, outer[j + 1].0]);
+            j += 1;
+        }
+    }
+    out
+}
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+    let (u, v) = (
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction, and the shell
+/// encloses a positive volume (outward winding).
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: std::collections::HashMap<(u32, u32), i32> =
+            std::collections::HashMap::new();
+        let mut vol6 = 0.0;
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+            let v = |i: u32| mesh.verts[i as usize].as_array();
+            let (a, b, c) = (v(t[0]), v(t[1]), v(t[2]));
+            vol6 += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]);
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+        assert!(
+            vol6 > 0.0,
+            "mock arrangement: operand {id:?} shell is wound inward (6·volume {vol6})"
+        );
+    }
+}
+
+// =========================================================================
 // ATTACK 1 — exact-param survival, INDEPENDENT geometry.
 // =========================================================================
 
@@ -456,7 +686,7 @@ fn attack1_exact_cylinder_survives_independent_geometry() {
     let mock = LabelMock {
         arrangement: tube_arrangement(),
     };
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock)
         .expect("yr8-adv: independent cylinder Union must return Ok");
 
     assert!(
@@ -530,7 +760,7 @@ fn attack1_exact_cylinder_survives_independent_geometry() {
     let mock2 = LabelMock {
         arrangement: tube_arrangement(),
     };
-    let r2 = boolean(&cyl, &bx, BoolOp::Union, &mock2).expect("yr8-adv: det run 2");
+    let r2 = boolean(&cyl, &bx, BoolOp::Intersect, &mock2).expect("yr8-adv: det run 2");
     assert_eq!(r.faces().len(), r2.faces().len());
     for (f1, f2) in r.faces().iter().zip(r2.faces()) {
         assert_eq!(
@@ -553,7 +783,7 @@ fn attack2_independent_output_watertight_euler_two() {
     let mock = LabelMock {
         arrangement: tube_arrangement(),
     };
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock).expect("yr8-adv: Union Ok");
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock).expect("yr8-adv: Union Ok");
 
     assert_eq!(
         unpaired_half_edges(r.as_mesh()),
@@ -611,7 +841,7 @@ fn attack3_cap_rim_adjacent_resolves_without_f3() {
     // If face resolution F3-tied on any rim-adjacent lateral triangle, boolean()
     // would return Err(FaceResolutionFailed); Ok proves the per-face rule
     // resolved every kept triangle uniquely.
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock)
         .expect("yr8-adv: rim-adjacent resolution must not F3-tie");
     assert_eq!(
         unpaired_half_edges(r.as_mesh()),

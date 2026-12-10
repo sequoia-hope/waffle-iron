@@ -356,8 +356,9 @@ through on the kept side.
 arrangement (read, §6.4: the sheets must exist before the same-point
 merge). (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
-before. (4) The mock arrangements of `yr8`–`yr23`, which need their
-dropped triangles. (5) ~~The two unread native tests~~ — read, §6.5: one
+before. (4) ~~The mock arrangements of `yr8`–`yr23`~~ — completed to the
+whole arrangement, §6.6, but for the θ = α parabola and hyperbola mocks,
+which are rebuilt. (5) ~~The two unread native tests~~ — read, §6.5: one
 answered, one a pin to restate when the flip lands. Until then the constant
 stays `false` and the production path is unchanged.
 
@@ -623,6 +624,49 @@ against 2π). The test's own text names that body as the right one ("B
 unchanged") and says to restate the pin when the crossing is exact. It is
 restated in the commit that flips the constant; until then it pins today's
 loud stop.
+
+### 6.6 The mock arrangements: the whole arrangement, labelled as a backend labels it (2026-12-09)
+
+The integration fixtures `yr8`–`yr23` drive `boolean()` through a mock
+`MeshBoolean` that returns a hand-built `LabeledArrangement`. They held only
+the triangles the op keeps. A backend returns the whole arrangement — each
+operand's closed shell, subdivided along the intersection, in its own
+winding — and the op's keep is the pipeline's. On the §4.4.2 order the
+per-operand shell gate reads each operand's shell, and every kept-only mock
+stopped there (`NonManifoldOutput`: 85 of the 87 failures the flip showed
+in the yang-rs suite).
+
+Each mock now holds both shells: the dropped part of each operand is added
+on the kept part's own boundary rings, wound to its operand's outward
+normal, and labelled by where it lies; each builder asserts every operand's
+shell is closed. Assertions are unchanged.
+
+Reading the labels against the geometry (a centroid-in-shell check, run
+once, not kept) found that most of the cylinder and cone mocks were never
+the op they were fed as. Their kept triangles — a cylinder band inside a box
+and the box's discs inside the rim, or a cone tip inside a box and the box's
+cap inside the cone — are the boundary of `A ∩ B`, labelled outside both and
+fed as `A ∪ B`: an arrangement no backend returns. They are labelled
+truthfully now and their mock-backed calls run `Intersect`, which keeps the
+same triangles with the same winding (`yr8`, `yr9`, `yr10`, `yr11`,
+`yr18_adversary`, `yr21`, `yr22_adversary`, `yr23_adversary`'s ellipse
+mock). `yr18_attribution`'s provenance mock is the boundary of
+`cylinder − box`; it runs that op, with the box-top disc in the box's own
+winding (the pipeline flips it). Calls on the native backend are unchanged.
+
+**Rebuilt, not relabelled: the θ = α parabola and the hyperbola mocks**
+(`yr21_cone_ellipse` oracle6, `yr21_adversary`'s and `yr22_adversary`'s
+parabola tests, `yr22_cone_parabola`, `yr23_cone_hyperbola`,
+`yr23_adversary`'s two). Each keeps a fan of the cone over a short arc of
+the conic and closes it with a chord. The plane meets the cone along the
+whole arc out to the cone's base rim, so the rest of the cone crosses the
+plane uncut, and no boolean of the two operands keeps that set. The fixture
+needs the whole arc and the plane's cut through the base disc. Until then
+they stay kept-only; with the order flipped they are 13 of the 15 failures.
+The other two are expected: the pin that the constant is off, and
+`m8_disc_coplanar`'s loud subtract (§6.5).
+
+Today's order: yang-rs 1,570 passed, 0 failed.
 
 ## 7. Ledger
 

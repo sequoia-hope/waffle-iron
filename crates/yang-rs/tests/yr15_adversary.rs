@@ -428,16 +428,66 @@ fn adv_arrangement() -> LabeledArrangement {
         );
     }
 
+    // The kept triangles end here; the rest of each operand's closed shell
+    // follows. A backend returns the whole arrangement — both operands'
+    // shells, each in its own winding — and the op's keep is the pipeline's
+    // (Yang §4.4.2: classify after the §4.4.1 update). Each added triangle is
+    // wound to its operand's outward normal.
+    let n_kept = tris.len();
+    // The upper hemisphere: rings mirrored above the rim, then the north pole.
+    let mut up_base: Vec<u32> = vec![ring_base[0]];
+    for j in 1..MM {
+        up_base.push(verts.len() as u32);
+        let rz = 2.0 * C[2] - ring_z(j);
+        let rr = ring_r(j);
+        for k in 0..NN {
+            let th = 2.0 * std::f64::consts::PI * (k as f64) / (NN as f64);
+            verts.push(pt(C[0] + rr * th.cos(), C[1] + rr * th.sin(), rz));
+        }
+    }
+    let north = verts.len() as u32;
+    verts.push(pt(C[0], C[1], C[2] + R));
+    let rim_center = verts.len() as u32;
+    verts.push(pt(C[0], C[1], TOPZ));
+    let up = |j: usize, k: usize| up_base[j] + (k % NN) as u32;
+    let mut dropped: Vec<([u32; 3], LaInputId)> = Vec::new();
+    for k in 0..NN {
+        let k1 = k + 1;
+        // The box top inside the rim (A, inside B).
+        dropped.push(([rim_center, rim(k), rim(k1)], LaInputId(0)));
+        // The sphere's upper hemisphere (B, outside A).
+        for j in 0..(MM - 1) {
+            dropped.push(([up(j, k), up(j, k1), up(j + 1, k1)], LaInputId(1)));
+            dropped.push(([up(j, k), up(j + 1, k1), up(j + 1, k)], LaInputId(1)));
+        }
+        dropped.push(([up(MM - 1, k), up(MM - 1, k1), north], LaInputId(1)));
+    }
+    for (t, id) in dropped {
+        // Outward: +z for the box top; away from the centre for the sphere.
+        let out = if id == LaInputId(0) {
+            [0.0, 0.0, 1.0]
+        } else {
+            let c = t.iter().fold([0.0; 3], |acc, &i| {
+                vadd(acc, vscale(verts[i as usize].as_array(), 1.0 / 3.0))
+            });
+            vsub(c, C)
+        };
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![id]);
+    }
+
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
     let mut inside: Vec<Vec<bool>> = Vec::with_capacity(n);
-    for s in &surface {
-        if s[0] == LaInputId(0) {
-            inside.push(vec![false, false]);
-        } else {
-            inside.push(vec![true, false]);
-        }
+    for (i, s) in surface.iter().enumerate() {
+        inside.push(match (s[0] == LaInputId(0), i < n_kept) {
+            (true, true) => vec![false, false],   // box surface: outside both
+            (false, true) => vec![true, false],   // sphere cavity wall: inside A only
+            (true, false) => vec![false, true],   // box top inside the sphere
+            (false, false) => vec![false, false], // sphere above the box
+        });
     }
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -451,18 +501,82 @@ fn adv_arrangement() -> LabeledArrangement {
     }
 }
 
-// Apply the production Subtract keep+flip by hand: every tri kept; label-1 tris
-// get tri[1]↔tri[2] swapped (flip_for_op(Subtract) on a B-only tri).
+// Apply the production Subtract keep+flip by hand: box tris outside both and
+// sphere tris inside A only are kept; label-1 tris get tri[1]↔tri[2] swapped
+// (flip_for_op(Subtract) on a B-only tri). Only the kept tris' vertices stay.
 fn simulated_output(arr: &LabeledArrangement) -> Mesh {
     let mut tris = Vec::with_capacity(arr.mesh.tris.len());
     for (i, t) in arr.mesh.tris.iter().enumerate() {
+        let ins = &arr.inside[i];
+        let count = ins.iter().filter(|&&b| b).count();
+        let on_a = arr.surface[i].contains(&LaInputId(0));
+        let kept = if on_a {
+            count == 0
+        } else {
+            ins[0] && count == 1
+        };
+        if !kept {
+            continue;
+        }
         if arr.surface[i][0] == LaInputId(1) {
             tris.push([t[0], t[2], t[1]]);
         } else {
             tris.push(*t);
         }
     }
-    Mesh::new(arr.mesh.verts.clone(), tris)
+    let mut remap: HashMap<u32, u32> = HashMap::new();
+    let mut verts: Vec<Point3> = Vec::new();
+    for t in &mut tris {
+        for v in t.iter_mut() {
+            *v = *remap.entry(*v).or_insert_with(|| {
+                verts.push(arr.mesh.verts[*v as usize]);
+                (verts.len() - 1) as u32
+            });
+        }
+    }
+    Mesh::new(verts, tris)
+}
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+    let (u, v) = (
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction.
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+    }
 }
 
 fn run() -> BRep {

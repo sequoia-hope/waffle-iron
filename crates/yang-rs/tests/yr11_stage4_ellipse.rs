@@ -707,6 +707,7 @@ fn build_tube_from_3d_rings(
     top: &[[f64; 3]],
     bot_center: [f64; 3],
     top_center: [f64; 3],
+    rest: &TubeRest,
 ) -> LabeledArrangement {
     assert_eq!(bottom.len(), top.len());
     let n_facets = bottom.len();
@@ -745,9 +746,12 @@ fn build_tube_from_3d_rings(
         let k1 = (k + 1) % n_facets;
         push([ct, topv[k], topv[k1]], 1);
     }
+    let n_kept = tris.len();
+    complete_tube_arrangement(&mut verts, &mut tris, &mut surface, [&bot, &topv], rest);
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
-    let inside = vec![vec![false, false]; n];
+    let inside = tube_inside_labels(&surface, n_kept);
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -758,6 +762,197 @@ fn build_tube_from_3d_rings(
         intersection_edges: Default::default(),
         lpi_through_vertex: Vec::new(),
         num_inputs: 2,
+    }
+}
+
+// =========================================================================
+// The whole arrangement. A backend returns both operands' closed shells, each
+// in its own winding, and the op's keep is the pipeline's (Yang §4.4.2:
+// classify after the §4.4.1 update). The tube mocks above hold only the kept
+// triangles — the cylinder's wall between the box's two z-faces (A) and the
+// two discs of those faces inside the rim (B) — so the dropped rest of each
+// shell is added here, sharing the kept rings: A's wall beyond the box and its
+// two end caps, and B's two z-faces outside the rim and its four sides.
+//
+// Winding: every added triangle follows the kept triangles' own ring order
+// (the shared ring edges are walked once each way), which for a CCW ring is
+// each operand's analytic outward normal; `assert_operand_shells_closed` and
+// the positive shell volumes check it. Ring order rather than `wound_to` keeps
+// this builder the same as yr10's, whose reversed-loop and on-axis fixtures
+// fold their own ring (the kept walls and caps fold with it).
+//
+// Labels: the kept tube is the boundary of `A ∩ B` — its wall lies inside the
+// box (`[false, true]`), its discs inside the cylinder (`[true, false]`) — and
+// the mock-backed calls run `Intersect` (until 2026-12-09 the kept triangles
+// alone were fed as a Union, labelled outside both — an arrangement no
+// backend returns). The added rest of each shell lies outside the other
+// operand (`[false, false]`).
+// =========================================================================
+
+/// The dropped rest of a tube mock's operands: A's rings and centres at its
+/// two ends (same angular samples as the kept rings) and B's box extent.
+struct TubeRest {
+    lo: Vec<[f64; 3]>,
+    hi: Vec<[f64; 3]>,
+    lo_center: [f64; 3],
+    hi_center: [f64; 3],
+    box_lo: [f64; 3],
+    box_hi: [f64; 3],
+}
+
+/// Append the dropped rest of both operands' shells to a tube mock whose kept
+/// rings are `rings = [bottom, top]` (on the box's z = lo / z = hi faces).
+fn complete_tube_arrangement(
+    verts: &mut Vec<Point3>,
+    tris: &mut Vec<[u32; 3]>,
+    surface: &mut Vec<Vec<LaInputId>>,
+    rings: [&[u32]; 2],
+    rest: &TubeRest,
+) {
+    let [bot, top] = rings;
+    let n = bot.len();
+    let add_ring = |verts: &mut Vec<Point3>, pts: &[[f64; 3]]| -> Vec<u32> {
+        pts.iter()
+            .map(|v| {
+                verts.push(p(v[0], v[1], v[2]));
+                (verts.len() - 1) as u32
+            })
+            .collect()
+    };
+    let lo = add_ring(verts, &rest.lo);
+    let hi = add_ring(verts, &rest.hi);
+    let clo = add_ring(verts, &[rest.lo_center])[0];
+    let chi = add_ring(verts, &[rest.hi_center])[0];
+    let (bl, bh) = (rest.box_lo, rest.box_hi);
+    let corner_xy = [
+        [bl[0], bl[1]],
+        [bh[0], bl[1]],
+        [bh[0], bh[1]],
+        [bl[0], bh[1]],
+    ];
+    let cl: Vec<u32> = add_ring(verts, &corner_xy.map(|c| [c[0], c[1], bl[2]]));
+    let ch: Vec<u32> = add_ring(verts, &corner_xy.map(|c| [c[0], c[1], bh[2]]));
+
+    let mut push = |t: [u32; 3], id: u32| {
+        tris.push(t);
+        surface.push(vec![LaInputId(id)]);
+    };
+    // A (the cylinder): its wall below and above the box, and its end caps.
+    for k in 0..n {
+        let k1 = (k + 1) % n;
+        push([lo[k], lo[k1], bot[k1]], 0);
+        push([lo[k], bot[k1], bot[k]], 0);
+        push([top[k], top[k1], hi[k1]], 0);
+        push([top[k], hi[k1], hi[k]], 0);
+        push([clo, lo[k1], lo[k]], 0);
+        push([chi, hi[k], hi[k1]], 0);
+    }
+    // B (the box): its two z-faces outside the rim, then its four sides.
+    for t in annulus_to_corners(verts, bot, &cl, false) {
+        push(t, 1);
+    }
+    for t in annulus_to_corners(verts, top, &ch, true) {
+        push(t, 1);
+    }
+    for j in 0..4 {
+        let j1 = (j + 1) % 4;
+        push([cl[j], cl[j1], ch[j1]], 1);
+        push([cl[j], ch[j1], ch[j]], 1);
+    }
+}
+
+/// Triangulate the planar annulus between a ring (CCW seen from +z) and the
+/// four box corners (CCW) by an angular zipper about the ring's centroid.
+/// `up` = the face's outward normal is +z (else −z). The ring is taken in its
+/// own order (key `φ0 + 2πk/n`), so the annulus shares each ring edge with the
+/// kept disc fan, walked the other way.
+fn annulus_to_corners(verts: &[Point3], ring: &[u32], corners: &[u32], up: bool) -> Vec<[u32; 3]> {
+    use std::f64::consts::TAU;
+    let n = ring.len();
+    let q = |i: u32| verts[i as usize].as_array();
+    let mut c = [0.0; 3];
+    for &i in ring {
+        c = add(c, q(i));
+    }
+    let c = scale(c, 1.0 / n as f64);
+    let ang = |i: u32| {
+        let v = sub(q(i), c);
+        v[1].atan2(v[0])
+    };
+    let phi0 = ang(ring[0]);
+    let ring_key = |k: usize| phi0 + TAU * (k as f64) / (n as f64);
+    let mut outer: Vec<(f64, u32)> = corners
+        .iter()
+        .map(|&i| (phi0 + (ang(i) - phi0).rem_euclid(TAU), i))
+        .collect();
+    outer.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let last = outer[outer.len() - 1];
+    outer.insert(0, (last.0 - TAU, last.1));
+    let m = outer.len() - 1;
+    let r = |k: usize| ring[k % n];
+    let (mut i, mut j) = (0usize, 0usize);
+    let mut out = Vec::new();
+    while i < n || j < m {
+        if j == m || (i < n && ring_key(i + 1) <= outer[j + 1].0) {
+            out.push(if up {
+                [r(i + 1), r(i), outer[j].1]
+            } else {
+                [r(i), r(i + 1), outer[j].1]
+            });
+            i += 1;
+        } else {
+            out.push(if up {
+                [r(i), outer[j].1, outer[j + 1].1]
+            } else {
+                [r(i), outer[j + 1].1, outer[j].1]
+            });
+            j += 1;
+        }
+    }
+    out
+}
+
+/// The kept tube is the boundary of `A ∩ B`: its A wall lies inside B, its B
+/// discs inside A. The added rest of each shell lies outside the other operand.
+fn tube_inside_labels(surface: &[Vec<LaInputId>], n_kept: usize) -> Vec<Vec<bool>> {
+    surface
+        .iter()
+        .enumerate()
+        .map(|(i, s)| match (i < n_kept, s[0] == LaInputId(0)) {
+            (true, true) => vec![false, true],
+            (true, false) => vec![true, false],
+            (false, _) => vec![false, false],
+        })
+        .collect()
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction, and the shell
+/// encloses a positive volume (outward winding).
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        let mut vol6 = 0.0;
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+            let v = |i: u32| mesh.verts[i as usize].as_array();
+            vol6 += dot(v(t[0]), cross(v(t[1]), v(t[2])));
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+        assert!(
+            vol6 > 0.0,
+            "mock arrangement: operand {id:?} shell is wound inward (6·volume {vol6})"
+        );
     }
 }
 
@@ -812,7 +1007,24 @@ fn oblique_ring_at_radius(rprime: f64) -> LabeledArrangement {
     };
     let bot_center = mean(&bottom);
     let top_center = mean(&top);
-    build_tube_from_3d_rings(&bottom, &top, bot_center, top_center)
+    // The rest of the oblique cylinder (axial s = 0 … 3, its two end circles,
+    // sampled at the same radius and angles as the cap rings) and of the unit
+    // box every test here passes as B.
+    let height = 3.0;
+    let ring_at_s = |s: f64| -> Vec<[f64; 3]> {
+        (0..n)
+            .map(|k| surf(2.0 * std::f64::consts::PI * (k as f64) / (n as f64), s))
+            .collect()
+    };
+    let rest = TubeRest {
+        lo: ring_at_s(0.0),
+        hi: ring_at_s(height),
+        lo_center: axis_point,
+        hi_center: add(axis_point, scale(dir, height)),
+        box_lo: [0.0, 0.0, 0.0],
+        box_hi: [1.0, 1.0, 1.0],
+    };
+    build_tube_from_3d_rings(&bottom, &top, bot_center, top_center, &rest)
 }
 
 /// On-ellipse arrangement (rings sampled at the true radius). Mirrors yr10's
@@ -952,7 +1164,7 @@ fn t1_oblique_relocate_on_ellipse_chord_decreases_watertight() {
     );
 
     let mock = LabelMock { arrangement: arr };
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock).expect(
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock).expect(
         "yr11 §5.2: oblique cylinder ∪ box (off-curve mock) must return Ok after Stage-4 \
          ellipse relocate (NOT Err(EllipseProjectionUnsupported))",
     );
@@ -1079,7 +1291,7 @@ fn t1_oblique_relocate_on_ellipse_chord_decreases_watertight() {
     let mock2 = LabelMock {
         arrangement: hand_built_offcurve_oblique_arrangement(),
     };
-    let r2 = boolean(&cyl, &bx, BoolOp::Union, &mock2).expect("yr11 §5.5: determinism run 2");
+    let r2 = boolean(&cyl, &bx, BoolOp::Intersect, &mock2).expect("yr11 §5.5: determinism run 2");
     assert_eq!(
         r, r2,
         "yr11 §5.5: identical inputs must produce a byte-identical output BRep"
@@ -1128,7 +1340,7 @@ fn t2_oblique_union_succeeds_with_ellipse_edge() {
     let mock = LabelMock {
         arrangement: hand_built_oblique_ellipse_arrangement(),
     };
-    let r = boolean(&a, &b, BoolOp::Union, &mock);
+    let r = boolean(&a, &b, BoolOp::Intersect, &mock);
 
     // Must NOT be the EllipseProjectionUnsupported STOP.
     assert!(
@@ -1221,7 +1433,7 @@ fn t3_oblique_chord_deviation_strictly_decreases() {
     );
 
     let mock = LabelMock { arrangement: arr };
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock)
         .expect("yr11 §5.3: oblique union must Ok after Stage-4 ellipse relocate");
 
     // AFTER: max perpendicular distance of the relocated ellipse-edge vertices
@@ -1264,7 +1476,7 @@ fn t4_oblique_no_inverted_tris_and_tangent_order() {
     let mock = LabelMock {
         arrangement: hand_built_offcurve_oblique_arrangement(),
     };
-    let r = boolean(&cyl, &bx, BoolOp::Union, &mock)
+    let r = boolean(&cyl, &bx, BoolOp::Intersect, &mock)
         .expect("yr11 §5.4: oblique union must Ok after Stage-4 ellipse relocate");
     let mesh = r.as_mesh();
 

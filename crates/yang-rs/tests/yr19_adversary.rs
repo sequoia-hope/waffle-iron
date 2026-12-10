@@ -407,16 +407,78 @@ fn dimple_arrangement(dr: f64) -> LabeledArrangement {
         );
     }
 
+    // The kept triangles end here; the rest of each operand's closed shell
+    // follows. A backend returns the whole arrangement — both operands'
+    // shells, each in its own winding — and the op's keep is the pipeline's
+    // (Yang §4.4.2: classify after the §4.4.1 update). Each added triangle is
+    // wound to its operand's outward normal and shares the kept rim ring
+    // (whose radial offset `dr` is the fixture's, kept as is).
+    let n_kept = tris.len();
+    let disc_center = verts.len() as u32;
+    verts.push(p(SPH_CENTER[0], SPH_CENTER[1], TOP_Z));
+    // The sphere above the box: latitude rings from the rim to the north pole.
+    const M_UP: usize = 8;
+    let theta_rim = cap_theta(0);
+    let up_base = verts.len() as u32;
+    for j in 1..M_UP {
+        let th = theta_rim + (std::f64::consts::PI - theta_rim) * (j as f64) / (M_UP as f64);
+        let (rz, rr) = (SPH_CENTER[2] - SPH_R * th.cos(), SPH_R * th.sin());
+        for k in 0..N {
+            let ph = 2.0 * std::f64::consts::PI * (k as f64) / (N as f64);
+            verts.push(p(
+                SPH_CENTER[0] + rr * ph.cos(),
+                SPH_CENTER[1] + rr * ph.sin(),
+                rz,
+            ));
+        }
+    }
+    let north = verts.len() as u32;
+    verts.push(p(SPH_CENTER[0], SPH_CENTER[1], SPH_CENTER[2] + SPH_R));
+    let up = |j: usize, k: usize| {
+        if j == 0 {
+            rim(k)
+        } else {
+            up_base + ((j - 1) * N + k % N) as u32
+        }
+    };
+    let mut dropped: Vec<([u32; 3], LaInputId)> = Vec::new();
+    for k in 0..N {
+        let k1 = k + 1;
+        // The box top inside the rim (A, inside B).
+        dropped.push(([disc_center, rim(k), rim(k1)], LaInputId(0)));
+        // The sphere above the box (B, outside A).
+        for j in 0..(M_UP - 1) {
+            dropped.push(([up(j, k), up(j, k1), up(j + 1, k1)], LaInputId(1)));
+            dropped.push(([up(j, k), up(j + 1, k1), up(j + 1, k)], LaInputId(1)));
+        }
+        dropped.push(([up(M_UP - 1, k), up(M_UP - 1, k1), north], LaInputId(1)));
+    }
+    for (t, id) in dropped {
+        let out = if id == LaInputId(0) {
+            [0.0, 0.0, 1.0]
+        } else {
+            let q = |i: u32| verts[i as usize].as_array();
+            sub3(
+                scale(add(add(q(t[0]), q(t[1])), q(t[2])), 1.0 / 3.0),
+                SPH_CENTER,
+            )
+        };
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![id]);
+    }
+
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
     let mut inside: Vec<Vec<bool>> = Vec::with_capacity(n);
-    for s in &surface {
-        if s[0] == LaInputId(0) {
-            inside.push(vec![false, false]);
-        } else {
-            inside.push(vec![true, false]);
-        }
+    for (i, s) in surface.iter().enumerate() {
+        inside.push(match (s[0] == LaInputId(0), i < n_kept) {
+            (true, true) => vec![false, false],   // box surface: outside both
+            (false, true) => vec![true, false],   // sphere cavity: inside A only
+            (true, false) => vec![false, true],   // box top inside the sphere
+            (false, false) => vec![false, false], // sphere above the box
+        });
     }
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -427,6 +489,48 @@ fn dimple_arrangement(dr: f64) -> LabeledArrangement {
         intersection_edges: Default::default(),
         lpi_through_vertex: Vec::new(),
         num_inputs: 2,
+    }
+}
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+    let (u, v) = (
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction.
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
     }
 }
 
@@ -893,16 +997,53 @@ fn pocket_arrangement() -> LabeledArrangement {
         push_cyl([floor_center, flr(k1), flr(k)], &mut tris, &mut surface);
     }
 
+    // The kept triangles end here; the rest of each operand's closed shell
+    // follows. A backend returns the whole arrangement — both operands'
+    // shells, each in its own winding — and the op's keep is the pipeline's
+    // (Yang §4.4.2: classify after the §4.4.1 update). Each added triangle is
+    // wound to its operand's outward normal.
+    let n_kept = tris.len();
+    let top_base = verts.len() as u32;
+    let cyl_top_z = CYL_AXIS_POINT[2] + CYL_H;
+    for k in 0..N {
+        let th = 2.0 * std::f64::consts::PI * (k as f64) / (N as f64);
+        verts.push(p(CYL_R * th.cos(), CYL_R * th.sin(), cyl_top_z));
+    }
+    let top_center = verts.len() as u32;
+    verts.push(p(0.0, 0.0, cyl_top_z));
+    let rim_center = verts.len() as u32;
+    verts.push(p(0.0, 0.0, TOP_Z));
+    let top = |k: usize| top_base + (k % N) as u32;
+    let mut dropped: Vec<([u32; 3], LaInputId, [f64; 3])> = Vec::new();
+    for k in 0..N {
+        let k1 = k + 1;
+        let th = 2.0 * std::f64::consts::PI * ((k as f64) + 0.5) / (N as f64);
+        let radial = [th.cos(), th.sin(), 0.0];
+        // The box top inside the rim (A, inside B), outward +z.
+        dropped.push(([rim_center, rim(k), rim(k1)], LaInputId(0), [0.0, 0.0, 1.0]));
+        // The cylinder's wall above the box (B, outside A), outward radial.
+        dropped.push(([rim(k), rim(k1), top(k1)], LaInputId(1), radial));
+        dropped.push(([rim(k), top(k1), top(k)], LaInputId(1), radial));
+        // The cylinder's top cap (B, outside A), outward +z.
+        dropped.push(([top_center, top(k), top(k1)], LaInputId(1), [0.0, 0.0, 1.0]));
+    }
+    for (t, id, out) in dropped {
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![id]);
+    }
+
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
     let mut inside: Vec<Vec<bool>> = Vec::with_capacity(n);
-    for s in &surface {
-        if s[0] == LaInputId(0) {
-            inside.push(vec![false, false]);
-        } else {
-            inside.push(vec![true, false]);
-        }
+    for (i, s) in surface.iter().enumerate() {
+        inside.push(match (s[0] == LaInputId(0), i < n_kept) {
+            (true, true) => vec![false, false],   // box surface: outside both
+            (false, true) => vec![true, false],   // cylinder cavity: inside A only
+            (true, false) => vec![false, true],   // box top inside the cylinder
+            (false, false) => vec![false, false], // cylinder above the box
+        });
     }
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,

@@ -582,8 +582,13 @@ fn oracle2_no_ambiguous_from_off_cylinder_endpoint() {
 // =========================================================================
 // Oracle 3 (inc-2, spec `yang_s3_intersection_edge_provenance.md`,
 // ALWAYS-ON 2026-07-30) — the SAME seam geometry with producer PROVENANCE
-// populated and the shell CLOSED (top cap added; bottom disk wound outward)
-// so the pipeline runs to completion. The provenance-first classification
+// populated, as the whole arrangement a backend returns, so the pipeline runs
+// to completion. Its kept triangles — the cylinder's wall above the box and
+// its top cap, and the box-top disc inside the rim — are the boundary of
+// `cylinder − box`: the call runs `Subtract` with the cylinder as operand A,
+// and the pipeline flips the kept disc to face −z. (Until 2026-12-09 these
+// triangles alone were fed as a `box ∪ cylinder`, labelled outside both, the
+// disc pre-wound −z — an arrangement no backend returns.) The provenance-first classification
 // ADMITS the two S0-incident seam edges the geometric gate refuses (witness
 // selection through their exact endpoint), and Stage 4's provenance-vouched
 // relocation moves S0 the full `off ≈ 2.9·tol` onto the exact seam circle.
@@ -606,49 +611,113 @@ fn provenance_arrangement_closed() -> LabeledArrangement {
         i
     };
 
+    // Operand A (id 0) is the cylinder, operand B (id 1) the box.
     let mut tris: Vec<[u32; 3]> = Vec::new();
     let mut surface: Vec<Vec<LaInputId>> = Vec::new();
+    let mut inside: Vec<Vec<bool>> = Vec::new();
     let mut intersection_edges: std::collections::BTreeSet<(u32, u32)> =
         std::collections::BTreeSet::new();
 
-    // Cylinder WALL band (label B), outward radial winding.
+    // Cylinder WALL band above the box (A, outside B), outward radial winding.
     for k in 0..N {
         let s0 = push_v(seam_pt(k));
         let s1 = push_v(seam_pt(k + 1));
         let t1 = push_v(top_pt(k + 1));
         let t0 = push_v(top_pt(k));
         tris.push([s0, s1, t1]);
-        surface.push(vec![LaInputId(1)]);
+        surface.push(vec![LaInputId(0)]);
+        inside.push(vec![false, false]);
         tris.push([s0, t1, t0]);
-        surface.push(vec![LaInputId(1)]);
+        surface.push(vec![LaInputId(0)]);
+        inside.push(vec![false, false]);
         // The seam-ring edge (s_k, s_{k+1}) IS the A×B intersection curve —
         // the producer's constraint edge. This is the per-EDGE provenance a
         // native arrangement harvests from `set_edge_constr`.
         intersection_edges.insert((s0.min(s1), s0.max(s1)));
     }
 
-    // BOX-TOP plane disk fan (label A), wound OUTWARD (−z) for the closed
-    // shell's bottom face.
+    // BOX-TOP plane disk fan inside the rim (B, inside A), in the box's own
+    // outward winding (+z); `Subtract` flips it to close the result's bottom.
     let center = push_v(p(0.0, 0.0, SEAM_Z));
     for k in 0..N {
         let s0 = push_v(seam_pt(k));
         let s1 = push_v(seam_pt(k + 1));
-        tris.push([center, s1, s0]);
-        surface.push(vec![LaInputId(0)]);
+        tris.push([center, s0, s1]);
+        surface.push(vec![LaInputId(1)]);
+        inside.push(vec![true, false]);
     }
 
-    // Cylinder TOP cap fan (label B), outward (+z), closing the shell.
+    // Cylinder TOP cap fan (A, outside B), outward (+z).
     let c_top = push_v(p(0.0, 0.0, TOP_Z));
     for k in 0..N {
         let t0 = push_v(top_pt(k));
         let t1 = push_v(top_pt(k + 1));
         tris.push([c_top, t0, t1]);
-        surface.push(vec![LaInputId(1)]);
+        surface.push(vec![LaInputId(0)]);
+        inside.push(vec![false, false]);
+    }
+
+    // The dropped rest of each shell. The cylinder (A): its wall inside the
+    // box, from the seam ring down to its bottom rim at z = 0.5, and its
+    // bottom cap — inside B.
+    let z_bot = CYL_AXIS_POINT[2];
+    let ang = |k: usize| 2.0 * std::f64::consts::PI * ((k % N) as f64) / (N as f64);
+    let bot_pt = |k: usize| p(CYL_R * ang(k).cos(), CYL_R * ang(k).sin(), z_bot);
+    // (triangle, operand, outward normal, `inside` row)
+    type Added = ([u32; 3], u32, [f64; 3], [bool; 2]);
+    let mut added: Vec<Added> = Vec::new();
+    let c_bot = push_v(p(0.0, 0.0, z_bot));
+    for k in 0..N {
+        let (s0, s1) = (push_v(seam_pt(k)), push_v(seam_pt(k + 1)));
+        let (b0, b1) = (push_v(bot_pt(k)), push_v(bot_pt(k + 1)));
+        let mid = ang(k) + std::f64::consts::PI / (N as f64);
+        let radial = [mid.cos(), mid.sin(), 0.0];
+        added.push(([b0, b1, s1], 0, radial, [false, true]));
+        added.push(([b0, s1, s0], 0, radial, [false, true]));
+        added.push(([c_bot, b0, b1], 0, [0.0, 0.0, -1.0], [false, true]));
+    }
+    // The box (B): its top face outside the seam ring, its four sides and its
+    // bottom — outside A (the cylinder starts at z = 0.5, above the bottom).
+    let xy = [
+        [BOX_LO[0], BOX_LO[1]],
+        [BOX_HI[0], BOX_LO[1]],
+        [BOX_HI[0], BOX_HI[1]],
+        [BOX_LO[0], BOX_HI[1]],
+    ];
+    let lo: Vec<u32> = xy
+        .iter()
+        .map(|q| push_v(p(q[0], q[1], BOX_LO[2])))
+        .collect();
+    let hi: Vec<u32> = xy
+        .iter()
+        .map(|q| push_v(p(q[0], q[1], BOX_HI[2])))
+        .collect();
+    let seam: Vec<u32> = (0..N).map(|k| push_v(seam_pt(k))).collect();
+    for t in annulus(&seam, &[hi[0], hi[1], hi[2], hi[3]], &xy, [0.0, 0.0]) {
+        added.push((t, 1, [0.0, 0.0, 1.0], [false, false]));
+    }
+    added.push(([lo[0], lo[1], lo[2]], 1, [0.0, 0.0, -1.0], [false, false]));
+    added.push(([lo[0], lo[2], lo[3]], 1, [0.0, 0.0, -1.0], [false, false]));
+    let side_out = [
+        [0.0, -1.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [-1.0, 0.0, 0.0],
+    ];
+    for (c, out) in side_out.into_iter().enumerate() {
+        let c1 = (c + 1) % 4;
+        added.push(([lo[c], lo[c1], hi[c1]], 1, out, [false, false]));
+        added.push(([lo[c], hi[c1], hi[c]], 1, out, [false, false]));
+    }
+    for (t, id, out, row) in added {
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![LaInputId(id)]);
+        inside.push(row.to_vec());
     }
 
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
-    let inside: Vec<Vec<bool>> = vec![vec![false, false]; n];
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -662,6 +731,83 @@ fn provenance_arrangement_closed() -> LabeledArrangement {
     }
 }
 
+/// The region of a box face between its four corners and a ring (angle
+/// `2πk/n` about `axis`): each ring edge fans to the corner nearest it in angle
+/// about the axis, and each box side to the ring vertex where its two corners'
+/// fans meet. Unwound.
+fn annulus(ring: &[u32], corner: &[u32; 4], xy: &[[f64; 2]; 4], axis: [f64; 2]) -> Vec<[u32; 3]> {
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let n = ring.len();
+    let mut outer: Vec<(u32, f64)> = (0..4)
+        .map(|c| {
+            let a = (xy[c][1] - axis[1]).atan2(xy[c][0] - axis[0]);
+            (corner[c], if a < 0.0 { a + two_pi } else { a })
+        })
+        .collect();
+    outer.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let last = outer[3];
+    outer.insert(0, (last.0, last.1 - two_pi));
+    let mid = |i: usize| two_pi * (i as f64 + 0.5) / (n as f64);
+    let (mut i, mut j) = (0usize, 0usize);
+    let mut out = Vec::new();
+    while i < n || j < 4 {
+        if j == 4 || (i < n && mid(i) <= 0.5 * (outer[j].1 + outer[j + 1].1)) {
+            out.push([ring[i], ring[(i + 1) % n], outer[j].0]);
+            i += 1;
+        } else {
+            out.push([ring[i % n], outer[j].0, outer[j + 1].0]);
+            j += 1;
+        }
+    }
+    out
+}
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+    let n = cross(
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    if dot(n, out) >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction, and the shell
+/// encloses a positive volume (outward winding).
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: std::collections::HashMap<(u32, u32), i32> =
+            std::collections::HashMap::new();
+        let mut vol6 = 0.0;
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+            let v = |i: u32| mesh.verts[i as usize].as_array();
+            vol6 += dot(v(t[0]), cross(v(t[1]), v(t[2])));
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+        assert!(
+            vol6 > 0.0,
+            "mock arrangement: operand {id:?} shell is wound inward (6·volume {vol6})"
+        );
+    }
+}
+
 #[test]
 fn oracle3_provenance_admits_and_relocates_the_drifted_seam_vertex() {
     let bx = input_box();
@@ -669,7 +815,9 @@ fn oracle3_provenance_admits_and_relocates_the_drifted_seam_vertex() {
     let mock = LabelMock {
         arrangement: provenance_arrangement_closed(),
     };
-    let result = boolean(&bx, &cyl, BoolOp::Union, &mock);
+    // a = cylinder (id 0), b = box (id 1): the kept triangles are the
+    // boundary of `cylinder − box`.
+    let result = boolean(&cyl, &bx, BoolOp::Subtract, &mock);
     let brep = match result {
         Ok(b) => b,
         Err(e) => panic!(

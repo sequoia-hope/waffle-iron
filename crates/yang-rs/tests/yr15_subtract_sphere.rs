@@ -492,16 +492,70 @@ fn dimple_arrangement() -> LabeledArrangement {
         );
     }
 
+    // The kept triangles end here; the rest of each operand's closed shell
+    // follows. A backend returns the whole arrangement — both operands'
+    // shells, each in its own winding — and the op's keep is the pipeline's
+    // (Yang §4.4.2: classify after the §4.4.1 update). Each added triangle is
+    // wound to its operand's outward normal.
+    let n_kept = tris.len();
+    // The upper hemisphere: rings mirrored above the rim, then the north pole.
+    let mut up_base: Vec<u32> = vec![ring_base[0]];
+    for j in 1..M {
+        up_base.push(verts.len() as u32);
+        let rz = 2.0 * SPH_CENTER[2] - hemi_ring_z(j);
+        let rr = hemi_ring_r(j);
+        for k in 0..N {
+            let th = 2.0 * std::f64::consts::PI * (k as f64) / (N as f64);
+            verts.push(p(
+                SPH_CENTER[0] + rr * th.cos(),
+                SPH_CENTER[1] + rr * th.sin(),
+                rz,
+            ));
+        }
+    }
+    let north = verts.len() as u32;
+    verts.push(p(SPH_CENTER[0], SPH_CENTER[1], SPH_CENTER[2] + SPH_R));
+    let rim_center = verts.len() as u32;
+    verts.push(p(SPH_CENTER[0], SPH_CENTER[1], TOP_Z));
+    let up = |j: usize, k: usize| up_base[j] + (k % N) as u32;
+    let mut dropped: Vec<([u32; 3], LaInputId)> = Vec::new();
+    for k in 0..N {
+        let k1 = k + 1;
+        // The box top inside the rim (A, inside B).
+        dropped.push(([rim_center, rim(k), rim(k1)], LaInputId(0)));
+        // The sphere's upper hemisphere (B, outside A).
+        for j in 0..(M - 1) {
+            dropped.push(([up(j, k), up(j, k1), up(j + 1, k1)], LaInputId(1)));
+            dropped.push(([up(j, k), up(j + 1, k1), up(j + 1, k)], LaInputId(1)));
+        }
+        dropped.push(([up(M - 1, k), up(M - 1, k1), north], LaInputId(1)));
+    }
+    for (t, id) in dropped {
+        // Outward: +z for the box top; away from the centre for the sphere.
+        let out = if id == LaInputId(0) {
+            [0.0, 0.0, 1.0]
+        } else {
+            let c = t.iter().fold([0.0; 3], |acc, &i| {
+                add(acc, scale(verts[i as usize].as_array(), 1.0 / 3.0))
+            });
+            sub3(c, SPH_CENTER)
+        };
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![id]);
+    }
+
     let n = tris.len();
     let mesh = Mesh::new(verts, tris);
     let mut inside: Vec<Vec<bool>> = Vec::with_capacity(n);
-    for s in &surface {
-        if s[0] == LaInputId(0) {
-            inside.push(vec![false, false]); // box surface: outside both
-        } else {
-            inside.push(vec![true, false]); // sphere cavity wall: inside A only
-        }
+    for (i, s) in surface.iter().enumerate() {
+        inside.push(match (s[0] == LaInputId(0), i < n_kept) {
+            (true, true) => vec![false, false],   // box surface: outside both
+            (false, true) => vec![true, false],   // sphere cavity wall: inside A only
+            (true, false) => vec![false, true],   // box top inside the sphere
+            (false, false) => vec![false, false], // sphere above the box
+        });
     }
+    assert_operand_shells_closed(&mesh, &surface);
     let patch = vec![0u32; n];
     LabeledArrangement {
         mesh,
@@ -515,21 +569,86 @@ fn dimple_arrangement() -> LabeledArrangement {
     }
 }
 
-/// Simulate the Subtract keep-set + flip on the arrangement mesh: every triangle
-/// is kept (box `inside` count 0; sphere `inside` count 1), so the output mesh is
-/// the arrangement mesh with every LABEL-1 triangle's tri[1]/tri[2] swapped
-/// (that is `flip_for_op` for Subtract on `InputId::B`). Used by the mandatory
+/// Simulate the Subtract keep-set + flip on the arrangement mesh: keep the box
+/// triangles with `inside` count 0 and the sphere triangles inside A only,
+/// with every kept LABEL-1 triangle's tri[1]/tri[2] swapped (that is
+/// `flip_for_op` for Subtract on `InputId::B`). Used by the mandatory
 /// `mock_is_valid_genus0` self-check (no `boolean()` call).
 fn simulated_output_mesh(arr: &LabeledArrangement) -> Mesh {
     let mut tris: Vec<[u32; 3]> = Vec::with_capacity(arr.mesh.tris.len());
     for (i, tri) in arr.mesh.tris.iter().enumerate() {
+        let ins = &arr.inside[i];
+        let count = ins.iter().filter(|&&b| b).count();
+        let on_a = arr.surface[i].contains(&LaInputId(0));
+        let kept = if on_a {
+            count == 0
+        } else {
+            ins[0] && count == 1
+        };
+        if !kept {
+            continue;
+        }
         if arr.surface[i][0] == LaInputId(1) {
             tris.push([tri[0], tri[2], tri[1]]); // flip_for_op(Subtract) on B
         } else {
             tris.push(*tri);
         }
     }
-    Mesh::new(arr.mesh.verts.clone(), tris)
+    // Keep only the vertices the kept triangles use (as the pipeline's
+    // compaction does), so χ counts the result solid alone.
+    let mut remap: HashMap<u32, u32> = HashMap::new();
+    let mut verts: Vec<Point3> = Vec::new();
+    for t in &mut tris {
+        for v in t.iter_mut() {
+            *v = *remap.entry(*v).or_insert_with(|| {
+                verts.push(arr.mesh.verts[*v as usize]);
+                (verts.len() - 1) as u32
+            });
+        }
+    }
+    Mesh::new(verts, tris)
+}
+
+/// `t` wound so that its normal points along `out`.
+fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
+    let q = |i: u32| verts[i as usize].as_array();
+    let (a, b, c) = (q(t[0]), q(t[1]), q(t[2]));
+    let (u, v) = (
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+    );
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    if n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0.0 {
+        t
+    } else {
+        [t[0], t[2], t[1]]
+    }
+}
+
+/// A backend's arrangement holds each operand's closed shell: every edge of
+/// an operand's triangles is used once in each direction.
+fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
+    for id in [LaInputId(0), LaInputId(1)] {
+        let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        for (t, s) in mesh.tris.iter().zip(surface) {
+            if !s.contains(&id) {
+                continue;
+            }
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+            }
+        }
+        let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
+        assert!(
+            open.is_empty(),
+            "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+    }
 }
 
 fn run_subtract() -> BRep {
@@ -553,7 +672,7 @@ fn cavity_wall_faces(r: &BRep) -> Vec<BRepFace> {
 
 // =========================================================================
 // MANDATORY self-check — the authoritative fixture-validity gate. Builds the
-// SIMULATED boolean output (keep-all + flip label-1) directly, NO boolean()
+// SIMULATED boolean output (Subtract keep-set + flip label-1) directly, NO boolean()
 // call, and asserts the mock is a valid genus-0 closed shell: watertight, χ=2,
 // outward-oriented. If this fails the whole RED test is meaningless, so the mock
 // windings (especially the hemisphere bands) are iterated until it passes.
