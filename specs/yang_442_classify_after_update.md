@@ -522,34 +522,45 @@ side covers four times, "with no A/B split left to read".
 
 **The order flipped.** At entry the mesh is the whole arrangement: 482
 triangles, 113 edges used more than twice, because every intersection edge
-there carries two triangles of each operand. A tangent line's edges have
-the signature of any crossing; only the keep tells them apart. The built
-code therefore records the tangential vertices at entry and splits after
-the keep. Between the two, Stage 4's same-point merge and sweep run with no
-sheets to respect, and they do what §0a.3 measured: after them the mesh has
-three edges that ONE operand covers four times and the other not at all —
-`(1,9)` the bottom diameter (4 × B's side), `(24,36)` the top one, `(9,36)`
-A's side on B's cap plane. The per-operand gate refuses B's shell (χ = 3,
-edge `(1,7)`) at natural density and the first two rungs, naming B's side
-alone. At the third rung the gate passes, the post-keep split certifies
-what it finds, and the emitted body has three render edges used four times
-that the B-Rep does not back: WRONG at the harness.
+there carries two triangles of each operand. A tangent line's edges are
+told from a crossing's by the side labels — across a crossing each
+operand's `inside` flips, across a tangent line it does not
+(`detect_arrangement_tangential_contact_verts`) — but whether the RESULT is
+pinched there depends on the op: all four triangles are kept by `A − B`
+here, and only A's two by `A ∪ B`. The built code therefore records the
+line's vertices at entry and splits after the keep.
+
+Between the two the line is lost. Both of an operand's triangles on a
+tangent-line edge carry one label, so on the whole arrangement the line is
+INTERIOR to a patch of each operand, where today's entry split makes it the
+boundary between an A patch and a B patch of each sheet. Stage 4's
+same-point merge and the §4.4.1 rebuild treat its points as patch interior
+and remove them: after them the mesh has three edges that ONE operand
+covers four times and the other not at all — `(1,9)` the bottom diameter
+(4 × B's side), `(24,36)` the top one, `(9,36)` A's side on B's cap plane —
+which is what §0a.3 measured for a late split. The per-operand gate refuses
+B's shell (χ = 3, edge `(1,7)`) at natural density and the first two rungs,
+naming B's side alone. At the third rung the gate passes, the post-keep
+split certifies what it finds, and the emitted body has three render edges
+used four times that the B-Rep does not back: WRONG at the harness.
 
 **What it needs.** The sheets have to exist before the same-point merge,
-and a sheet is a pairing of kept triangles, so it is known only with the
-op. Two ways:
+and a sheet is a pairing of triangles the op keeps. Two ways:
 
-1. *Split at entry on the kept view.* Read the keep from the side labels at
-   Stage-4 entry (`keep_for_op_with_membrane`, the winding as the op will
-   leave it), run today's certificate and split on the kept triangles only,
-   and leave the dropped triangles at a line vertex on the copy they share
-   an edge with. The merges then have `pinch_sheets` as today. Stage 4
-   reads the op at this one place.
-2. *Carry the pairing and split after the keep.* Record at entry, per
-   tangent-line edge, which kept triangles pair; forbid the merge and the
-   sweep to join the line's points across the record; split after the keep
-   from the record. Stage 4 stays blind to the op, at the cost of a second
-   protection mechanism through every collapse.
+1. *Split at entry where the op keeps the line's four triangles.* Read the
+   keep and the result's winding from the side labels at Stage-4 entry
+   (`TriangleSideLabelMap::keep_set`), and run today's certificate and
+   split on the lines the detector names and the op keeps whole; a dropped
+   triangle at a line vertex goes with the copy it shares an edge with. The
+   merges then have `pinch_sheets` as today, and an op that does not pinch
+   the result there (`A ∪ B` above) leaves the line patch-interior, as it
+   is. Stage 4 reads the op at this one place.
+2. *Split at entry from the labels alone, weld back after the keep.* Pair
+   the sheets by the `inside` flags for every op, and after the keep weld
+   the copies of a line whose partner sheet the op dropped. Stage 4 stays
+   blind to the op; the cost is a cut through an operand's face that the
+   result does not have, carried through every relocation and rebuild and
+   closed afterwards by position.
 
 Either way the per-operand gate must read the copies of a pinch vertex as
 one point, or an operand's own shell is cut along the line.
@@ -558,7 +569,8 @@ The paper has no line pinch (its curves are regular, `:561-562`; its
 tangent case is a point, §4.3.3), so which of the two is built is this
 kernel's choice under the owner's ruling. It is put to the owner, with (1)
 recommended: it reuses the certificate, the split and the merge protection
-today's order has, and reads the op where the ruling's "sheet" is defined.
+today's order has, makes no cut the result lacks, and reads the op where
+the ruling's "sheet" is defined.
 
 A body the kernel's own gate passes and the harness finds wrong is a silent
 WRONG for as long as it stands. It is reached only with the constant on.
