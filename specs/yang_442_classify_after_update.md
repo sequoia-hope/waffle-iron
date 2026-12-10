@@ -356,9 +356,8 @@ through on the kept side.
 arrangement (read, §6.4: the sheets must exist before the same-point
 merge). (3) ~~The owner's word on F0055's dip~~ — given 2026-12-09:
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
-before. (4) ~~The mock arrangements of `yr8`–`yr23`~~ — completed to the
-whole arrangement, §6.6, but for the θ = α parabola and hyperbola mocks,
-which are rebuilt. (5) ~~The two unread native tests~~ — read, §6.5: one
+before. (4) ~~The mock arrangements of `yr8`–`yr23`~~ — the whole
+arrangement, labelled truthfully, §6.6. (5) ~~The two unread native tests~~ — read, §6.5: one
 answered, one a pin to restate when the flip lands. Until then the constant
 stays `false` and the production path is unchanged.
 
@@ -654,17 +653,31 @@ mock). `yr18_attribution`'s provenance mock is the boundary of
 `cylinder − box`; it runs that op, with the box-top disc in the box's own
 winding (the pipeline flips it). Calls on the native backend are unchanged.
 
-**Rebuilt, not relabelled: the θ = α parabola and the hyperbola mocks**
-(`yr21_cone_ellipse` oracle6, `yr21_adversary`'s and `yr22_adversary`'s
-parabola tests, `yr22_cone_parabola`, `yr23_cone_hyperbola`,
-`yr23_adversary`'s two). Each keeps a fan of the cone over a short arc of
-the conic and closes it with a chord. The plane meets the cone along the
-whole arc out to the cone's base rim, so the rest of the cone crosses the
-plane uncut, and no boolean of the two operands keeps that set. The fixture
-needs the whole arc and the plane's cut through the base disc. Until then
-they stay kept-only; with the order flipped they are 13 of the 15 failures.
-The other two are expected: the pin that the constant is off, and
-`m8_disc_coplanar`'s loud subtract (§6.5).
+**Rebuilt: the θ = α parabola and the hyperbola mocks** (`yr21_cone_ellipse`
+oracle6, `yr21_adversary`'s and `yr22_adversary`'s parabola tests,
+`yr22_cone_parabola`, `yr23_cone_hyperbola`, `yr23_adversary`'s two). Each
+kept a fan of the cone over a short arc of the conic closed by a chord, but
+the plane meets the cone along the whole arc out to the base rim, so the
+rest of the cone crossed the plane uncut and no boolean of the two operands
+kept that set. Each now cuts the cone along the whole arc (the original arc
+vertices, off-curve offsets included, unchanged; the extension sampled by
+the same rule), cuts the base disc by the segment joining the arc's ends,
+and splits the box face into the region inside the cone and the rest. The
+hyperbola mocks are `cone ∩ box` (the box contains the apex) and run
+`Intersect`; the parabola mocks are `cone − box` and run `Subtract`, the
+box triangles in the box's own winding.
+
+The arc's two ends are now corners where three faces meet, and the result
+carries them as B-Rep vertices. Three round-trip tests required every end
+of every conic edge to be a point of the curve (`yr23_cone_hyperbola`
+oracle3, `yr22_cone_parabola` oracle3, `yr22_adversary` P2) — a premise of
+the closing chord. Each accepts a vertex end only where it also ends an
+output edge that is not the conic; every other end keeps the curve-point
+round trip, and at least one relocated curve point is still required.
+
+With the order flipped the yang-rs suite fails 2 (was 87): the pin that
+the constant is off, and `m8_disc_coplanar`'s loud subtract (§6.5). Both
+change in the commit that flips the constant.
 
 Today's order: yang-rs 1,570 passed, 0 failed.
 

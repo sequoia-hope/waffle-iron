@@ -1300,7 +1300,7 @@ fn oracle6_parabola_section_succeeds() {
     let para_box = oblique_halfspace_box_for(parabola_plane_surface());
     let cone_brep = oblique_cone();
     let mock = LabelMock { arrangement: arr };
-    let r = boolean(&cone_brep, &para_box, BoolOp::Union, &mock);
+    let r = boolean(&cone_brep, &para_box, BoolOp::Subtract, &mock);
 
     // PR-YR22: the θ=α parabola section now SUCCEEDS. It must NOT be the old
     // out-of-scope STOP (LocalRefinementRequired); it must return Ok and carry a
@@ -1465,99 +1465,54 @@ fn oblique_halfspace_box_framed(
     BRep::new(verts, edges, faces).expect("oblique_halfspace_box_framed: BRep::new failed")
 }
 
-/// Build a closed cone-cap mock whose seam ring is on cone ∩ parabola-plane,
-/// sampled only over the azimuth subrange where generators actually pierce the
-/// plane (n·g > 0), closed apex-fan + plane cap. Used ONLY by the loud-STOP
-/// oracle (its closure validity is not asserted — only the loud STOP is).
-fn build_parabola_cap_arrangement() -> LabeledArrangement {
+/// One point of the parabola arc: the +nappe generator at azimuth `phi`
+/// pierced by the θ=α plane (exactly on cone ∩ plane).
+fn parabola_pierce_point(phi: f64) -> [f64; 3] {
     let (e1, e2) = azim_basis();
     let ax = unit(CONE_AXIS);
     let cosa = cone_half_angle().cos();
     let sina = cone_half_angle().sin();
     let n = parabola_plane_normal();
     let d = parabola_plane_d();
-    // Sample only azimuths where the +nappe generator pierces the plane with a
-    // bounded positive s (n·g away from 0 and the same sign as the parallel side).
-    let mut ring: Vec<[f64; 3]> = Vec::new();
-    let n_samp = 24usize;
-    for k in 0..n_samp {
-        // PR-YR22: restrict to a NARROW 40° arc centered on the φ=180° parabola
-        // VERTEX, on the piercing side away from the φ=0 parallel-generator
-        // azimuth. The narrow arc keeps the single wrap (apex-fan) triangle's
-        // cone-attribution residual (chord sagitta) well inside the cone band
-        // (≈0.021 < band 0.057), so Stage-6 attribution now SUCCEEDS and the
-        // pipeline reaches the SSI parabola selection the YR22 GREEN change wires.
-        // (The pre-YR22 LOUD-STOP contract used a wide 270° arc whose wrap chord
-        // failed attribution; for a SUCCESS contract the seam must be attributable.)
-        let phi = std::f64::consts::PI * (160.0 / 180.0)
-            + std::f64::consts::PI * (40.0 / 180.0) * (k as f64) / ((n_samp - 1) as f64);
-        let rhat = add(scale(e1, phi.cos()), scale(e2, phi.sin()));
-        let g = add(scale(ax, cosa), scale(rhat, sina)); // +nappe generator
-        let n_dot_g = dot(n, g);
-        if n_dot_g.abs() < 1e-3 {
-            continue; // near-parallel: skip (unbounded)
-        }
-        let s = -(dot(n, CONE_APEX) + d) / n_dot_g;
-        if !(s.is_finite() && s > 0.1 && s < 6.0) {
-            continue;
-        }
-        let pt = add(CONE_APEX, scale(g, s));
-        ring.push(pt);
-    }
-    // close with apex fan + a cap centroid on the plane.
-    let mut cap_c = [0.0; 3];
-    for v in &ring {
-        cap_c = add(cap_c, *v);
-    }
-    cap_c = scale(cap_c, 1.0 / ring.len() as f64);
+    let rhat = add(scale(e1, phi.cos()), scale(e2, phi.sin()));
+    let g = add(scale(ax, cosa), scale(rhat, sina)); // +nappe generator
+    let n_dot_g = dot(n, g);
+    let s = -(dot(n, CONE_APEX) + d) / n_dot_g;
+    assert!(
+        n_dot_g.abs() >= 1e-3 && s.is_finite() && s > 0.1 && s < 6.0,
+        "parabola arc: the generator at φ={phi} must pierce the plane at a bounded s (s={s})"
+    );
+    add(CONE_APEX, scale(g, s))
+}
 
-    let mut verts: Vec<Point3> = Vec::new();
-    let apex_id = verts.len() as u32;
-    verts.push(p(CONE_APEX[0], CONE_APEX[1], CONE_APEX[2]));
-    let rim_base = verts.len() as u32;
-    for v in &ring {
-        verts.push(p(v[0], v[1], v[2]));
-    }
-    let cap_id = verts.len() as u32;
-    verts.push(p(cap_c[0], cap_c[1], cap_c[2]));
-
-    let m = ring.len();
-    let mut tris: Vec<[u32; 3]> = Vec::new();
-    let mut surface: Vec<Vec<LaInputId>> = Vec::new();
-    // Treat the sampled arc as a CLOSED ring (wrap k+1 mod m). Every fan triangle
-    // (apex → ring[k+1] → ring[k]) sits on the cone; every cap triangle
-    // (cap_c → ring[k] → ring[k+1]) sits on the parabola plane — so all triangles
-    // attribute cleanly (cone band / plane TAU_WORK) and the (cone, plane) seam
-    // edge reaches `build_intersection_curves`, where ssi-rs returns a Parabola →
-    // `AmbiguousCurve`. The wrap edge bridges the two arc ends (a long chord); it
-    // is geometrically crude but its only role is to make the seam a closed cycle
-    // so attribution succeeds — the loud STOP fires in `compute_phase_a` (SSI
-    // selection) before any geometric gate scrutinizes the wrap.
-    let rim = |k: usize| rim_base + (k % m) as u32;
-    for k in 0..m {
-        tris.push([apex_id, rim(k + 1), rim(k)]);
-        surface.push(vec![LaInputId(0)]);
-        tris.push([cap_id, rim(k), rim(k + 1)]);
-        surface.push(vec![LaInputId(1)]);
-    }
-
-    // Kept triangles alone: the apex lies on the +n̂ side of the θ=α plane, so
-    // the cap closing the apex-side wedge is wound −n̂ — INTO the box, not in
-    // the box's own outward winding — and no closed shell of the box carries it.
-    let nt = tris.len();
-    let mesh = Mesh::new(verts, tris);
-    let inside = vec![vec![false, false]; nt];
-    let patch = vec![0u32; nt];
-    LabeledArrangement {
-        mesh,
-        surface,
-        inside,
-        patch,
-        source: Vec::new(),
-        intersection_edges: Default::default(),
-        lpi_through_vertex: Vec::new(),
-        num_inputs: 2,
-    }
+/// The whole arrangement of the cone and the box `oblique_halfspace_box_for(
+/// parabola_plane_surface())`, cut along the parabola from base rim to base
+/// rim and along the base-disc segment between its ends. The parabola is
+/// sampled at φ = 160° + k·40°/23 (k = 0..23: the 40° arc centered on the
+/// φ=180° parabola VERTEX the fixture was first built on, positions
+/// unchanged; the rest at the same spacing), its ends on the base rim
+/// (φ ≈ ±60° here, where the generator pierces the plane at z = 4). The
+/// apex lies on the +n̂ side of the θ=α plane, OUTSIDE the box, so the kept
+/// set is the boundary of `cone − box` (the cone's apex side, the base
+/// disc's apex side of the segment, and the parabola region of the box's top
+/// face inside the cone, in the box's own +n̂ winding — the pipeline flips it):
+/// oracle6 runs `Subtract`.
+fn build_parabola_cap_arrangement() -> LabeledArrangement {
+    let n = parabola_plane_normal();
+    let corner = rim_corner_cos(n, parabola_plane_d(), 0.0).acos();
+    let pi = std::f64::consts::PI;
+    let phis = arc_phis(
+        |k| pi * (160.0 / 180.0) + pi * (40.0 / 180.0) * (k as f64) / (23.0_f64),
+        corner,
+        2.0 * pi - corner,
+    );
+    let arc: Vec<[f64; 3]> = phis.iter().map(|&phi| parabola_pierce_point(phi)).collect();
+    let center = sub(
+        [0.0, 0.0, 2.0],
+        scale(n, dot(n, [0.0, 0.0, 2.0]) + parabola_plane_d()),
+    );
+    let corners = halfspace_box_corners(center, 12.0, 12.0, plane_frame_for(n));
+    cone_box_arrangement(&arc, &phis, n, &corners, false)
 }
 
 // =========================================================================
@@ -1636,7 +1591,8 @@ fn oracle8_e2e_oblique_cone_union_box_on_ellipse() {
 // `Intersect`. The rest of each operand lies outside the other. (Until
 // 2026-12-09 the kept triangles were fed as a Union, labelled outside both,
 // and the rest carried the labels that dropped it under Union — an
-// arrangement no backend returns.)
+// arrangement no backend returns.) The θ=α parabola and hyperbola mocks are
+// built whole by `cone_box_arrangement` below.
 // =========================================================================
 
 /// `t` wound so that its normal points along `out`.
@@ -1651,10 +1607,12 @@ fn wound_to(verts: &[Point3], t: [u32; 3], out: [f64; 3]) -> [u32; 3] {
 }
 
 /// A backend's arrangement holds each operand's closed shell: every edge of
-/// an operand's triangles is used once in each direction.
+/// an operand's triangles is used once in each direction, and by no more than
+/// two of its triangles.
 fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
     for id in [LaInputId(0), LaInputId(1)] {
         let mut directed: HashMap<(u32, u32), i32> = HashMap::new();
+        let mut uses: HashMap<(u32, u32), usize> = HashMap::new();
         for (t, s) in mesh.tris.iter().zip(surface) {
             if !s.contains(&id) {
                 continue;
@@ -1662,12 +1620,18 @@ fn assert_operand_shells_closed(mesh: &Mesh, surface: &[Vec<LaInputId>]) {
             for k in 0..3 {
                 let (a, b) = (t[k], t[(k + 1) % 3]);
                 *directed.entry((a.min(b), a.max(b))).or_default() += if a < b { 1 } else { -1 };
+                *uses.entry((a.min(b), a.max(b))).or_default() += 1;
             }
         }
         let open: Vec<_> = directed.iter().filter(|(_, &c)| c != 0).collect();
         assert!(
             open.is_empty(),
             "mock arrangement: operand {id:?} shell is not closed: {open:?}"
+        );
+        let over: Vec<_> = uses.iter().filter(|(_, &c)| c > 2).collect();
+        assert!(
+            over.is_empty(),
+            "mock arrangement: operand {id:?} shell uses an edge more than twice: {over:?}"
         );
     }
 }
@@ -1980,3 +1944,255 @@ const HALFSPACE_BOX_FACES: [[u32; 4]; 6] = [
     [2, 3, 7, 6],
     [3, 0, 4, 7],
 ];
+
+// =========================================================================
+// THE WHOLE ARRANGEMENT of the cone and the cutting box, as a backend returns
+// it: both operands' closed shells, subdivided along their intersection, each
+// triangle in its OWN operand's outward winding, labelled by where it lies
+// (`inside[0]` = inside the cone A, `inside[1]` = inside the box B); the
+// pipeline picks the op's triangles itself (Yang §4.4.2).
+//
+// The box's top face is the cutting plane and the box holds the cone's whole
+// cross-section on its −n̂ side, so the box meets the cone only along the
+// plane: along the conic ARC from base rim to base rim, and along the straight
+// SEGMENT where the plane cuts the cone's base disc (a plane ∩ plane line)
+// between the two arc ends. That closed loop cuts
+//   - the cone lateral into the APEX side (apex → arc, and apex → base rim
+//     over the azimuths the arc does not span) and the STRIP between the arc
+//     and the base rim;
+//   - the base disc into its two sides of the segment;
+//   - the box's top face into the conic REGION inside the cone (bounded by
+//     the arc and the segment) and the rest of the face.
+// The other five box faces lie wholly outside the cone.
+// =========================================================================
+
+/// The azimuth cosine at which the ring rule (radial offset `delta`, on the
+/// cutting plane `n·x + d = 0`) reaches the base plane `s = CONE_HEIGHT`:
+/// there `n·r̂ = −(d + H·n·â)/(H·tanα + delta)`, and `n·r̂ = cosφ·(n·e1)`
+/// (`n·e2 = 0`).
+fn rim_corner_cos(n: [f64; 3], d: f64, delta: f64) -> f64 {
+    let (e1, e2) = azim_basis();
+    assert!(
+        dot(n, e2).abs() < 1e-12,
+        "the cutting plane must contain e2"
+    );
+    let h = CONE_HEIGHT;
+    let tana = cone_half_angle().tan();
+    -(d + h * dot(n, unit(CONE_AXIS))) / ((h * tana + delta) * dot(n, e1))
+}
+
+/// The arc's azimuths: the fixture's samples `at(k)` (`k` over the original
+/// arc's indices, every other integer `k` its extension at the same spacing)
+/// strictly between the two rim corners `(phi_a, phi_b)`, with the corners
+/// themselves as the arc's ends.
+fn arc_phis(at: impl Fn(i64) -> f64, phi_a: f64, phi_b: f64) -> Vec<f64> {
+    let step = at(1) - at(0);
+    let mut k = 0i64;
+    while at(k - 1) > phi_a + 0.25 * step {
+        k -= 1;
+    }
+    let mut phis = vec![phi_a];
+    while at(k) < phi_b - 0.25 * step {
+        phis.push(at(k));
+        k += 1;
+    }
+    phis.push(phi_b);
+    phis
+}
+
+/// The cone lateral's analytic outward normal at `x`.
+fn cone_out(x: [f64; 3]) -> [f64; 3] {
+    let ax = unit(CONE_AXIS);
+    let w = sub(x, CONE_APEX);
+    let radial = unit(sub(w, scale(ax, dot(w, ax))));
+    sub(radial, scale(ax, cone_half_angle().tan()))
+}
+
+fn mid(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    scale(add(a, b), 0.5)
+}
+
+/// The whole arrangement of the cone (`cone_brep(CONE_APEX, CONE_AXIS,
+/// cone_half_angle(), CONE_HEIGHT)`) and the cutting box (`box_corners`, top
+/// face on the plane with outward `plane_n`), cut along the conic `arc` (at
+/// azimuths `phis`, ends on the base rim) and the base-disc segment between
+/// its ends. `apex_in_box`: the cone's apex side lies inside the box (else
+/// the strip side does).
+fn cone_box_arrangement(
+    arc: &[[f64; 3]],
+    phis: &[f64],
+    plane_n: [f64; 3],
+    box_corners: &[[f64; 3]; 8],
+    apex_in_box: bool,
+) -> LabeledArrangement {
+    let ax = unit(CONE_AXIS);
+    let (e1, e2) = azim_basis();
+    let radius = CONE_HEIGHT * cone_half_angle().tan();
+    let base_c = add(CONE_APEX, scale(ax, CONE_HEIGHT));
+    let rim_at = |phi: f64| {
+        add(
+            base_c,
+            scale(add(scale(e1, phi.cos()), scale(e2, phi.sin())), radius),
+        )
+    };
+    let push = |verts: &mut Vec<Point3>, x: [f64; 3]| {
+        verts.push(p(x[0], x[1], x[2]));
+        (verts.len() - 1) as u32
+    };
+    let n = arc.len();
+    let mut verts: Vec<Point3> = Vec::new();
+    let apex = push(&mut verts, CONE_APEX);
+    let arc_ids: Vec<u32> = arc.iter().map(|&x| push(&mut verts, x)).collect();
+    // The base rim under each interior arc vertex (the strip's far side).
+    let rim_s: Vec<u32> = phis[1..n - 1]
+        .iter()
+        .map(|&phi| push(&mut verts, rim_at(phi)))
+        .collect();
+    // The base rim the long way round, from one arc end to the other.
+    let step = (phis[n - 2] - phis[1]) / ((n - 3) as f64);
+    let gap = 2.0 * std::f64::consts::PI - (phis[n - 1] - phis[0]);
+    let m = ((gap / step).ceil() as usize).max(2);
+    let rim_c: Vec<u32> = (1..m)
+        .map(|j| {
+            push(
+                &mut verts,
+                rim_at(phis[n - 1] + gap * (j as f64) / (m as f64)),
+            )
+        })
+        .collect();
+    let seg_mid = mid(arc[0], arc[n - 1]);
+    let disc_c = push(&mut verts, mid(rim_at(phis[n - 1] + 0.5 * gap), seg_mid));
+    let disc_s = push(
+        &mut verts,
+        mid(rim_at(0.5 * (phis[0] + phis[n - 1])), seg_mid),
+    );
+
+    let centroid = |verts: &[Point3], t: [u32; 3]| {
+        scale(
+            t.iter()
+                .fold([0.0; 3], |a, &i| add(a, verts[i as usize].as_array())),
+            1.0 / 3.0,
+        )
+    };
+    // (triangle, outward, operand, inside the other operand)
+    let mut all: Vec<([u32; 3], [f64; 3], u32, bool)> = Vec::new();
+    // Cone lateral, apex side: apex → arc, then apex → base rim the long way.
+    let fan: Vec<u32> = arc_ids.iter().chain(&rim_c).copied().collect();
+    for j in 0..fan.len() {
+        let t = [apex, fan[j], fan[(j + 1) % fan.len()]];
+        all.push((t, cone_out(centroid(&verts, t)), 0, apex_in_box));
+    }
+    // Cone lateral, the strip between the arc and the base rim.
+    let far = |k: usize| {
+        if k == 0 || k == n - 1 {
+            arc_ids[k]
+        } else {
+            rim_s[k - 1]
+        }
+    };
+    for k in 0..n - 1 {
+        let (a0, a1, r0, r1) = (arc_ids[k], arc_ids[k + 1], far(k), far(k + 1));
+        for t in [[a0, a1, r1], [a0, r1, r0]] {
+            if t[0] != t[1] && t[1] != t[2] && t[2] != t[0] {
+                all.push((t, cone_out(centroid(&verts, t)), 0, !apex_in_box));
+            }
+        }
+    }
+    // Base disc, the apex side's half (under the long-way rim) and the strip's.
+    let half_c: Vec<u32> = std::iter::once(arc_ids[n - 1])
+        .chain(rim_c.iter().copied())
+        .chain(std::iter::once(arc_ids[0]))
+        .collect();
+    let half_s: Vec<u32> = std::iter::once(arc_ids[0])
+        .chain(rim_s.iter().copied())
+        .chain(std::iter::once(arc_ids[n - 1]))
+        .collect();
+    for (poly, c, inb) in [
+        (&half_c, disc_c, apex_in_box),
+        (&half_s, disc_s, !apex_in_box),
+    ] {
+        for j in 0..poly.len() {
+            all.push(([c, poly[j], poly[(j + 1) % poly.len()]], ax, 0, inb));
+        }
+    }
+    // The box's top face: the conic region inside the cone (bounded by the
+    // arc and the segment) and the rest of the face; the other five faces.
+    for t in ear_clip(&verts, &arc_ids, plane_n) {
+        all.push((t, plane_n, 1, true));
+    }
+    let hole_c = mid(arc[n / 2], seg_mid);
+    for (t, out) in box_rest(
+        &mut verts,
+        box_corners,
+        &HALFSPACE_BOX_FACES,
+        &[(0, &arc_ids, hole_c)],
+    ) {
+        all.push((t, out, 1, false));
+    }
+
+    let mut tris = Vec::with_capacity(all.len());
+    let mut surface = Vec::with_capacity(all.len());
+    let mut inside = Vec::with_capacity(all.len());
+    for (t, out, id, in_other) in all {
+        tris.push(wound_to(&verts, t, out));
+        surface.push(vec![LaInputId(id)]);
+        let mut lab = vec![false, false];
+        lab[1 - id as usize] = in_other;
+        inside.push(lab);
+    }
+    let nt = tris.len();
+    let mesh = Mesh::new(verts, tris);
+    assert_operand_shells_closed(&mesh, &surface);
+    LabeledArrangement {
+        mesh,
+        surface,
+        inside,
+        patch: vec![0u32; nt],
+        source: Vec::new(),
+        intersection_edges: Default::default(),
+        lpi_through_vertex: Vec::new(),
+        num_inputs: 2,
+    }
+}
+
+/// Ear-clip the simple polygon `poly` lying in the plane with normal `normal`;
+/// triangles wound counter-clockwise about `normal`.
+fn ear_clip(verts: &[Point3], poly: &[u32], normal: [f64; 3]) -> Vec<[u32; 3]> {
+    let (u, v) = plane_basis(normal);
+    let xy = |i: u32| {
+        let w = verts[i as usize].as_array();
+        [dot(w, u), dot(w, v)]
+    };
+    let orient = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    let mut poly = poly.to_vec();
+    let area: f64 = (0..poly.len())
+        .map(|k| orient([0.0, 0.0], xy(poly[k]), xy(poly[(k + 1) % poly.len()])))
+        .sum();
+    if area < 0.0 {
+        poly.reverse();
+    }
+    let mut tris = Vec::new();
+    while poly.len() > 3 {
+        let n = poly.len();
+        let ear = (0..n).find(|&k| {
+            let (a, b, c) = (poly[(k + n - 1) % n], poly[k], poly[(k + 1) % n]);
+            let (pa, pb, pc) = (xy(a), xy(b), xy(c));
+            orient(pa, pb, pc) > 0.0
+                && poly.iter().all(|&q| {
+                    q == a || q == b || q == c || {
+                        let pq = xy(q);
+                        orient(pa, pb, pq) < 0.0
+                            || orient(pb, pc, pq) < 0.0
+                            || orient(pc, pa, pq) < 0.0
+                    }
+                })
+        });
+        let k = ear.expect("ear_clip: no ear (the polygon is not simple)");
+        tris.push([poly[(k + n - 1) % n], poly[k], poly[(k + 1) % n]]);
+        poly.remove(k);
+    }
+    tris.push([poly[0], poly[1], poly[2]]);
+    tris
+}
