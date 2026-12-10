@@ -505,8 +505,17 @@ The paper's answer to every failure is local refinement and a local
 re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
 `specs/yang_442_classify_after_update.md` (I2), cleanup Phase 1 item 4.
 
-- [ ] **L2:** collect every T1 failure instead of returning at the first
-      fire (N84; about 50 `LocalRefinementRequired` returns).
+- [x] **L2:** collect every T1 failure instead of returning at the first
+      fire (N84; about 50 `LocalRefinementRequired` returns). Done
+      2026-12-10 for the relocation phase: its 16 stops record the vertex
+      and go on, one exit, one C_p span per collected vertex; corpus and
+      sweep identical, 12 sweep builds now name 2–4 regions at once.
+- [ ] **L2b:** the first-fire stops L2 left (N84): curve typing before
+      optimization, the ambiguity and no-skip audits, the chord-band and
+      three-tori stops, §4-I9 and `PhantomIntersectionLoop`. None is a
+      point pair that failed after optimization, so each needs its paper
+      answer read first (most are §4.3 typing, F4's ground), not a
+      record-and-continue.
 - [ ] **L3:** recompute the intersections only in the refined region and
       splice the curve between p_f and p_b (`:659-671`; N62 locality).
 - [ ] **I2:** Case-IV rule-out on the full arrangement: merge across the
@@ -745,3 +754,4 @@ the first known item.
 | 2026-12-09 | F1's flip, the conic mocks rebuilt (N80; spec §6.6). The θ = α parabola and hyperbola mocks cut the cone along the whole arc to its base rim and the base disc by the plane; hyperbola `cone ∩ box`, parabola `cone − box`. Three round-trip tests accept a B-Rep vertex at an arc end only where it ends a non-conic edge too. | yang-rs today 1,570 / 0; flipped (scratch) 1,568 / 2: the constant's pin and `m8_disc_coplanar`, both changed with the flip. |
 | 2026-12-10 | F1's flip, F0060's line pinch built on the owner's option 1 (N80; `specs/yang_442_classify_after_update.md` §6.4). On the whole arrangement the line-pinch split runs at Stage-4 entry where the op keeps all four triangles of the line, the certificate read in the result's winding; a line's ends (on a crossing curve) are left to the point split after the keep. The per-operand gate reads a pinch's copies as one point. After the keep, at recorded line vertices only, a four-triangle edge of one operand pairs by patch: the merge of a line end's twins folds an operand's own tangent ruling. Both needed for F0060. Today's order unchanged: yang-rs 1,571 / 0. Flipped corpus (scratch) **359C / 0W / 10E / 5EE**: the held figure less F0055, the named dip; F0060 CORRECT. Nothing in the code holds the flip; the flip commit restates three pins (the constant's, `m8_disc_coplanar`'s, the new F0060 pin's classify-first half). |
 | 2026-12-10 | **F1 complete: the flip** (N80 RESOLVED; matrix 4.4-17 ORDER → FAITHFUL; `specs/yang_442_classify_after_update.md` §6.7). `boolean::CLASSIFY_AFTER_UPDATE` = `true`: the whole arrangement goes through Stage 4 and the §4.4.1 update of both meshes, and the op's triangles are kept after it (`:574-578`). Pins restated: the constant's, F0060's classify-first half, `m8_disc_coplanar`'s subtract (now `disc_disc_crossing_subtract_leaves_b_unchanged`). Corpus **359C / 0W / 10E / 5EE / 0T** — the held figure less F0055, the dip the owner took with the flip (gate 3.7). Rewrite tier pass; always-on harness 689 / 0; sweep 1,385 OK / 102 ERR / 9 DIFF for 1,386 / 104 / 6: P0055 m2 and R0046 m3 ERR → OK, F0055 the dip, C0043 m0 OK → ERR (loud; a dropped disc updated before the keep exhausts the §4.5.2 loop where the coplanar caps meet the tangent wall; F3), F0060 m2 ERR → DIFF (3 bodies for 4, same exact volume; the line split pairs per operand — N74). Scoreboard: ledger debt 74 (36 OPEN + 36 DELEGATED + 2 PROPOSED); matrix not faithful 155 of 194 (6 ORDER). |
+| 2026-12-10 | F3 L2: the relocation phase collects every stop (N84 progress; matrix O-5, 4.5-03 notes; `specs/yang_452_cp_region.md` §4). The 16 stops that ended Stage 4 at one vertex's relocation record it and go on; one exit, one T1 site with its C_p span per vertex; the returned error is still the first. Corpus **359C / 0W / 10E / 5EE / 0T**, every case identical to the flip's run; sweep identical line for line (21 collecting exits, 12 with 2–4 stops); rewrite tier pass; always-on harness 689 / 0. Scoreboard unchanged (debt 74; not faithful 155): N84 stays OPEN for L2b. |

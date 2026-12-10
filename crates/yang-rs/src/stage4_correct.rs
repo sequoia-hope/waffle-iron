@@ -1198,6 +1198,13 @@ pub(crate) fn stage4_relocate_and_correct_ex(
     // it — strictly earlier than the inner snapshot and never later.
     let entry: Option<Vec<[f64; 3]>> =
         census.then(|| mesh.verts.iter().map(Point3::as_array).collect());
+    let mut t1_stops: Vec<u32> = Vec::new();
+    let out_err = |v: u32| -> Result<(Vec<(u32, f64)>, bool), YangError> {
+        Err(YangError::stage4_region_invalid(
+            v,
+            Stage4InvalidReason::LocalRefinementRequired,
+        ))
+    };
     let out = stage4_relocate_and_correct_inner(
         mesh,
         attribution,
@@ -1211,7 +1218,21 @@ pub(crate) fn stage4_relocate_and_correct_ex(
         &pinch_sheets,
         full_arrangement,
         tangential_verts,
+        &mut t1_stops,
     );
+    // L2: a run that collected relocation stops returns the first of them,
+    // whatever a later check returned after it — the error the run returned
+    // when it stopped at the first fire.
+    let out = match (out, t1_stops.first()) {
+        (Err(YangError::Stage4RegionInvalid { vertex, .. }), Some(&v)) if vertex == v => out_err(v),
+        (Err(e), Some(&v)) => {
+            if std::env::var_os("YANG_452_PROBE").is_some() {
+                eprintln!("[t1-collect] later error replaced by the first stop v{v}: {e}");
+            }
+            out_err(v)
+        }
+        (out, _) => out,
+    };
     tri_bounds.assert_lockstep(mesh.tris.len(), "stage4_relocate_and_correct_ex exit");
     // §4.5 trigger T1 (`boolean::failures`, spec `yang_452_refinement_loop.md`
     // §3): a relocation that did not converge in its domain names the faces
@@ -1344,6 +1365,7 @@ fn stage4_relocate_and_correct_inner(
     pinch_sheets: &std::collections::BTreeMap<u32, u32>,
     full_arrangement: bool,
     tangential_verts: &mut std::collections::BTreeSet<u32>,
+    t1_stops: &mut Vec<u32>,
 ) -> Result<(Vec<(u32, f64)>, bool), YangError> {
     use std::collections::{BTreeMap, HashSet};
 
@@ -1406,6 +1428,22 @@ fn stage4_relocate_and_correct_inner(
     let s451_repair = !s451_census;
     let s451_collect = true;
     let mut s45_failures: Vec<(u32, YangError)> = Vec::new();
+    // §4.5 (`:656-659`) "we collect the point pairs that cannot converge"
+    // (L2, ledger N84; spec `yang_452_cp_region.md` §4): a relocation-loop
+    // vertex that cannot be optimized is recorded and the loop goes on to the
+    // next vertex. The stage exits where the OffCurve collection does — no
+    // later pass runs on a mesh with an unrelocated vertex — and returns the
+    // FIRST stop, the error the run returned when it stopped at the first.
+    macro_rules! t1_stop {
+        ($v:expr) => {{
+            t1_stops.push($v);
+            continue;
+        }};
+        ($v:expr, $l:lifetime) => {{
+            t1_stops.push($v);
+            continue $l;
+        }};
+    }
 
     // d_ε relocation budget (a conic edge implies a curved input ⇒ Some).
     let d_eps = match stage4_chord_band(a, b) {
@@ -3247,10 +3285,7 @@ fn stage4_relocate_and_correct_inner(
         let (c_a, n_a, r_a, _) = ca;
         let (c_b, n_b, r_b, _) = cb;
         let Some(j) = coplanar_circle_circle_intersection(c_a, n_a, r_a, c_b, n_b, r_b, p) else {
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         };
         let pa = p.as_array();
         let ja = j.as_array();
@@ -3483,10 +3518,7 @@ fn stage4_relocate_and_correct_inner(
         ];
         let dl = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
         if dl < cad_primitives::MIN_FEATURE_SIZE {
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         }
         let d = [dir[0] / dl, dir[1] / dl, dir[2] / dl];
         // A point on both planes: solve n1·x = −d1, n2·x = −d2 in the span
@@ -3494,10 +3526,7 @@ fn stage4_relocate_and_correct_inner(
         let g = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
         let det = 1.0 - g * g;
         if det.abs() < cad_primitives::MIN_FEATURE_SIZE {
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         }
         let (r1, r2) = (-e_a.plane_d, -e_b.plane_d);
         let alpha = (r1 - g * r2) / det;
@@ -3522,10 +3551,7 @@ fn stage4_relocate_and_correct_inner(
         let cc = rp[0] * rp[0] + rp[1] * rp[1] + rp[2] * rp[2] - e_a.radius * e_a.radius;
         let disc = bb * bb - 4.0 * aa * cc;
         if !(aa > cad_primitives::MIN_FEATURE_SIZE && disc >= 0.0) {
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         }
         let sq = disc.sqrt();
         let pa = p.as_array();
@@ -3975,10 +4001,7 @@ fn stage4_relocate_and_correct_inner(
                             p.as_array()
                         );
                     }
-                    return Err(YangError::stage4_region_invalid(
-                        v,
-                        Stage4InvalidReason::LocalRefinementRequired,
-                    ));
+                    t1_stop!(v);
                 }
             }
         } else {
@@ -4026,10 +4049,7 @@ fn stage4_relocate_and_correct_inner(
         let Some(j) = pp_line_circle_junction(lp, ld, center, normal, radius, p, d_eps) else {
             // Branch 5: the line misses the circle (or no root is on the
             // circle's plane) — not a resolvable junction here.
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         };
         let pa = p.as_array();
         let ja = j.as_array();
@@ -4112,7 +4132,11 @@ fn stage4_relocate_and_correct_inner(
     // audit's job is catching UNRECORDED skips, so recorded vertices are
     // subtracted from the expectation. Gate off: the set is empty and the
     // audit is byte-identical.
-    let s45_failed_set: HashSet<u32> = s45_failures.iter().map(|&(v, _)| v).collect();
+    let s45_failed_set: HashSet<u32> = s45_failures
+        .iter()
+        .map(|&(v, _)| v)
+        .chain(t1_stops.iter().copied())
+        .collect();
     let endpoint_expectation: HashSet<u32> =
         endpoint_set.difference(&s45_failed_set).copied().collect();
     if processed != endpoint_expectation || processed != relocation_keys {
@@ -4184,15 +4208,12 @@ fn stage4_relocate_and_correct_inner(
                     vert_junction.contains_key(&v),
                 );
             }
-            return Err(YangError::stage4_region_invalid(
-                v,
-                Stage4InvalidReason::LocalRefinementRequired,
-            ));
+            t1_stop!(v);
         }
         let p = mesh.verts[v as usize];
-        let proj = relocate_onto_implicit_pair(p, sa, sb).ok_or_else(|| {
-            YangError::stage4_region_invalid(v, Stage4InvalidReason::LocalRefinementRequired)
-        })?;
+        let Some(proj) = relocate_onto_implicit_pair(p, sa, sb) else {
+            t1_stop!(v);
+        };
         crate::param_surface::carried::move_vertex(mesh, vertex_params, v, proj);
         moved.insert(v);
     }
@@ -4312,10 +4333,7 @@ fn stage4_relocate_and_correct_inner(
             // (since 2026-09-12 only the ≠ 3-surface mixes reach here; the
             // 3-surface corner is the triple block's, see `triple_resolved`).
             if endpoint_set.contains(&v) {
-                return Err(YangError::stage4_region_invalid(
-                    v,
-                    Stage4InvalidReason::LocalRefinementRequired,
-                ));
+                t1_stop!(v, 'torus_verts);
             }
             let partners = &vert_partners[&v];
             let p = mesh.verts[v as usize];
@@ -4353,25 +4371,16 @@ fn stage4_relocate_and_correct_inner(
                              t_surf={t_surf:?} partner={s1:?}"
                         );
                     }
-                    let proj = relocate_onto_implicit_pair(p, t_surf, *s1).ok_or_else(|| {
-                        YangError::stage4_region_invalid(
-                            v,
-                            Stage4InvalidReason::LocalRefinementRequired,
-                        )
-                    })?;
+                    let Some(proj) = relocate_onto_implicit_pair(p, t_surf, *s1) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
                     let qa = proj.as_array();
-                    let (_, n0) = surface_value_and_normal(t_surf, qa).ok_or_else(|| {
-                        YangError::stage4_region_invalid(
-                            v,
-                            Stage4InvalidReason::LocalRefinementRequired,
-                        )
-                    })?;
-                    let (_, n1) = surface_value_and_normal(*s1, qa).ok_or_else(|| {
-                        YangError::stage4_region_invalid(
-                            v,
-                            Stage4InvalidReason::LocalRefinementRequired,
-                        )
-                    })?;
+                    let Some((_, n0)) = surface_value_and_normal(t_surf, qa) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
+                    let Some((_, n1)) = surface_value_and_normal(*s1, qa) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
                     (proj, n0, n1, None, None)
                 }
                 [s1, s2] => {
@@ -4413,26 +4422,16 @@ fn stage4_relocate_and_correct_inner(
                              t_surf={t_surf:?} s1={s1:?} s2={s2:?}"
                         );
                     }
-                    let proj =
-                        relocate_onto_implicit_triple(p, t_surf, *s1, *s2).ok_or_else(|| {
-                            YangError::stage4_region_invalid(
-                                v,
-                                Stage4InvalidReason::LocalRefinementRequired,
-                            )
-                        })?;
+                    let Some(proj) = relocate_onto_implicit_triple(p, t_surf, *s1, *s2) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
                     let qa = proj.as_array();
-                    let (_, n0) = surface_value_and_normal(t_surf, qa).ok_or_else(|| {
-                        YangError::stage4_region_invalid(
-                            v,
-                            Stage4InvalidReason::LocalRefinementRequired,
-                        )
-                    })?;
-                    let (_, n1) = surface_value_and_normal(*s1, qa).ok_or_else(|| {
-                        YangError::stage4_region_invalid(
-                            v,
-                            Stage4InvalidReason::LocalRefinementRequired,
-                        )
-                    })?;
+                    let Some((_, n0)) = surface_value_and_normal(t_surf, qa) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
+                    let Some((_, n1)) = surface_value_and_normal(*s1, qa) else {
+                        t1_stop!(v, 'torus_verts);
+                    };
                     // R0070 (2026-09-17): the line-curve arm, same as the
                     // conic triple block ("fix all gates sharing a metric").
                     let line_div = junction_line_divergence([t_surf, *s1, *s2], qa).or_else(|| {
@@ -4461,10 +4460,7 @@ fn stage4_relocate_and_correct_inner(
                              t_surf={t_surf:?} partners={partners:?}"
                         );
                     }
-                    return Err(YangError::stage4_region_invalid(
-                        v,
-                        Stage4InvalidReason::LocalRefinementRequired,
-                    ));
+                    t1_stop!(v, 'torus_verts);
                 }
             };
             // Derived displacement gate: a chord point moves to the exact curve
@@ -4558,6 +4554,41 @@ fn stage4_relocate_and_correct_inner(
     // failures (P10), and every later pass's precondition (a fully-relocated
     // mesh) stays intact because none of them run.
     let mut s451_repaired_any = false;
+    if let Some(&first) = t1_stops.first() {
+        if std::env::var_os("YANG_452_PROBE").is_some() {
+            eprintln!(
+                "[t1-collect] {} relocation stop(s) {:?}, {} OffCurve",
+                t1_stops.len(),
+                t1_stops.iter().take(8).collect::<Vec<_>>(),
+                s45_failures.len()
+            );
+        }
+        let collected: Vec<(u32, YangError)> = t1_stops
+            .iter()
+            .map(|&v| {
+                (
+                    v,
+                    YangError::stage4_region_invalid(
+                        v,
+                        Stage4InvalidReason::LocalRefinementRequired,
+                    ),
+                )
+            })
+            .chain(s45_failures.drain(..))
+            .collect();
+        record_collected_spans(
+            mesh,
+            &attribution.attributions,
+            brep_a,
+            brep_b,
+            &s4_entry_pos,
+            &collected,
+        );
+        return Err(YangError::stage4_region_invalid(
+            first,
+            Stage4InvalidReason::LocalRefinementRequired,
+        ));
+    }
     if !s45_failures.is_empty() {
         if s451_repair {
             // §4.5.1 inc-2b: plan every region READ-ONLY, then apply. Any

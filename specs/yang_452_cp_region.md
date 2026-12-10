@@ -104,6 +104,20 @@ same collection, with the same exit (no later pass runs on a mesh with an
 unrelocated vertex), then L1's walk. Customers: P0015, P0029 (natural
 `RelocationCrossedCarrierVertex` STOPs).
 
+**Built 2026-12-10 for the relocation phase.** `t1_stop!` in
+`stage4_relocate_and_correct_inner` records the vertex in `t1_stops` and
+continues at 16 sites (junction declines, the surface-pair and torus loops'
+endpoint mixes and failed relocations). The exit sits beside the OffCurve
+one: `record_collected_spans` over the stops and the OffCurve failures
+together, then the first stop as the returned error (the error the code
+returned before); the wrapper keeps that error over a later one. The audit
+subtracts the stopped vertices as it subtracts the OffCurve ones. Measured
+against the flip's run: corpus identical case by case, sweep identical line
+for line, 21 collecting exits under the probe (`[t1-collect]`), 12 with 2–4
+stops. Left first-fire (L2b): curve typing before optimization, the
+ambiguity and no-skip audits, the chord-band and three-tori stops, and the
+other stages' sites (ledger N84).
+
 ## 5. L3 — local recompute and splice
 
 Deferred until a customer needs it. Outside the region the meshes are

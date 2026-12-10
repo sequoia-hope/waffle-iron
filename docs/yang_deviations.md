@@ -183,7 +183,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N81 | OPEN (2026-10-16, matrix O-2; 2026-11-26: the §4.3.3 removal censused — made ahead of the §4.5.3 sweep, by the same-point class merge (N55) and N47 weld behind it, and no longer by the sub-τ collapse; the sweep takes a third of the Fig. 11(b) pairs; since 2026-11-28 the same-point classes are merged right after the relocation, so §4.3.3's removal is made ahead of §4.5.3 for 334 of 367 corpus merges (the junction-twin collapse is deleted, N121; the moved × minted weld is deleted too, its pairs — points at one position on one intersection loop that no mesh edge joins — being classes now, N55; and the weld's call after the sweep is deleted, N47 RESOLVED — points 1e-9 to 1e-7 apart are removed by the sub-resolution collapse alone, N56; the beyond-corner collapse is deleted, N112 RESOLVED; since 2026-11-29 the removal at the model tolerance is made in Stage 4 right after the class merge, ahead of the sweep and the update, N56 — so between the relocation and the §4.5.3 sweep run §4.3.3's two removals and nothing else; since 2026-11-30 the §4.3.4 refinement is made in Stage 4 ahead of the update, as a split of every mesh edge on a circle or an ellipse with no limit on its points, `stage4_correct/refine.rs` — the construct pass's own refinement, left with no conic to refine, is deleted, spec §8.23; a parabola, hyperbola or degree-4 edge is not refined; one sweep line lost, C0056 motion 0, to the render tessellation of a tangent contact, spec §8.22); since 2026-11-28 the §4.5.3 sweep walks each curve as a chain of patch-boundary edges and no patch's boundary loop — a patch folded by a reversal no longer stops the correction — and takes the paper's angle band at every site on one planar conic, walking each chain of intersection edges the way its tangent `n_A × n_B` points (N29); 2026-10-28/30: Stage-5 `decimate_intersection_runs` deleted and re-sited to §4.4.1 `stage4_chain_decimate::decimate_patch_chains_441` with forward §4.3.4 endpoint subdivision, operand-anchored closed loops, `DecimateStats` census + loud `ChainDecimateError`, and `N105` class-(b) elision (the `Surface::Sphere` skip retired 2026-11-20: the whole-patch rebuild runs on the parameter-domain chart of every surface, N122); `stage5_seam_merge` conic runs are cut with no rule that reads a vertex index — open and operand-anchored closed runs since 2026-10-28, a closed circle with no operand vertex since 2026-12-05 (its first point by position); pre-CDT 2D relabelling and construct/fold-merge consolidation remain) | Within Stage 4 the §4.3 removals and the Case-IV rule-out run after §4.5.3 and §4.4.1; §4.4.1 runs in three places |
 | N82 | OPEN (2026-10-16, matrix O-3; 2026-10-27 F4 Step 2b: `cyl_cyl_tangent_points` closed form retired in favor of §4.3 Newton `discover_operand_pair_tangent_points_newton`, Stage-1 ruling splice remains under F2; 2026-11-28: a mint carries no plane data to Stage 4 — the collapse that read it is deleted, N112 — and reaches it as one of a set of positions; 2026-12-05: each producer measured off alone — each has one corpus customer, `F0059` / `P0029` / `C0043`, and two change moved builds quietly) | Exact junction vertices are minted at Stage 1 (rim-junction insertion, P3a, tangent ruling splice), before the arrangement |
 | N83 | OPEN (2026-10-16, matrix O-4; amended 2026-11-22) | §4.5.4 detection reads the EMITTED B-Rep, not the updated mesh; T3b/T3c skip cone, sphere, torus and axis-wrapping loops. Since 2026-11-22 T3c also reads a loop that folds back over itself along one curve (`output_loop_spurs`), on every face type |
-| N84 | OPEN (2026-10-16, matrix O-5) | Failure collection stops at the first fire (~50 `LocalRefinementRequired` returns end Stage 4) |
+| N84 | OPEN (2026-10-16, matrix O-5; relocation phase collects since 2026-12-10) | Failure collection stops at the first fire: the 16 relocation stops now collect (F3 L2); the curve-typing, audit and later-stage stops still end Stage 4 |
 | N85 | OPEN (2026-10-16, matrix U-1; 2026-10-27: Step-1 census landed + Step-3 switch measured at `356C / 0W / 13E / 5EE / 0T`, stopped & reverted on 4 `SUPPORTED_CORRECT → ERROR` regressions `F0084, P0007, P0046, R0032` gated on F2/F3 + Stage-4 readback lockstep; spec `yang_41_deps_from_bbox.md`) | d_ε is scaled per operand by its circle-rim AABB, not the B-Rep model's AABB (`:391-395`) |
 | N86 | OPEN (2026-10-16, matrix U-2; measured 2026-12-05: acts in 24 corpus cases) | Stage 0 carries its own Fig-11 mesh-updating subsystem (`stage0/reloc.rs`, ~2.4k production lines) |
 | N87 | **RESOLVED 2026-11-13** (both transits deleted; an out-of-domain boundary or corner junction is detected and answered by the §4.5.2 loop) | The crease and corner transits applied §4.5.1 to the boundary / corner points the paper sends to §4.5.2 (`:635-657`) |
@@ -8053,8 +8053,36 @@ and the §4-I9 STOP end Stage 4 at the first fire, so one run names one
 vertex's faces and the loop learns the rest one iteration at a time.
 
 **Remediation.** Record-and-continue at each return site (a Phase-1
-follow-up of `specs/yang_452_refinement_loop.md`). **State: OPEN** (found
-2026-10-16).
+follow-up of `specs/yang_452_refinement_loop.md`).
+
+**Progress 2026-12-10 (F3 L2, the relocation phase).** In
+`stage4_relocate_and_correct_inner` the 16 stops that end the relocation of
+one vertex (the circle, ellipse, vertex and point-pair junction declines;
+the surface-pair loop's endpoint mix and failed implicit-pair relocation;
+the torus loop's endpoint mix, more-than-two-partner case and six failed
+relocations) now record the vertex in `t1_stops` and go on to the next
+(`t1_stop!`). The stage exits where the OffCurve collection already exits,
+before any later pass reads the mesh, and `record_collected_spans` records
+one T1 site per collected vertex with its C_p span's faces, so the loop's
+next density names every failing region at once. The returned error is the
+first stop, the one today's code returned; the wrapper keeps it over any
+error a later step would have raised. A build with no stop is unchanged.
+Measured: corpus **359C / 0W / 10E / 5EE / 0T**, every case's category and
+detail identical to the flip's run; rotation sweep 1,385 OK / 102 ERR /
+9 DIFF, every SWEEP line identical; the probe (`YANG_452_PROBE`,
+`[t1-collect]`) shows 21 collecting exits, 12 of them with 2–4 stops
+(P0026 and P0022 moved rigidly), none replacing a later error; rewrite tier
+pass; always-on harness 689 / 0.
+
+**Still first-fire** (`stage4_correct.rs`): the curve-typing stops before
+any point is relocated (about a dozen in the classification phase), the six
+ambiguity audits (a vertex on two curve types), the chord-band `None` stop,
+the no-skip audit, the three-tori edge and the Fig. 11(b) merge's round cap;
+outside it, the §4-I9 STOP, `PhantomIntersectionLoop` and the other stages'
+`LocalRefinementRequired` sites. None of them is a point pair that failed to
+converge after optimization (`:656-659`); each fires before optimization or
+reads a whole-mesh invariant. They stay F3 debt (roadmap F3 L2b). **State:
+OPEN** (found 2026-10-16; relocation phase collects since 2026-12-10).
 
 ### N85 — d_ε is scaled per operand by its circle-RIM bounding box, not the model's (matrix U-1)
 
