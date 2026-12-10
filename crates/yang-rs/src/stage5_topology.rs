@@ -1278,7 +1278,7 @@ pub(crate) fn reconstruct_topology_stage4(
         }
     }
 
-    // F1 I3b (`crate::boolean::CLASSIFY_AFTER_UPDATE`, built, not wired):
+    // F1 I3b (`crate::boolean::CLASSIFY_AFTER_UPDATE`, wired 2026-12-10):
     // Stage 4 ran on the whole arrangement; keep the op's triangles now and
     // read the kept mesh's boundary.
     if full {

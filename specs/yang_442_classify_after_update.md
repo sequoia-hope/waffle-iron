@@ -269,7 +269,7 @@ C0117 and N68 are its customers; the Case-IV phantom boost retires with it.
 Order: I1, then I3, then I2 inside the M-1 work. I1 is safe to start now;
 I3 waits for the measurement of §5's cost on the corpus at I1.
 
-## 6. I3b built, not wired (2026-12-09)
+## 6. I3b built (2026-12-09), wired 2026-12-10 (§6.7)
 
 **What is built.** `boolean::CLASSIFY_AFTER_UPDATE` (a constant, `false`)
 selects §4.4.2's order (`:574-578`). With it on, `boolean_once` sends every
@@ -357,8 +357,8 @@ arrangement~~ — built 2026-12-10 on the owner's option 1, §6.4. (3) ~~The own
 F0055's loud ERROR is a named dip of the flip, taken when it lands and not
 before. (4) ~~The mock arrangements of `yr8`–`yr23`~~ — the whole
 arrangement, labelled truthfully, §6.6. (5) ~~The two unread native tests~~ — read, §6.5: one
-answered, one a pin to restate when the flip lands. Until then the constant
-stays `false` and the production path is unchanged.
+answered, one a pin to restate when the flip lands. All five answered,
+the constant is `true` since 2026-12-10 (§6.7).
 
 ### 6.1 The removed curve point: a curve left running out and back (2026-12-09, landed)
 
@@ -682,8 +682,8 @@ between points on it, every side-triangle vertex within 1.1e-16 of the
 cylinder, outward, with the mesh volume of the refined prism (6.0315
 against 2π). The test's own text names that body as the right one ("B
 unchanged") and says to restate the pin when the crossing is exact. It is
-restated in the commit that flips the constant; until then it pins today's
-loud stop.
+restated in the commit that flips the constant, as
+`disc_disc_crossing_subtract_leaves_b_unchanged` (§6.7).
 
 ### 6.6 The mock arrangements: the whole arrangement, labelled as a backend labels it (2026-12-09)
 
@@ -742,9 +742,46 @@ change in the commit that flips the constant.
 
 Today's order: yang-rs 1,570 passed, 0 failed.
 
+### 6.7 The flip (2026-12-10)
+
+`boolean::CLASSIFY_AFTER_UPDATE` = `true`. The classify-first order stays
+reachable from tests only (`ClassifyFirst` guard in
+`tests_unit/s442_classify_after_update.rs`; the test switch is an
+`Option<bool>` that overrides the constant either way). Pins restated with
+it: the constant's own (`classify_after_update_agrees_with_classify_first_on_plain_crossings`
+now builds the classify-first side under the guard), the F0060 pin's
+classify-first half, and `m8_disc_coplanar`'s subtract, now
+`disc_disc_crossing_subtract_leaves_b_unchanged` (Ok, three faces,
+watertight and outward, volume within 6 % of 2π, every side vertex within
+1e-9 of its cylinder).
+
+Measured on the commit's tree:
+
+- rewrite tier pass;
+- corpus **359C / 0W / 10E / 5EE / 0T**: the held 360C / 0W / 9E / 5EE less
+  F0055, the dip the owner took with the flip (its cause is
+  `yang_f2_fig11b_cdt_input_merge.md` §8.29's, gate 3.7);
+- always-on harness 689 passed, 0 failed;
+- rigid-motion sweep, four motions a case: 1,385 OK / 102 ERR / 9 DIFF
+  against 1,386 / 104 / 6 on the classify-first order. Five cases move.
+  P0055 motion 2 and R0046 motion 3: ERR → OK. F0055: the dip — its
+  unmoved build is now the loud one, so motions 0 and 1 read DIFF against
+  it. C0043 motion 0: OK → ERR, loud. The union drops B's discs, which are
+  now updated before the keep; at the rung the classify-first order adopted,
+  the §4.5.2 loop stops on `LocalRefinementRequired` where the coplanar caps
+  meet the tangent wall (faces A0, B0, B2) and exhausts at ×16. Motion 3
+  was loud on the classify-first order already. Carried by F3. F0060
+  motion 2: ERR → DIFF — 3 bodies for 4, the total exact volume equal to
+  1e-9, `geo` 2.8e-4. No line is found at entry under that motion, and the
+  split after the keep certifies the whole tangent line by its 2A + 2B
+  certificate, pairing each operand's two sheets: the two pieces that touch
+  along the line are one body. The unmoved build pairs per piece. One
+  solid, two readings of one line contact; not a WRONG; carried by N74.
+
 ## 7. Ledger
 
-N80 moves OPEN → RESOLVED when I3 lands (the order) and I2 lands (the
-rule-out it enables); N68 resolves with I2; N81's three §4.4.1 sites become
+N80 moves OPEN → RESOLVED when I3 lands (the order) — done 2026-12-10,
+§6.7. I2 (the Case-IV rule-out the order enables) is F3's, and N68 resolves
+with it; N80's subject is the order alone; N81's three §4.4.1 sites become
 one under I3. Each increment amends the entries it touches in its own
 commit (P2).

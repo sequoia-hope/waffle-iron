@@ -119,7 +119,7 @@ on the wrong substrate. Spec: `specs/yang_442_classify_after_update.md`.
       cases R0044 430.91s at 1.018× and F0067 547.56s at 1.14× stay >340s
       below the 900s ceiling; see `specs/yang_442_classify_after_update.md` §5
       and N80.)*
-- [ ] **I3:** Stage 4 on the full welded arrangement; keep, winding flip and
+- [x] **I3:** Stage 4 on the full welded arrangement; keep, winding flip and
       membrane rule after it. The flood key becomes `(attribution, cherchi
       patch)`, curve incidence is deduped per operand, and a per-operand
       closed-manifold gate replaces the vacuous half-edge balance. This
@@ -143,12 +143,20 @@ on the wrong substrate. Spec: `specs/yang_442_classify_after_update.md`.
       flipped corpus reads 358C / 1W / 10E / 5EE, F0060 and F0055.
       **F0055 is a named dip of
       the flip (owner, 2026-12-09): its loud ERROR is taken when the flip
-      lands, not before.**)*
+      lands, not before.** **Wired 2026-12-10** (`CLASSIFY_AFTER_UPDATE` =
+      `true`, after F0060's line pinch on the owner's option 1): corpus
+      359C / 0W / 10E / 5EE, F0055 the named dip; N80 RESOLVED.)*
 - **Resolves:** N80. **Consolidates:** N81's three §4.4.1 sites (finished
   in F2). **Unblocks:** F2 and F3's Case-IV rule-out (I2).
 - **Gate:** corpus held, and the kept set equals today's set except where
   matrix §3(a)–(c) say the order changes the answer, with each such case
   anchored.
+
+**CLOSED 2026-12-10, wired.** The gate is met: corpus held but for F0055,
+the named dip the owner took with the flip; every case the order moved
+(the C0058 pin, R0061, P0038, F0060) is anchored and answered in
+`specs/yang_442_classify_after_update.md` §6. The flip's sweep movers are
+carried: C0043 motion 0 by F3, F0060 motion 2's body count by N74.
 
 ### F5a — The parameter-domain substrate (D14 first half; matrix 4.2-24, 4.3-05, 4.4-09)
 
@@ -600,8 +608,9 @@ must absorb first.
       (N108, found 2026-11-15). Build the lens through the §4.5.5 overlay:
       exact arc ∩ arc corners in both rims and their laterals, one mesh for
       both operands. Customers: F0094 moved rigidly (two bodies in 2 of 4
-      motions, a failed auto-union in the other 2) and the loud subtract pin
-      `disc_disc_crossing_subtract_is_loud_until_exact_arc_crossing`.
+      motions, a failed auto-union in the other 2). (The subtract pin,
+      loud on the classify-first order, builds B since F1's flip:
+      `disc_disc_crossing_subtract_leaves_b_unchanged`.)
 - [ ] R0023's coplanar cap residue (M8 follow-up; Stage 0's n-ary refusal, N25 — not N17, corrected 2026-10-27; it now fails first as a kernel-v2 cap segment face with < 3 vertices).
 - **Re-adjudicate on touch:** N25, N26, N44, N64 (PROPOSED), N10, N12,
   N32, N36, N42, N43.
@@ -735,3 +744,4 @@ the first known item.
 | 2026-12-09 | F1's flip, the mock arrangements (N80; `specs/yang_442_classify_after_update.md` §6.6). The `yr8`–`yr23` mock backends returned only the kept triangles; they now return both operands' closed shells, labelled by where each triangle lies. Most cylinder and cone mocks were the boundary of `A ∩ B` labelled outside both and fed as `A ∪ B`; they run `Intersect` now, `yr18_attribution`'s mock `cylinder − box`. Assertions unchanged. Left: 13 θ = α parabola and hyperbola mocks whose arc stops short of the cone's base, to be rebuilt. | yang-rs today 1,570 / 0. Flipped (scratch) 1,555 / 15 (was 87): the 13 mocks, the constant's pin, `m8_disc_coplanar`. |
 | 2026-12-09 | F1's flip, the conic mocks rebuilt (N80; spec §6.6). The θ = α parabola and hyperbola mocks cut the cone along the whole arc to its base rim and the base disc by the plane; hyperbola `cone ∩ box`, parabola `cone − box`. Three round-trip tests accept a B-Rep vertex at an arc end only where it ends a non-conic edge too. | yang-rs today 1,570 / 0; flipped (scratch) 1,568 / 2: the constant's pin and `m8_disc_coplanar`, both changed with the flip. |
 | 2026-12-10 | F1's flip, F0060's line pinch built on the owner's option 1 (N80; `specs/yang_442_classify_after_update.md` §6.4). On the whole arrangement the line-pinch split runs at Stage-4 entry where the op keeps all four triangles of the line, the certificate read in the result's winding; a line's ends (on a crossing curve) are left to the point split after the keep. The per-operand gate reads a pinch's copies as one point. After the keep, at recorded line vertices only, a four-triangle edge of one operand pairs by patch: the merge of a line end's twins folds an operand's own tangent ruling. Both needed for F0060. Today's order unchanged: yang-rs 1,571 / 0. Flipped corpus (scratch) **359C / 0W / 10E / 5EE**: the held figure less F0055, the named dip; F0060 CORRECT. Nothing in the code holds the flip; the flip commit restates three pins (the constant's, `m8_disc_coplanar`'s, the new F0060 pin's classify-first half). |
+| 2026-12-10 | **F1 complete: the flip** (N80 RESOLVED; matrix 4.4-17 ORDER → FAITHFUL; `specs/yang_442_classify_after_update.md` §6.7). `boolean::CLASSIFY_AFTER_UPDATE` = `true`: the whole arrangement goes through Stage 4 and the §4.4.1 update of both meshes, and the op's triangles are kept after it (`:574-578`). Pins restated: the constant's, F0060's classify-first half, `m8_disc_coplanar`'s subtract (now `disc_disc_crossing_subtract_leaves_b_unchanged`). Corpus **359C / 0W / 10E / 5EE / 0T** — the held figure less F0055, the dip the owner took with the flip (gate 3.7). Rewrite tier pass; always-on harness 689 / 0; sweep 1,385 OK / 102 ERR / 9 DIFF for 1,386 / 104 / 6: P0055 m2 and R0046 m3 ERR → OK, F0055 the dip, C0043 m0 OK → ERR (loud; a dropped disc updated before the keep exhausts the §4.5.2 loop where the coplanar caps meet the tangent wall; F3), F0060 m2 ERR → DIFF (3 bodies for 4, same exact volume; the line split pairs per operand — N74). Scoreboard: ledger debt 74 (36 OPEN + 36 DELEGATED + 2 PROPOSED); matrix not faithful 155 of 194 (6 ORDER). |

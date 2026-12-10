@@ -18,7 +18,7 @@
 //! (asserted below — the increment boundary is pinned, not silent).
 
 use cad_primitives::{BoolOp, Point3, Vector3};
-use yang_rs::{boolean, BRep, BRepEdge, BRepFace, BRepVertex, Curve, Mesh, Surface, YangError};
+use yang_rs::{boolean, BRep, BRepEdge, BRepFace, BRepVertex, Curve, Mesh, Surface};
 
 // ════════════════════════════════════════════════════════════════════
 // fixtures
@@ -630,29 +630,43 @@ fn disc_disc_crossing_union_succeeds() {
 }
 
 /// disc∩disc crossing, SUBTRACT: the coplanar cap contact is measure-zero, so
-/// `B − A` should remove nothing (B unchanged, vol 2π). Until 2026-10-28 this
-/// returned Ok within a 6 % "chord band" — but the body's rim-crossing vertex
-/// is where the two CHORD polygons cross, not the exact arcs (exact arc∩arc
-/// crossing is the deferred M8 item above): measured 4.426e-3 off its r = 1
-/// cylinder. T8 (ledger N100 item 9) reads the emitted body's loop vertices
-/// against their surfaces, so that body is no longer adopted; §4.5.2
-/// refinement shrinks the miss (4.4e-3 → 1.25e-4 at ×16) but cannot remove
-/// it, and the loop ends LOUD. Flip this back to the Ok/volume pin when the
-/// exact arc∩arc rim crossing lands.
+/// `B − A` removes nothing — B unchanged. Classifying first (until
+/// 2026-12-10) the lens where the caps overlap was its own output face and
+/// its two corners stood where two rim CHORDS cross, 4.4e-3 off B's
+/// cylinder; T8 (ledger N100 item 9) refused that body at every density and
+/// the build was loud. Classifying after the §4.4.1 update (Yang §4.4.2,
+/// ledger N80) the corners are optimized on the whole arrangement, where
+/// each is a point of both rims, and the kept top cap is one face: the
+/// build returns B (spec `yang_442_classify_after_update.md` §6.5).
 #[test]
-fn disc_disc_crossing_subtract_is_loud_until_exact_arc_crossing() {
+fn disc_disc_crossing_subtract_leaves_b_unchanged() {
     let a = z_cylinder(-0.5, 0.0, 2.0, 1.0, 1.0); // z∈[2,3]
     let b = z_cylinder(0.5, 0.0, 0.0, 1.0, 2.0); // z∈[0,2], top cap at z=2
-    match boolean(&b, &a, BoolOp::Subtract, &nb()) {
-        Err(YangError::RefinementExhausted { summary, .. }) => assert!(
-            summary.contains("OffSurfaceVertex"),
-            "must stop on the off-surface rim crossing, got: {summary}"
-        ),
-        other => panic!(
-            "crossing disc∩disc subtract must stay LOUD until the exact arc∩arc \
-             crossing lands (its chord-crossing vertex is 4.4e-3 off its cylinder): {:?}",
-            other.map(|_| "Ok")
-        ),
+    let out = boolean(&b, &a, BoolOp::Subtract, &nb())
+        .expect("crossing disc∩disc subtract removes nothing and must build B");
+    assert_eq!(out.faces().len(), 3, "B unchanged: side and two caps");
+    let mesh = out.as_mesh();
+    assert!(is_watertight(mesh), "B − A must be a closed 2-manifold");
+    assert!(is_outward_solid(mesh), "B − A must be outward-oriented");
+    let vol = signed_volume(mesh).abs();
+    let analytic = 2.0 * std::f64::consts::PI;
+    assert!(
+        (vol - analytic).abs() / analytic < 0.06,
+        "B − A volume {vol} not within chord band of B's {analytic}"
+    );
+    // Every vertex off the two cap planes lies on B's cylinder: no corner
+    // stands where two chords cross.
+    for p in &mesh.verts {
+        let [x, y, z] = p.as_array();
+        if z > 1e-9 && z < 2.0 - 1e-9 {
+            let r = ((x - 0.5).powi(2) + y * y).sqrt();
+            assert!(
+                (r - 1.0).abs() < 1e-9,
+                "side vertex {:?} is {:.3e} off B's cylinder",
+                [x, y, z],
+                r - 1.0
+            );
+        }
     }
 }
 

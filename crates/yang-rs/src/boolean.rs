@@ -346,26 +346,29 @@ fn concat_breps(a: &BRep, b: &BRep) -> Result<BRep, YangError> {
 /// and the op's triangles are kept after the §4.4.1 update
 /// (`stage5_topology::keep_op_triangles_after_update`).
 ///
-/// **Built, not wired** (ledger N80). Measured wired, 2026-12-09: corpus
-/// 356C / 1W / 12E / 5EE for 360C / 0W / 9E / 5EE — F0060 WRONG (the line
-/// pinch), R0061, P0038 and F0055 loud. The spec's §6 reads each.
-pub(crate) const CLASSIFY_AFTER_UPDATE: bool = false;
+/// **Wired 2026-12-10** (ledger N80). Corpus with it: 359C / 0W / 10E / 5EE
+/// against 360C / 0W / 9E / 5EE classifying first — F0055 loud, the dip the
+/// owner took with the flip (2026-12-09); every other mover is answered in
+/// the spec's §6.
+pub(crate) const CLASSIFY_AFTER_UPDATE: bool = true;
 
 #[cfg(test)]
 thread_local! {
-    /// Test-only: run this thread's booleans in the [`CLASSIFY_AFTER_UPDATE`]
-    /// order.
-    pub(crate) static CLASSIFY_AFTER_UPDATE_IN_TEST: std::cell::Cell<bool> =
-        const { std::cell::Cell::new(false) };
-    /// Test-only: how many of this thread's pipeline runs took that order.
+    /// Test-only: run this thread's booleans in the given order — `true`
+    /// classifying after the update, `false` classifying first, the order
+    /// this kernel ran until 2026-12-10, kept as a differential oracle.
+    pub(crate) static CLASSIFY_AFTER_UPDATE_IN_TEST: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+    /// Test-only: how many of this thread's pipeline runs took the order
+    /// that classifies after the update.
     pub(crate) static CLASSIFY_AFTER_UPDATE_RUNS: std::cell::Cell<usize> =
         const { std::cell::Cell::new(0) };
 }
 
 fn classify_after_update() -> bool {
     #[cfg(test)]
-    if CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.get()) {
-        return true;
+    if let Some(after) = CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.get()) {
+        return after;
     }
     CLASSIFY_AFTER_UPDATE
 }
@@ -2311,7 +2314,7 @@ fn boolean_once_timed(
     if op == BoolOp::Xor && !kept.is_empty() {
         return Err(YangError::UnsupportedOp(op));
     }
-    // F1 I3b ([`CLASSIFY_AFTER_UPDATE`], built, not wired): every triangle
+    // F1 I3b ([`CLASSIFY_AFTER_UPDATE`], wired 2026-12-10): every triangle
     // of the arrangement goes to Stage 4, and the op's are kept after the
     // §4.4.1 update (`stage5_topology::keep_op_triangles_after_update`).
     let i3b = classify_after_update();

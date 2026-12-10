@@ -1,9 +1,10 @@
 //! Roadmap F1, increment I3b (`specs/yang_442_classify_after_update.md` §6):
 //! Stage 4 on the whole arrangement, the op's triangles kept after the
 //! §4.4.1 update — Yang §4.4.2's order
-//! (`refs/text/yang2025_hybrid_boolean.txt:574-578`). Built, not wired
-//! (`crate::boolean::CLASSIFY_AFTER_UPDATE`); these tests run it through the
-//! test-only switch.
+//! (`refs/text/yang2025_hybrid_boolean.txt:574-578`). Wired 2026-12-10
+//! (`crate::boolean::CLASSIFY_AFTER_UPDATE`); the order this kernel ran
+//! before, classifying first, is kept behind a test-only switch as a
+//! differential oracle.
 
 use cad_primitives::{BoolOp, Point3};
 use cherchi_rs::Mesh;
@@ -29,14 +30,31 @@ struct ClassifyAfterUpdate;
 
 impl ClassifyAfterUpdate {
     fn on() -> Self {
-        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(true));
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(Some(true)));
         Self
     }
 }
 
 impl Drop for ClassifyAfterUpdate {
     fn drop(&mut self) {
-        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(false));
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(None));
+    }
+}
+
+/// Runs this thread's booleans classifying FIRST — the order before
+/// 2026-12-10, kept as a differential oracle — until dropped.
+struct ClassifyFirst;
+
+impl ClassifyFirst {
+    fn on() -> Self {
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(Some(false)));
+        Self
+    }
+}
+
+impl Drop for ClassifyFirst {
+    fn drop(&mut self) {
+        CLASSIFY_AFTER_UPDATE_IN_TEST.with(|c| c.set(None));
     }
 }
 
@@ -298,17 +316,21 @@ fn classify_after_update_agrees_with_classify_first_on_plain_crossings() {
         for op in [BoolOp::Union, BoolOp::Intersect, BoolOp::Subtract] {
             let runs = || CLASSIFY_AFTER_UPDATE_RUNS.with(|c| c.get());
             let runs_at_start = runs();
-            let first = crate::boolean(a, b, op, &backend)
-                .unwrap_or_else(|e| panic!("{what} {op:?}, classify first: {e:?}"));
-            assert_eq!(runs(), runs_at_start, "the order is off unless switched on");
-            let after = {
-                let _order = ClassifyAfterUpdate::on();
+            let first = {
+                let _order = ClassifyFirst::on();
                 crate::boolean(a, b, op, &backend)
-                    .unwrap_or_else(|e| panic!("{what} {op:?}, classify after update: {e:?}"))
+                    .unwrap_or_else(|e| panic!("{what} {op:?}, classify first: {e:?}"))
             };
+            assert_eq!(
+                runs(),
+                runs_at_start,
+                "classifying first runs the old order"
+            );
+            let after = crate::boolean(a, b, op, &backend)
+                .unwrap_or_else(|e| panic!("{what} {op:?}, classify after update: {e:?}"));
             assert!(
                 runs() > runs_at_start,
-                "{what} {op:?}: the switched order ran"
+                "{what} {op:?}: the production order classifies after the update"
             );
             assert_eq!(
                 after.faces().len(),
@@ -656,7 +678,7 @@ fn a_merge_of_a_curves_two_ends_is_read_as_out_and_back() {
 /// whole.
 ///
 /// Union builds the same body under either order. Subtract builds at natural
-/// density under the switched order — before the entry split it refused B's
+/// density classifying after the update — before the entry split it refused B's
 /// shell there and was adopted, WRONG, at the third rung — with the same
 /// faces and a volume within the meshes' chord tolerance: B's patches by the
 /// bottom line are rebuilt as fans to the crossing curve, inside d_ε but not
@@ -676,13 +698,13 @@ fn a_line_pinch_the_op_keeps_is_split_before_the_merges_on_the_whole_arrangement
         let runs = || CLASSIFY_AFTER_UPDATE_RUNS.with(|c| c.get());
         let at_start = runs();
         let out = if after {
-            let _order = ClassifyAfterUpdate::on();
             crate::boolean(&a, &b, op, &backend)
         } else {
+            let _order = ClassifyFirst::on();
             crate::boolean(&a, &b, op, &backend)
         }
         .unwrap_or_else(|e| panic!("F0060 pair {op:?}, after the update {after}: {e:?}"));
-        // One Stage-4 run under the switched order: natural density, no rung.
+        // One Stage-4 run classifying after the update: natural density, no rung.
         assert_eq!(
             runs() - at_start,
             usize::from(after),
