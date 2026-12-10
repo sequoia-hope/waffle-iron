@@ -517,6 +517,16 @@ moved; eight outputs change and stay CORRECT (C0061, C0069, F0044,
 F0087–F0090, R0021). Prospector seed 6 is verdict-identical with and without
 it (188C / 0W / 10E / 2T). State unchanged: OPEN.
 
+**Measured 2026-12-10 (F3 I2, `specs/yang_f3_i2_case_iv_filter.md`).** Under
+the flip both customers (C0117 and the 1e-5 coaxial wall pin) fail the same
+way: `IllegalIntersection` on the cap patches plus `OffSurfaceVertex`,
+doubling with each refinement (36 / 72 / 144 / 288, then 0 for C0117 and 576
+for the pin). Every phantom corner is a `CURVED-EDGE` claim (24 of 24 at
+density 1), so layer 2 alone keeps the rule-out from ever running. The paper
+filters Case IV by the optimizer and sends only Case V to refinement
+(§4.2.1 `:443-448`); the reading — a curve with no converged point is Case IV
+and is filtered — is put to the owner. State unchanged: OPEN.
+
 ### N2 — Stage-4 mesh-updating / CDT absent (relocation-only)
 
 **Amendment (2026-11-29) — the construct pass read by action; its conic
