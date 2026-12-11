@@ -532,6 +532,17 @@ the §4.3 solve finds no point in both faces' domains is Case IV and is
 filtered; a curve with a converged point is Case V and goes to §4.5. The
 reassembly (spec §4 D3) is ours: the paper is silent there.
 
+**D1 census built (2026-12-10, print-only).** `stage4_phantom::census_solve_components`
+groups the A×B intersection edges by surface pair and counts, per connected
+run, the vertices on both surfaces within d_p (spec §3.1). The unit is the
+surface-pair run: the phantom pieces hang off real curves (layer 1), so a
+whole-curve test never fires. Corpus unchanged (359C / 0W / 10E / 5EE / 0T);
+of 185 cases reaching the site, C0117 alone has Case-IV runs (12 at density
+1, all cylinder×cylinder, smallest miss 1.000e-4 = the wall's gap; none in
+its adopted ×16 build). Rotation sweep verdicts identical; 911 builds reach
+the site and only C0117's five (reference + 4 motions) have Case-IV runs.
+State unchanged: OPEN.
+
 ### N2 — Stage-4 mesh-updating / CDT absent (relocation-only)
 
 **Amendment (2026-11-29) — the construct pass read by action; its conic

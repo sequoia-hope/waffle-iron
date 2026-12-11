@@ -5432,6 +5432,12 @@ fn stage4_relocate_and_correct_inner(
         if std::env::var_os("YANG_433_PHANTOM").is_some() {
             crate::stage4_phantom::census_case_iv_phantom(mesh, brep_a, brep_b, &inc_bc);
         }
+        // F3 I2 D1 census (print-only; `specs/yang_f3_i2_case_iv_filter.md`).
+        if std::env::var_os("YANG_433_PHANTOM").is_some()
+            || std::env::var_os("YANG_I2_CENSUS_LOG").is_some()
+        {
+            crate::stage4_phantom::census_solve_components(mesh, &inc_bc);
+        }
         // §4.3.3 Case-IV RULE-OUT (spec inc-2): a CLOSED loop of A×B edges whose every corner is a refuted
         // pierce claim is an intersection the surfaces do not have (the
         // paper's "no solution in one of the two parametric domains ⇒ rule

@@ -583,6 +583,126 @@ pub(crate) fn census_case_iv_phantom(
     }
 }
 
+/// F3 I2 D1 census (`specs/yang_f3_i2_case_iv_filter.md`), print-only. The
+/// §4.3 solve is per surface pair (S_A, S_B), so the A×B intersection edges
+/// are grouped by the pair they carry (one surface of A the other input does
+/// not carry, one of B likewise) and split into connected runs. Each run
+/// reports how many of its vertices lie on BOTH S_A and S_B within
+/// d_p = TAU_MODEL·(1+scale) (the paper's `:744-745`). A run with none is the
+/// signed reading's Case IV (§4.2.1 `:443-448`): the meshes of that pair
+/// intersect, the surfaces nowhere along it.
+pub(crate) fn census_solve_components(
+    mesh: &crate::Mesh,
+    inc: &BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
+) {
+    // (S_A, S_B, edges) per pair, in first-seen order.
+    type PairRun = (Surface, Surface, Vec<(u32, u32)>);
+    let mut pairs: Vec<PairRun> = Vec::new();
+    for (&(s, e), entries) in inc {
+        let only = |i: InputId| -> Vec<Surface> {
+            entries
+                .iter()
+                .filter(|&&(j, sf)| j == i && !entries.iter().any(|&(k, t)| k != i && t == sf))
+                .map(|&(_, sf)| sf)
+                .collect()
+        };
+        let (oa, ob) = (only(InputId::A), only(InputId::B));
+        let ([sa], [sb]) = (&oa[..], &ob[..]) else {
+            continue;
+        };
+        match pairs.iter_mut().find(|(x, y, _)| x == sa && y == sb) {
+            Some(p) => p.2.push((s, e)),
+            None => pairs.push((*sa, *sb, vec![(s, e)])),
+        }
+    }
+    let on_both = |v: u32, sa: Surface, sb: Surface| -> Option<(bool, f64)> {
+        let p = mesh.verts[v as usize];
+        let da = crate::geom::signed_distance_to_surface(sa, p).ok()?.abs();
+        let db = crate::geom::signed_distance_to_surface(sb, p).ok()?.abs();
+        let scale = p.as_array().iter().fold(0.0f64, |m, c| m.max(c.abs()));
+        let r = da.max(db);
+        Some((r <= cad_primitives::TAU_MODEL * (1.0 + scale), r))
+    };
+    let (mut n_runs, mut n_case_iv) = (0usize, 0usize);
+    let case = std::env::var("ASSAY_CASE").unwrap_or_default();
+    let mut logged = String::new();
+    for (sa, sb, edges) in &pairs {
+        let mut adj: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for &(s, e) in edges {
+            adj.entry(s).or_default().push(e);
+            adj.entry(e).or_default().push(s);
+        }
+        let mut seen: BTreeSet<u32> = BTreeSet::new();
+        for &start in adj.keys() {
+            if !seen.insert(start) {
+                continue;
+            }
+            let mut stack = vec![start];
+            let mut comp = Vec::new();
+            while let Some(v) = stack.pop() {
+                comp.push(v);
+                for &w in &adj[&v] {
+                    if seen.insert(w) {
+                        stack.push(w);
+                    }
+                }
+            }
+            let (mut on, mut unknown, mut max_res, mut min_res) =
+                (0usize, 0usize, 0.0f64, f64::MAX);
+            let ends = comp.iter().filter(|v| adj[v].len() == 1).count();
+            for &v in &comp {
+                match on_both(v, *sa, *sb) {
+                    Some((ok, r)) => {
+                        on += ok as usize;
+                        max_res = max_res.max(r);
+                        min_res = min_res.min(r);
+                    }
+                    None => unknown += 1,
+                }
+            }
+            n_runs += 1;
+            let case_iv = on == 0 && unknown == 0;
+            n_case_iv += case_iv as usize;
+            let line = format!(
+                "[i2-census] run {}x{} v0={} verts={} ends={} on_both={} unknown={} \
+                 res=[{:.3e},{:.3e}]{}",
+                crate::stage4_correct::surface_kind_name(*sa),
+                crate::stage4_correct::surface_kind_name(*sb),
+                comp.iter().min().copied().unwrap_or(0),
+                comp.len(),
+                ends,
+                on,
+                unknown,
+                if min_res == f64::MAX { 0.0 } else { min_res },
+                max_res,
+                if case_iv { " CASE-IV" } else { "" }
+            );
+            if case_iv {
+                logged.push_str(&format!("{case} {line}\n"));
+            }
+            eprintln!("{line}");
+        }
+    }
+    eprintln!("[i2-census] SUMMARY runs={n_runs} case_iv={n_case_iv}");
+    // The subprocess runner discards stderr: append the Case-IV runs and a
+    // summary per call to `YANG_I2_CENSUS_LOG`, keyed by `ASSAY_CASE` and the
+    // rung, in ONE write (concurrent workers share the file).
+    if let Some(path) = std::env::var_os("YANG_I2_CENSUS_LOG") {
+        use std::io::Write as _;
+        let rung = crate::stage1_tessellate::chord_refine_scale();
+        logged.push_str(&format!(
+            "{case} [i2-census] SUMMARY rung={rung} runs={n_runs} case_iv={n_case_iv}\n"
+        ));
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = f.write_all(logged.as_bytes());
+        }
+    }
+}
+
 /// A certified phantom intersection loop (inc-2).
 #[derive(Debug, Clone)]
 pub(crate) struct PhantomLoopCertificate {
