@@ -1,6 +1,6 @@
 # F3 I2 — Case IV is filtered, not refined (ledger N68)
 
-Status: DESIGN, reading put to the owner 2026-12-10. Roadmap F3 item I2.
+Status: DESIGN; the §3 reading SIGNED by the owner 2026-12-10. Roadmap F3 item I2.
 Supersedes the I2 paragraph of `specs/yang_442_classify_after_update.md` §5
 where they differ (that paragraph was written before §2 below was measured).
 

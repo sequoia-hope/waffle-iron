@@ -527,6 +527,11 @@ filters Case IV by the optimizer and sends only Case V to refinement
 (§4.2.1 `:443-448`); the reading — a curve with no converged point is Case IV
 and is filtered — is put to the owner. State unchanged: OPEN.
 
+**Owner ruling (2026-12-10): signed.** A mesh intersection curve on which
+the §4.3 solve finds no point in both faces' domains is Case IV and is
+filtered; a curve with a converged point is Case V and goes to §4.5. The
+reassembly (spec §4 D3) is ours: the paper is silent there.
+
 ### N2 — Stage-4 mesh-updating / CDT absent (relocation-only)
 
 **Amendment (2026-11-29) — the construct pass read by action; its conic
@@ -6944,6 +6949,12 @@ thin notch 5e-4 rad wide still tessellates with every boundary vertex
 present).
 
 **Found (2026-12-10, F1's flip, rigid-motion sweep) — a line contact read two ways.** F0060 under motion 2 builds, on the §4.4.2 order, 3 bodies where the unmoved build has 4: the total exact volume agrees to 1e-9 and `geo` is 2.8e-4, inside the band. In the unmoved build the line pinch is split at Stage-4 entry and its copies pair per piece; under motion 2 no line is found at entry and the post-keep split certifies the whole tangent line (length 0.3) by the 2A + 2B certificate, so each copy carries one OPERAND's two sheets and the two pieces touching along it are one body (V 6, E 8, F 4), each operand's surface running across the line. Both are 2-manifold readings of one solid; which copy pairing is THE reading of the owner's "one copy of the line per sheet" (2026-11-26) when the sheets of a piece belong to different operands is unread. Was a loud ERROR on today's order. Not a WRONG; open here.
+
+**Owner ruling (2026-12-10): per piece.** A line where two pieces of the
+result touch carries one copy per PIECE (each copy pairs the two sheets that
+bound one piece, whichever operands they come from), so F0060 is 4 bodies
+under every motion. The post-keep split's per-operand pairing (motion 2) is
+the defect; it is open here until the split pairs by piece.
 
 ## N75 — the Case-III graze depth is measured at the INFINITE axes' common perpendicular, which may lie off both faces (P0021)
 
