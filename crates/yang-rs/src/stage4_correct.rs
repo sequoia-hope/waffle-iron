@@ -1680,10 +1680,12 @@ fn stage4_relocate_and_correct_inner(
     // insertion below: they enter no conic map, no junction map, and no
     // `endpoints`, so every detector, audit, and relocation loop is
     // unchanged for all other vertices (the no-skip audit stays balanced).
-    // `surface_value_and_normal`'s F is a signed DISTANCE (shared with
-    // `signed_distance_to_surface`), so this is a genuine exactness
-    // certificate — never a silent pick (P9): anything inexact keeps
-    // today's loud walls. Ordinary 2-surface curve vertices are NOT
+    // The band is a distance, so the reading is the signed DISTANCE
+    // (`surface_distance_and_normal`): a cone's raw residual is that
+    // distance times sec α, which on a near-flat cone refused a vertex
+    // 4e-14 from the surface (R0081 moved, ledger N124). So this is a
+    // genuine exactness certificate — never a silent pick (P9): anything
+    // inexact keeps today's loud walls. Ordinary 2-surface curve vertices are NOT
     // certified (they keep their retag/`t` bookkeeping).
     // Per-vertex DISTINCT incident surfaces (inc0 dedup) — shared by the
     // increment-3 exactness certificate below and the increment-5 conic
@@ -1713,7 +1715,7 @@ fn stage4_relocate_and_correct_inner(
             // TAU_WORK, ~2 ULP at coordinate magnitude 4000 — see
             // `junction_certificate_band`).
             let exact_on_all = surfs.iter().all(|&s| {
-                surface_value_and_normal(s, p)
+                crate::stage4_relocate::surface_distance_and_normal(s, p)
                     .is_some_and(|(f, _)| f.abs() <= junction_certificate_band(p, s))
             });
             if std::env::var_os("YANG_RIM_JUNCTION_PROBE").is_some() {
@@ -1723,7 +1725,8 @@ fn stage4_relocate_and_correct_inner(
                     p,
                 );
                 for &s in surfs {
-                    let f = surface_value_and_normal(s, p).map(|(f, _)| f);
+                    let f =
+                        crate::stage4_relocate::surface_distance_and_normal(s, p).map(|(f, _)| f);
                     eprintln!("[s4-exact-junction]   v={v} f={f:?} surf={s:?}");
                 }
             }

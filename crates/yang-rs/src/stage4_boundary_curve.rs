@@ -391,10 +391,14 @@ pub(crate) fn planes_are_duplicates(a: Surface, b: Surface) -> bool {
     delta.abs() <= TAU_WORK
 }
 
-/// Signed distance of `x` to `s`, normalized so a plane reports metres.
+/// Signed distance of `x` to `s` in metres: a plane's value is divided by
+/// its normal's length, and a cone's radial residual `l − |h|·tan α` is
+/// scaled by `cos α` (it is the distance times sec α — on a near-flat cone
+/// a vertex 1e-14 from the surface read 1.5e-12, ledger N124).
 fn surface_distance(s: Surface, x: Point3) -> Option<f64> {
     let (f, _) = crate::stage4_relocate::surface_value_and_normal(s, x.as_array())?;
     match s {
+        Surface::Cone { half_angle, .. } => Some(f * half_angle.cos()),
         Surface::Plane { normal, .. } => {
             let n = normal.as_array();
             let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();

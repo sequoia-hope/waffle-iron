@@ -118,6 +118,12 @@ Read further with the bail probe printing its surfaces (scratch build):
   vertex is 9e-13 from it. Nothing has to move: the stop is the audit
   alone. Which operand owns which surface is unread (five faces, four
   surfaces: one surface is carried twice).
+  **Answered the same day (N124):** the pre-scan exactness freeze exists
+  for exactly this vertex and refused it, because it read the second
+  cone's radial residual (2.3e-12 = the distance 4.2e-14 × sec 88.95°)
+  against the 1.0e-12 distance band. Reading the distance, motion 1 is OK:
+  one body, χ = −4, the unmoved build's exact volume. Its T6 record went
+  with the stop.
 - **F0060's two surfaces are two r = 0.3 cylinders whose axes meet at a
   right angle** — the pair whose intersection is two ellipses crossing
   where the cylinders are tangent. In the unmoved build v99 and v102 sit

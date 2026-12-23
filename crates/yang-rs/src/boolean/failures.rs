@@ -76,9 +76,9 @@ pub(crate) enum FailureTrigger {
 const OUTPUT_ON_SURFACE_BAND_REL: f64 = 1e-9;
 
 /// T8 sites: per emitted face, the worst loop vertex off its own surface
-/// beyond [`OUTPUT_ON_SURFACE_BAND_REL`]. Distances are Euclidean: a cone's
-/// radial residual is scaled by `cos α` (the same conversion
-/// `shell_contact` uses). Faces name their input lineage
+/// beyond [`OUTPUT_ON_SURFACE_BAND_REL`]. Distances are Euclidean
+/// (`stage4_boundary_curve::surface_distance_pub` scales a cone's radial
+/// residual by `cos α`). Faces name their input lineage
 /// (`face_attribution`), like the other output-level checks.
 pub(crate) fn off_surface_vertex_sites(out: &BRep) -> Vec<FailureSite> {
     use crate::Surface;
@@ -87,17 +87,14 @@ pub(crate) fn off_surface_vertex_sites(out: &BRep) -> Vec<FailureSite> {
     let mag3 = |v: [f64; 3]| v[0].abs().max(v[1].abs()).max(v[2].abs());
     let mut sites = Vec::new();
     for (fi, f) in out.faces().iter().enumerate() {
-        let (size, to_distance) = match f.surface {
-            Surface::Plane { .. } => (0.0, 1.0),
-            Surface::Cylinder { radius, .. } | Surface::Sphere { radius, .. } => {
-                (radius.abs(), 1.0)
-            }
-            Surface::Cone { half_angle, .. } => (0.0, half_angle.cos()),
+        let size = match f.surface {
+            Surface::Plane { .. } | Surface::Cone { .. } => 0.0,
+            Surface::Cylinder { radius, .. } | Surface::Sphere { radius, .. } => radius.abs(),
             Surface::Torus {
                 major_radius,
                 minor_radius,
                 ..
-            } => (major_radius.abs() + minor_radius.abs(), 1.0),
+            } => major_radius.abs() + minor_radius.abs(),
         };
         let mut seen: BTreeSet<u32> = BTreeSet::new();
         let mut worst: Option<(f64, f64, u32)> = None;
@@ -114,7 +111,7 @@ pub(crate) fn off_surface_vertex_sites(out: &BRep) -> Vec<FailureSite> {
                 else {
                     continue;
                 };
-                let d = (r * to_distance).abs();
+                let d = r.abs();
                 let band = OUTPUT_ON_SURFACE_BAND_REL * (1.0 + size.max(mag3(p.as_array())));
                 if d > band && worst.is_none_or(|(wd, _, _)| d > wd) {
                     worst = Some((d, band, v));

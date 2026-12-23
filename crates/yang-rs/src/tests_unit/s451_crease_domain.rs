@@ -709,3 +709,74 @@ fn the_brep_crease_index_gives_an_oblique_cap_its_cylinder_divider() {
         .iter()
         .all(|c| matches!(c.divider, Surface::Plane { .. })));
 }
+
+/// R0081 under sweep motion 1, vertex 3901: a point where two planes and two
+/// near-flat cones meet. The second cone's half-angle is 88.95°, so its
+/// radial residual `l − |h|·tan α` is the distance times sec α = 54.
+#[allow(clippy::excessive_precision)]
+fn r0081_flat_cone_corner() -> (Point3, Surface, Surface) {
+    let p = Point3::new(
+        -0.087_074_402_508_643_34,
+        0.153_198_430_258_422_72,
+        0.533_472_673_489_666_9,
+    );
+    let plane = Surface::Plane {
+        normal: Vector3::new(
+            -0.119_867_910_842_902_56,
+            -0.649_915_138_644_853_3,
+            0.750_494_501_319_229_7,
+        ),
+        d: -0.311_239_755_733_092_15,
+    };
+    let cone = Surface::Cone {
+        apex: Point3::new(
+            -0.014_538_912_587_244_972,
+            -0.068_540_851_974_021_88,
+            0.365_767_414_951_860_94,
+        ),
+        axis_dir: Vector3::new(
+            0.123_678_631_687_628_22,
+            0.638_656_991_066_229_6,
+            -0.759_487_224_267_864_7,
+        ),
+        half_angle: 1.552_438_800_661_837_3,
+    };
+    (p, plane, cone)
+}
+
+/// The certificate band is a distance, so the reading is a distance: the
+/// vertex is 4.2e-14 from the cone and on it, though the cone's raw radial
+/// residual there (2.3e-12) is over the band (ledger N124).
+#[test]
+pub(crate) fn a_vertex_on_a_near_flat_cone_is_on_its_crease() {
+    use crate::stage4_relocate::{
+        junction_certificate_band, surface_distance_and_normal, surface_value_and_normal,
+    };
+    let (p, plane, cone) = r0081_flat_cone_corner();
+    let band = junction_certificate_band(p.as_array(), cone);
+    let (raw, _) = surface_value_and_normal(cone, p.as_array()).expect("off the axis");
+    let (dist, _) = surface_distance_and_normal(cone, p.as_array()).expect("off the axis");
+    assert!(
+        raw.abs() > band,
+        "the raw residual {raw:e} is over the band {band:e}"
+    );
+    assert!(
+        dist.abs() < 1e-13,
+        "the distance {dist:e} is roundoff: the vertex is on the cone"
+    );
+    assert!(
+        on_crease(p, plane, cone),
+        "a vertex within the band of both surfaces rides their crease"
+    );
+    // A point a micrometre off the cone along its normal is not on it.
+    let (_, n) = surface_distance_and_normal(cone, p.as_array()).expect("off the axis");
+    let off = Point3::new(
+        p.x() + 1e-6 * n[0],
+        p.y() + 1e-6 * n[1],
+        p.z() + 1e-6 * n[2],
+    );
+    assert!(
+        !on_crease(off, plane, cone),
+        "1e-6 off the cone is off the crease"
+    );
+}
