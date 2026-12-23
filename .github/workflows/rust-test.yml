@@ -71,8 +71,11 @@ jobs:
     # on the whole arrangement of both operands, the 1.6–2.7× measured before
     # the flip: the shipping-crate step went from ~53 to ~81 min of test
     # time (92 min wall), and the job was cancelled at 2h00m with the smoke
-    # gate 20 minutes in (run 48554963433).
-    timeout-minutes: 150
+    # gate 20 minutes in (run 48554963433). The §4.5.2 loop's ceiling of 64
+    # (783f167d) sends every build that ends in a loud stop two rungs
+    # further: the same kernel content took 1h55m and 2h03m on two runners
+    # (runs 51252796298, 51252466633).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
