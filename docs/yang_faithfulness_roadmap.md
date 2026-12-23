@@ -516,7 +516,12 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       three-tori stops, §4-I9 and `PhantomIntersectionLoop`. None is a
       point pair that failed after optimization, so each needs its paper
       answer read first (most are §4.3 typing, F4's ground), not a
-      record-and-continue.
+      record-and-continue. *Measured 2026-12-22 on the rotated tail
+      (`docs/yang_tail_triage.md`): three cases, three sites, every one
+      with the same failure at every rung to ×64 — F0094 ×2 (parallel
+      cap planes, N108, F6), F0060 ×2 (the ellipse no-skip audit; two
+      distinct surfaces on three faces) and R0081 ×1 (the line∩line
+      residue audit; four distinct surfaces at one vertex).*
 - [ ] **L3:** recompute the intersections only in the refined region and
       splice the curve between p_f and p_b (`:659-671`; N62 locality).
 - [ ] **I2:** Case-IV rule-out on the full arrangement

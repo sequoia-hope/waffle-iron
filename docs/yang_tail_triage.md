@@ -90,8 +90,26 @@ the eight loud-by-design rows, 2 are F0055. The other 49:
 | Stage 3 `AmbiguousCurve` | 3 | C0043 ×2, F0060 |
 | kernel-v2 `SelfIntersectingBooleanOutput` | 3 | F0094, R0047, R0077 |
 
-Neither Stage-4 message carries the loop's ladder (×2 … ×64): for those
-ten builds it is unread.
+**The ten Stage-4 builds' ladders, read** (`YANG_452_PROBE`, ceiling 64).
+None is a ceiling customer: every one carries the same failure at every
+rung from ×2 to ×64.
+
+| Build | Failure at every rung | Stop site (`YANG_LRR_PROBE`) |
+|---|---|---|
+| C0010 motions 0–3 | `NonManifoldMesh` ×1–2, the same unpaired edges; every named face is a plane, so a rung changes no mesh | — |
+| F0072 motion 0 | `MissedIntersection` ×1 (T6) | — |
+| F0060 motions 0, 1 (and 3, which ends `AmbiguousCurve`) | `RelocationDiverged` ×1 | `stage4_correct.rs:3057`, the ellipse no-skip audit: v99 / v102 / v91 / v178 are on an ellipse and on a circle or line, faces (A,2), (B,0), (B,2). The triple-corner block passed them over with 2 distinct surfaces; at the rungs where it counted 3, its Newton diverged |
+| F0094 motions 1, 2 | `RelocationDiverged` ×1 (plus T6 and §4.5.4 records at some rungs) | `:2689`: a circle vertex on a plane-pair line whose two planes are parallel (`pp_line` has no line). Faces (A,0), (B,0), (B,2): the two caps. N108, Stage 0 (F6) |
+| R0081 motion 1 | `RelocationDiverged` ×1 on v3901 and one `MissedIntersection` (T6, tris 4862×140 within 2.0e-7), both identical at all six rungs | `:3018`, the line∩line residue audit: v3901 is on two Stage-3 lines of different direction and on FOUR distinct surfaces (faces A 4, 170, 171 and B 422, 423). The triple-corner block admits exactly three |
+
+So the first-fire stops roadmap F3 L2b names have three rotated customers,
+at three sites, and none is answered by density: F0094 belongs to Stage 0;
+F0060 and R0081 are points where the number of distinct surfaces is not
+three (two and four). The triple-corner gate counts incidences and admits
+three (§4.5.1, Fig. 13's "corner point where more than two surfaces
+meet", `:641-643`); the audits that stop these two are per-curve-type.
+Unread: why F0060's vertices carry three faces and two surfaces, and
+whether R0081's four surfaces meet in one point or within the band.
 
 ## 2026-11-28 (F2 sub-step split: the classes read the intersection loop, N55/N47) — **F0059 under motion 3 and F0055 under motions 0 and 1 convert; the rotated tail has three quiet mismatches**
 
