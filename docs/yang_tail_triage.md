@@ -108,8 +108,23 @@ F0060 and R0081 are points where the number of distinct surfaces is not
 three (two and four). The triple-corner gate counts incidences and admits
 three (§4.5.1, Fig. 13's "corner point where more than two surfaces
 meet", `:641-643`); the audits that stop these two are per-curve-type.
-Unread: why F0060's vertices carry three faces and two surfaces, and
-whether R0081's four surfaces meet in one point or within the band.
+Read further with the bail probe printing its surfaces (scratch build):
+
+- **R0081 v3901 is an exact four-surface point.** Two planes 1.9° apart
+  and two near-flat cones (half-angles 89.15° and 88.95°, opposite axes,
+  apexes 9.5e-3 apart); each plane holds a cone's apex, so Stage 3 types
+  two generator lines. The lines pass 4.0e-12 from each other, their
+  meeting point lies on all four surfaces within 7e-14, and the mesh
+  vertex is 9e-13 from it. Nothing has to move: the stop is the audit
+  alone. Which operand owns which surface is unread (five faces, four
+  surfaces: one surface is carried twice).
+- **F0060's two surfaces are two r = 0.3 cylinders whose axes meet at a
+  right angle** — the pair whose intersection is two ellipses crossing
+  where the cylinders are tangent. In the unmoved build v99 and v102 sit
+  on one ellipse 0.06 either side of that crossing, are passed over the
+  same way and the build is CORRECT. Moved, v99 carries a third surface
+  at the natural run and the triple Newton diverges; which surface, and
+  why only when moved, is unread.
 
 ## 2026-11-28 (F2 sub-step split: the classes read the intersection loop, N55/N47) — **F0059 under motion 3 and F0055 under motions 0 and 1 convert; the rotated tail has three quiet mismatches**
 
