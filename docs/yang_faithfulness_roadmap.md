@@ -529,6 +529,11 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       distance.*
 - [ ] **L3:** recompute the intersections only in the refined region and
       splice the curve between p_f and p_b (`:659-671`; N62 locality).
+      *Measured 2026-12-23 (`specs/yang_452_cp_region.md` §5): no outcome
+      customer in the corpus or the sweep; at most 15 % of the corpus's
+      loop time and 18 % of the moved builds' lies outside the refined
+      region, 0.3 % at ×32 and ×64; R0019 and F0067 would save minutes.
+      Unbuilt; N62's sign-off is asked of the owner.*
 - [ ] **I2:** Case-IV rule-out on the full arrangement
       (`specs/yang_f3_i2_case_iv_filter.md`): a connected curve with no
       converged point is removed, the two patches it separated are merged,
@@ -541,7 +546,8 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       still capped at 16. Done 2026-12-22: F0064 CORRECT at ×64, C0117
       under four of four rigid motions at ×32, the 1e-5 wall at ×64; the
       cases that never converge stay inside the wasm32 address space
-      (1.8 GB at ×64, 5.4 GB at ×128). Revisited with L3.
+      (1.8 GB at ×64, 5.4 GB at ×128). L3 does not change these numbers:
+      at ×64 the refined region is 99.8 % of the triangles.
 - [x] Retire the crease and corner transits into the loop (N87): the paper
       sends boundary and corner points to §4.5.2 (`:635-657`, Fig. 13).
       Deleted 2026-11-13; the detection stays and the loop answers every
@@ -775,3 +781,4 @@ the first known item.
 | 2026-12-10 | F3 L2: the relocation phase collects every stop (N84 progress; matrix O-5, 4.5-03 notes; `specs/yang_452_cp_region.md` §4). The 16 stops that ended Stage 4 at one vertex's relocation record it and go on; one exit, one T1 site with its C_p span per vertex; the returned error is still the first. Corpus **359C / 0W / 10E / 5EE / 0T**, every case identical to the flip's run; sweep identical line for line (21 collecting exits, 12 with 2–4 stops); rewrite tier pass; always-on harness 689 / 0. Scoreboard unchanged (debt 74; not faithful 155): N84 stays OPEN for L2b. |
 | 2026-12-22 | **F3: the loop's ceiling 16 → 64; I2's two customers read as Case V** (N67 amended, N68 measured; `specs/yang_f3_i2_case_iv_filter.md`). C0117's cylinder×cylinder runs end on converged points of the circle the bore cuts in the cap, and the bore's lateral outside the boss is one patch through the circle's gaps: Fig. 8's last picture (`:471-473`), each run §4.5.2's C_p. Filtering them would leave a patch no ray can label; the paper's answer is the loop, which the ceiling stopped. `FACE_REFINE_MAX` = 64, the certificate's first rung held at `FIRST_RUNG_MAX` = 16, so a build that adopts at or below ×16 is unchanged. Corpus **360C / 0W / 9E / 5EE / 0T**: F0064 ERROR → CORRECT at ×64, no other case moved. Sweep, 374 cases, ceiling 16 against 64 from one tree: 1,385 OK / 102 ERR / 9 DIFF → 1,392 / 98 / 6, the 8 changed lines all C0117's (motions 0–3 ERR → OK at ×32) and F0064's; R0025's four moved builds are identical at both ceilings and cost 2,600 s of CPU between them (a stack read early in the first is in the T6 traversal, `shell_contact::pieces_cross_point`). The 1e-5 coaxial wall pin assembles at ×64 (restated). Rewrite tier pass; always-on harness 689 / 0. The Case-IV filter (I2) is designed and unbuilt: no measured build has a curve with no converged point. Scoreboard unchanged (debt 74; not faithful 155). |
 | 2026-12-22 | **F3 L2b, first customer: a cone's distance in the pre-scan exactness freeze** (N124 added, OPEN; audit "code with no paper row"). The freeze of a vertex exact on three or more surfaces read a cone's radial residual `l − |h|·tan α`, the distance times sec α, against the roundoff band; on near-flat cones (86° … 89.97°) it refused vertices 3e-15 … 1.2e-12 from the surface. It and the on-crease test read the distance now. Census first, one tree: 888 flipped freeze readings in seven sweep cases, 36 on-crease in one. Corpus **360C / 0W / 9E / 5EE / 0T**, identical in category and detail; sweep 1,393 OK / 97 ERR / 6 DIFF: R0081 motion 1 ERR → OK, the other 39 lines of the eight cases keep their hashes. Rewrite tier pass; always-on harness 689 / 0. Stage 3's pair-curve membership reads the same residual (P0049, 82 points): recorded, left for F4. Scoreboard: debt 75 (N124 added); not faithful 155. |
+| 2026-12-23 | **F3 L3 measured, not built** (N62; `specs/yang_452_cp_region.md` §5). Print-only census per loop rung, corpus and sweep, at ceiling 64: weighted by triangles outside the refined region, a local recompute could skip at most 211 of 1,368 s of the corpus's loop time and 987 of 5,573 s of the moved builds'; 0.3 % at ×32 and ×64, so it changes neither the ceiling's time nor its memory. Failures naming no face of the region just refined: 0 of 88 failing rungs in the corpus, 3 of 359 in the sweep, each after a first-fire stop (N84). No kernel change; corpus and sweep as recorded. Scoreboard unchanged: debt 75, not faithful 155. |

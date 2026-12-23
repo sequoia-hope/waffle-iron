@@ -6237,7 +6237,20 @@ their C_p span traverses (`stage4_correct::IsectGraph::cp_span`, along the
 intersection polyline to the nearest successfully optimized points);
 corpus 350C unchanged, the walk measured active on four of the seven
 loud-ceiling cases (R0070: 149 of 215 regions grew). Open: L2 (N84, every
-T1 collected) and the splice (L3, deferred — §5 of that spec). The loop has no direct yang-rs pin for its adoption and ceiling
+T1 collected) and the splice (L3, deferred — §5 of that spec).
+**Measured 2026-12-23, at ceiling 64** (that spec's §5; print-only census
+per rung, corpus and rigid-motion sweep). Weighted by the share of
+triangles outside the refined region, the whole recompute spends at most
+211 of 1,368 s of loop time over the corpus (61 cases, 170 rungs) and 987
+of 5,573 s over the moved builds (270 builds, 636 rungs) on what a local
+recompute would skip; at ×32 and ×64 the share is 0.3 %, because a face
+refined ×k carries k² the triangles, so the splice lowers neither the
+ceiling's time nor its memory (N67). The cases where it would save are
+R0019 and F0067, by minutes. A failure naming no face of the region just
+refined: none in the corpus's 88 failing rungs, 3 of the sweep's 359 (R0046
+motion 3, P0026 motion 2), each after a run that ended at its first stop
+(N84), none shown to be made by the recompute. The splice has no measured
+outcome customer. State unchanged: OPEN, the sign-off is the owner's. The loop has no direct yang-rs pin for its adoption and ceiling
 behaviour (only kernel-v2's `s452_domain_lens_corner.rs`,
 `s451_transit_neighbour_side_chain.rs` and
 `s4_ellipse_pair_corner_chain.rs`; matrix `s451 F8`). The 2026-10-14 State

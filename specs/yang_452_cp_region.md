@@ -127,6 +127,49 @@ gives the same curves there up to relocation of re-meshed rim points; the
 splice's observable difference is confined to the ring's border. Its other
 benefit was cost, and §2 measured where the cost really was.
 
+**Measured 2026-12-23, at ceiling 64** (a print-only line per loop rung in a
+scratch binary: the region's share of each operand's faces and triangles,
+the run's time, and the failure sites of the run that name no face of the
+region just refined).
+
+*Cost.* Each rung's time is weighted by the share of its triangles outside
+the region. The result is an upper bound on what a local recompute could
+skip, and only if cost followed triangle count.
+
+| | builds in the loop | rungs | loop time | outside the region |
+|---|---|---|---|---|
+| corpus (374 cases) | 61 cases | 170 | 1,368 s | 211 s (15 %) |
+| sweep, moved builds (373 cases × 4, R0025 out) | 270 builds of 76 cases | 636 | 5,573 s | 987 s (18 %) |
+
+- At ×32 and ×64 the region is the mesh: 13 corpus rungs, 459 s, 0.3 %
+  outside. A face refined ×k carries about k² the triangles, so the faces
+  left alone stop counting. F0064's 409 s weigh 0.7 % outside; C0117 moved
+  rigidly has none. L3 lowers neither the ceiling's time nor its memory.
+- 66 of the 170 corpus rungs refine every triangle of both operands.
+- The bound is large in a few cases: R0019 (corpus 53 of 68 s; moved 364 of
+  467 s), F0067 (91 of 148 s; moved 201 of 324 s), P0005 (23 of 26 s),
+  R0032 (11 of 14 s), and in the sweep C0043 (191 of 1,436 s) and F0094
+  (84 of 848 s), whose failing builds run every rung to ×64. Timed
+  (`YANG_STAGE_TIME_PROBE`): each F0067 run is 15–19 s, 9–12 s of it before
+  Stage 2 and 5–6 s in Stage 2, on a 918-face operand of 3,800 triangles,
+  and its natural run costs the same; each R0019 run is Stage 4 on 42,000
+  triangles (29 s, then 12 s). What L3 would save there is the repeat of
+  the op's own base cost, once per rung.
+
+*Outcome.* A failure that names no face of the region just refined is what
+a whole recompute could add and a splice could not. Corpus: none in 88
+failing rungs. Sweep: 3 of 359, in two builds. R0046 motion 3 stops in
+Stage 6 on face A:6, then on A:5, then names two missed intersections, and
+adopts at the third rung; P0026 motion 2 (the adjudicated minted tangency)
+names a non-manifold shell on B:2, then on A:2. Each follows a run that
+ended at its first stop, whose failure set was therefore not complete
+(N84); neither shows the recompute making a failure. The sweep's lines are
+identical to the recorded sweep.
+
+So the splice has no measured outcome customer, its cost customers are
+R0019 and F0067 (minutes, not the ceiling), and it stays unbuilt. The
+sign-off §7 asks for is the owner's.
+
 ## 6. The sweep's cost (not compliance)
 
 `sweep_reversed_intersections` restarts with a fresh whole-mesh Phase A

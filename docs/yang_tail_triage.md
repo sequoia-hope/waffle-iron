@@ -43,6 +43,30 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-23 (F3 L3, measured; nothing landed) — **a local recompute has no outcome customer and would not lower the ceiling's cost: at ×64 the refined region is the mesh**
+
+Ledger N62, `specs/yang_452_cp_region.md` §5. A print-only line per loop
+rung (scratch binary, tree restored): region share of faces and triangles,
+run time, failures naming no face of the region just refined. Corpus
+360C / 0W / 9E / 5EE under the census binary; sweep lines identical to the
+recorded sweep (1,389 OK / 97 ERR / 6 DIFF without R0025).
+
+| | in the loop | rungs | loop time | weighted outside the region | failing rungs | failure outside the region |
+|---|---|---|---|---|---|---|
+| corpus | 61 cases | 170 | 1,368 s | 211 s (15 %) | 88 | 0 |
+| moved builds | 270 builds, 76 cases | 636 | 5,573 s | 987 s (18 %) | 359 | 3 (R0046 m3 ×2, P0026 m2) |
+
+By density, corpus: ×2 28 % outside, ×4 15 %, ×8 28 %, ×16 31 %, ×32
+0.8 %, ×64 0.1 %. Cost customers: R0019 (78 % outside; Stage 4 on 42,000
+triangles per run) and F0067 (62 %; 9–12 s before Stage 2 and 5–6 s in it
+per run on a 918-face operand, the natural run's own cost). The three
+outside failures follow runs that ended at their first stop (N84).
+
+**Also read, not acted on:** F0067 spends 9–12 s before Stage 2 on 3,800
+triangles and P0028, P0029 and P0031 spend 35–77 s per run on meshes of
+150 to 9,000 triangles. Neither is the recompute's breadth; neither is
+attributed.
+
 ## 2026-12-22 (F3: the loop's ceiling; I2's customers read) — **F0064 converts at ×64 and C0117 under rotation at ×32: both were stopped by the density-16 ceiling and nothing else; R0025's moved builds cost 43 minutes of CPU**
 
 **The ceiling's customers** (ledger N67 amendment, `specs/yang_f3_i2_case_iv_filter.md` §4).
