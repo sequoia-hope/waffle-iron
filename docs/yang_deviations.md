@@ -8181,6 +8181,48 @@ measured rides on it. Real-geometry coverage of the same sections is
 and `kernel-v2/tests/kv5b_curved_boolean.rs`, which pass with the open
 conics read.
 
+**Measured (2026-12-23) — the mesh census on the adopted updated mesh.**
+The remediation waits for a valid updated mesh; with F2 landed this reads
+whether it has one. A print-only census in a scratch binary (tree restored)
+ran `cherchi_rs::detect_improper_contacts` on the Stage-5 mesh of every run
+— the whole arrangement after the §4.4.1 update, before the op's triangles
+are kept — classified every pair by face, operand and carrier surface, and
+marked the runs that are adopted. 366 of the 374 corpus cases were
+measured. F0064 was left out, and seven (P0005, P0025, P0028, P0029, P0031,
+P0043, P0056) ran into a 14 GB address-space cap inside the pair census
+itself (P0028 and P0029 peak near 250 MB without it).
+
+- 142 of 1,142 adopted meshes carry improper pairs, in 69 cases: 68
+  CORRECT and F0055. As the loop's trigger today, T3 would send those 68
+  to refinement.
+- 1,530,887 pairs: 1,223,556 between two triangles of ONE face (F0055
+  1,110,076; C0043 82,918; C0056 17,586; C0103 10,268), 307,148 between the
+  two operands on two different surfaces, 183 between two faces of one
+  operand. None lies on a surface the two operands share, and none is
+  unresolved.
+- Read against the update's own per-patch outcomes (`YANG_441_UPDATE_CENSUS`
+  into the same file, 365 cases): no adopted mesh whose every intersected
+  patch was planned without a refusal has an improper pair (89 of 89
+  clean). In 51 of the 69 cases every dirty mesh has a patch the update did
+  not rebuild; they hold 1,522,482 of the pairs, and the commonest reason
+  is the d(T) refusal (`ChordDegradation`, N106), then torus charts,
+  duplicate-vertex and theta-unwrap refusals. 16 cases (F0024,
+  F0077–F0082, F0084, F0085, R0012, R0014, R0031, R0060, R0076, R0081,
+  R0098; 3,196 pairs) are dirty in runs for which the update census
+  printed nothing, and two (F0083, P0015) are mixed. An unrebuilt patch is
+  not sufficient: 288 adopted meshes have one and are clean.
+- One pair read, F0024: a vertex of A lies on an unsplit edge of B, one
+  ulp off in x. A T-junction along a contact line, not a crossing.
+- Cost of the census alone: 9,480 s of CPU over the corpus, and the seven
+  cases above.
+
+The precondition does not hold yet. The mesh is clean wherever the update
+rebuilt every patch, and N106's refusals are the first thing between this
+entry and its trigger. Not read: how deep the pairs are (a touch one ulp
+deep, like F0024's, against a chord-deep crossing), why 16 cases print no
+update census, and whether refinement clears any of the 68. State
+unchanged: OPEN.
+
 ### N84 — Failure collection stops at the first fire (matrix O-5)
 
 **Paper.** §4.5 (`:656-659`): "we collect the point pairs" that fail, then

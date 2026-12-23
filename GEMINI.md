@@ -392,6 +392,16 @@ fix to a red main and for mechanism-free changes, and every use is logged.
 - **A killed run is not a hang.** R0025's four rotated builds take 43
   minutes of CPU together; say "did not finish in N minutes", never "does
   not finish", until one run has been left to end.
+- **The improper-pair census can take 16 GB on a small case.**
+  `YANG_SELFX_PROBE` (and any `detect_improper_contacts` census) over the
+  corpus ended twice on an out-of-memory kill, and the run reported
+  success with a third of the cases unrun. Cap each job (`ulimit -v`), run
+  at most six at once, leave F0064 out, and count the outcome lines before
+  reading a total.
+- **The updated mesh is not valid everywhere yet** (ledger N83, measured
+  2026-12-23): 68 CORRECT cases adopt a Stage-5 mesh with improper
+  triangle pairs, none of them a mesh whose patches the §4.4.1 update all
+  rebuilt. Do not wire a mesh-level §4.5.4 trigger before N106.
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.

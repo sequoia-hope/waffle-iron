@@ -67,6 +67,32 @@ triangles and P0028, P0029 and P0031 spend 35–77 s per run on meshes of
 150 to 9,000 triangles. Neither is the recompute's breadth; neither is
 attributed.
 
+## 2026-12-23 (F3, N83 measured; nothing landed) — **the updated mesh is not yet valid enough to trigger on: 68 CORRECT cases adopt a mesh with improper triangle pairs, and none of those meshes is one the §4.4.1 update rebuilt whole**
+
+Ledger N83 has the full record. Scratch census (tree restored):
+`detect_improper_contacts` on the Stage-5 mesh of every run, pairs
+classified, adopted runs marked, the update census written to the same
+file. 366 of 374 cases; F0064 left out, seven stopped by a 14 GB cap in the
+pair census (P0005, P0025, P0028, P0029, P0031, P0043, P0056).
+
+| adopted meshes (365 cases) | clean | with improper pairs |
+|---|---|---|
+| every intersected patch planned without a refusal | 89 | 0 |
+| a patch not rebuilt | 288 | 70 |
+| no update census printed | 623 | 72 |
+
+Pairs: 1,223,556 inside one face (F0055 1.11 million, C0043 83 thousand),
+307,148 between the operands on two different surfaces, 183 between two
+faces of one operand, none on a shared surface. Largest between-operand
+counts: P0055 89,989, F0060 31,650, R0038 27,491, C0058 26,368, F0056
+25,956, F0057 24,538. F0024's two pairs are a vertex of A on an unsplit
+edge of B, one ulp off.
+
+**Trap:** two runs of this census ended on an out-of-memory kill while
+the task reported success with a third of the cases unrun. The pair census
+allocates 16 GB on seven small cases. Cap each job (`ulimit -v`) and count
+the outcome lines.
+
 ## 2026-12-22 (F3: the loop's ceiling; I2's customers read) — **F0064 converts at ×64 and C0117 under rotation at ×32: both were stopped by the density-16 ceiling and nothing else; R0025's moved builds cost 43 minutes of CPU**
 
 **The ceiling's customers** (ledger N67 amendment, `specs/yang_f3_i2_case_iv_filter.md` §4).
