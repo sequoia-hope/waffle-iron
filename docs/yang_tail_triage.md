@@ -129,8 +129,17 @@ Read further with the bail probe printing its surfaces (scratch build):
   where the cylinders are tangent. In the unmoved build v99 and v102 sit
   on one ellipse 0.06 either side of that crossing, are passed over the
   same way and the build is CORRECT. Moved, v99 carries a third surface
-  at the natural run and the triple Newton diverges; which surface, and
-  why only when moved, is unread.
+  at the natural run and the triple Newton diverges. **Read:** the third
+  surface is B's cap plane, and it is tangent to A's cylinder — A's axis
+  is parallel to the plane and 0.3 from it, the radius, to 1e-16. That is
+  the line contact of N74 (the owner's per-piece ruling of 2026-12-10).
+  v99 is on A's cylinder and on the cap plane exactly and 9.2e-3 inside
+  B's cylinder: a point of B's rim circle beside the place it touches A.
+  There the three surfaces meet tangentially, so the triple system is
+  singular and no Newton step exists; the vertex falls through to the
+  ellipse audit. A tangential triple point is §4.3's tangency ground
+  (`:489-492`), with N74, not a first-fire stop to collect. Why the cap
+  plane joins the vertex's incidence only when moved is unread.
 
 ## 2026-11-28 (F2 sub-step split: the classes read the intersection loop, N55/N47) — **F0059 under motion 3 and F0055 under motions 0 and 1 convert; the rotated tail has three quiet mismatches**
 

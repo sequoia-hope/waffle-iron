@@ -519,8 +519,10 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       record-and-continue. *Measured 2026-12-22 on the rotated tail
       (`docs/yang_tail_triage.md`): three cases, three sites, every one
       with the same failure at every rung to ×64 — F0094 ×2 (parallel
-      cap planes, N108, F6), F0060 ×2 (the ellipse no-skip audit; two
-      distinct surfaces on three faces) and R0081 ×1 (the line∩line
+      cap planes, N108, F6), F0060 ×2 (the ellipse no-skip audit; a
+      tangential triple point of the N74 line contact — B's cap plane
+      is tangent to A's cylinder — where the triple Newton is singular:
+      §4.3 tangency, F4) and R0081 ×1 (the line∩line
       residue audit; four distinct surfaces at one vertex). R0081's is
       answered (N124): the vertex was exact on all four and the pre-scan
       freeze refused it, reading a near-flat cone's radial residual as a
