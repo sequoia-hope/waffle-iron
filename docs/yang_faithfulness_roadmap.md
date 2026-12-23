@@ -9,9 +9,10 @@ in `refs/text/yang2025_hybrid_boolean.txt` (`./scripts/extract-papers.sh`).
 
 ## 0. Why this is the priority now
 
-The corpus is at **360C / 0W / 9E / 5EE / 0T over 374** (2026-10-25). One
-actionable ERROR is left (F0064). The other eight are loud by design or
-adjudicated. More conversions can no longer measure progress. The code
+The corpus is at **360C / 0W / 9E / 5EE / 0T over 374** (2026-12-22). No
+actionable ERROR is left: eight are loud by design or adjudicated, and
+F0055 is the dip the owner took with F1's flip (kernel 1.0 gate 3.7). More
+conversions can no longer measure progress. The code
 still does a large share of the paper's work by substitute mechanisms:
 Stage-1 arms that predict where the mesh will fail, Stage-4 passes that
 repair what in-place relocation broke, a Stage-0 copy of Fig. 11, and an
@@ -518,12 +519,19 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       record-and-continue.
 - [ ] **L3:** recompute the intersections only in the refined region and
       splice the curve between p_f and p_b (`:659-671`; N62 locality).
-- [ ] **I2:** Case-IV rule-out on the full arrangement: merge across the
-      phantom, relabel by one new ray, re-keep, with the sag re-meshed by
-      L3. Customers: N68, and C0117, which today adopts only at the
-      loop's ceiling (the Stage-1 rim boost that pre-empted it is deleted)
-      and, moved rigidly, stops at that ceiling in 4 of 4 motions: a named
-      dip of the boost's removal, outside the corpus.
+- [ ] **I2:** Case-IV rule-out on the full arrangement
+      (`specs/yang_f3_i2_case_iv_filter.md`): a connected curve with no
+      converged point is removed, the two patches it separated are merged,
+      relabelled by one new ray and re-kept. Designed, not built: no corpus
+      case, sweep build or pin has such a curve (D1 census). C0117 and the
+      1e-5 coaxial wall, once named here, are Case V (Fig. 8, `:471-473`):
+      their phantom runs end on converged points of the cap's circle, and
+      the §4.5.2 loop clears them at ×32 and ×64.
+- [x] **The loop's ceiling** (N67): `FACE_REFINE_MAX` 16 → 64, first rung
+      still capped at 16. Done 2026-12-22: F0064 CORRECT at ×64, C0117
+      under four of four rigid motions at ×32, the 1e-5 wall at ×64; the
+      cases that never converge stay inside the wasm32 address space
+      (1.8 GB at ×64, 5.4 GB at ×128). Revisited with L3.
 - [x] Retire the crease and corner transits into the loop (N87): the paper
       sends boundary and corner points to §4.5.2 (`:635-657`, Fig. 13).
       Deleted 2026-11-13; the detection stays and the loop answers every
@@ -656,8 +664,8 @@ the first known item.
   answers them, as that milestone's *customer*. A case-specific fix that no
   milestone names is not built (cleanup §3: "a substitute that would
   convert a case is not built").
-- **F0064** and the loud-ceiling worklist are customers, not milestones.
-  Record which milestone each one waits on in `docs/yang_tail_triage.md`.
+- The loud-ceiling worklist is customers, not milestones. Record which
+  milestone each one waits on in `docs/yang_tail_triage.md`.
 - **Prospector seeds** keep running as the regression net. The
   "when the tail empties, run the next seed" loop no longer sets the work
   order.
@@ -755,3 +763,4 @@ the first known item.
 | 2026-12-10 | F1's flip, F0060's line pinch built on the owner's option 1 (N80; `specs/yang_442_classify_after_update.md` §6.4). On the whole arrangement the line-pinch split runs at Stage-4 entry where the op keeps all four triangles of the line, the certificate read in the result's winding; a line's ends (on a crossing curve) are left to the point split after the keep. The per-operand gate reads a pinch's copies as one point. After the keep, at recorded line vertices only, a four-triangle edge of one operand pairs by patch: the merge of a line end's twins folds an operand's own tangent ruling. Both needed for F0060. Today's order unchanged: yang-rs 1,571 / 0. Flipped corpus (scratch) **359C / 0W / 10E / 5EE**: the held figure less F0055, the named dip; F0060 CORRECT. Nothing in the code holds the flip; the flip commit restates three pins (the constant's, `m8_disc_coplanar`'s, the new F0060 pin's classify-first half). |
 | 2026-12-10 | **F1 complete: the flip** (N80 RESOLVED; matrix 4.4-17 ORDER → FAITHFUL; `specs/yang_442_classify_after_update.md` §6.7). `boolean::CLASSIFY_AFTER_UPDATE` = `true`: the whole arrangement goes through Stage 4 and the §4.4.1 update of both meshes, and the op's triangles are kept after it (`:574-578`). Pins restated: the constant's, F0060's classify-first half, `m8_disc_coplanar`'s subtract (now `disc_disc_crossing_subtract_leaves_b_unchanged`). Corpus **359C / 0W / 10E / 5EE / 0T** — the held figure less F0055, the dip the owner took with the flip (gate 3.7). Rewrite tier pass; always-on harness 689 / 0; sweep 1,385 OK / 102 ERR / 9 DIFF for 1,386 / 104 / 6: P0055 m2 and R0046 m3 ERR → OK, F0055 the dip, C0043 m0 OK → ERR (loud; a dropped disc updated before the keep exhausts the §4.5.2 loop where the coplanar caps meet the tangent wall; F3), F0060 m2 ERR → DIFF (3 bodies for 4, same exact volume; the line split pairs per operand — N74). Scoreboard: ledger debt 74 (36 OPEN + 36 DELEGATED + 2 PROPOSED); matrix not faithful 155 of 194 (6 ORDER). |
 | 2026-12-10 | F3 L2: the relocation phase collects every stop (N84 progress; matrix O-5, 4.5-03 notes; `specs/yang_452_cp_region.md` §4). The 16 stops that ended Stage 4 at one vertex's relocation record it and go on; one exit, one T1 site with its C_p span per vertex; the returned error is still the first. Corpus **359C / 0W / 10E / 5EE / 0T**, every case identical to the flip's run; sweep identical line for line (21 collecting exits, 12 with 2–4 stops); rewrite tier pass; always-on harness 689 / 0. Scoreboard unchanged (debt 74; not faithful 155): N84 stays OPEN for L2b. |
+| 2026-12-22 | **F3: the loop's ceiling 16 → 64; I2's two customers read as Case V** (N67 amended, N68 measured; `specs/yang_f3_i2_case_iv_filter.md`). C0117's cylinder×cylinder runs end on converged points of the circle the bore cuts in the cap, and the bore's lateral outside the boss is one patch through the circle's gaps: Fig. 8's last picture (`:471-473`), each run §4.5.2's C_p. Filtering them would leave a patch no ray can label; the paper's answer is the loop, which the ceiling stopped. `FACE_REFINE_MAX` = 64, the certificate's first rung held at `FIRST_RUNG_MAX` = 16, so a build that adopts at or below ×16 is unchanged. Corpus **360C / 0W / 9E / 5EE / 0T**: F0064 ERROR → CORRECT at ×64, no other case moved. Sweep, 373 cases, ceiling 16 against 64 from one tree: 1,381 OK / 102 ERR / 9 DIFF → 1,388 / 98 / 6, the 8 changed lines all C0117's (motions 0–3 ERR → OK at ×32) and F0064's; R0025's first motion finished in neither binary (the T6 traversal, `shell_contact::pieces_cross_point`). The 1e-5 coaxial wall pin assembles at ×64 (restated). Rewrite tier pass; always-on harness 689 / 0. The Case-IV filter (I2) is designed and unbuilt: no measured build has a curve with no converged point. Scoreboard unchanged (debt 74; not faithful 155). |

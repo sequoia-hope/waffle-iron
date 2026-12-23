@@ -167,7 +167,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N65 | RESOLVED (2026-09-27, P0002) | The §4.3.3 Case-IV per-claim verdict judged the EDGE ("any exact root inside the segment" ⇒ valid) instead of the vertex's OWN solution; a line × quadric solve with one in-segment root and one beyond the edge passed the vertex sitting on the far root, the phantom loop stayed MIXED and rode into Stage 6 as `ring rejected by CDT`. Now the vertex's own root (the nearest) is judged, per the paper's "no solution in one of the two parametric domains" — a statement about the solution, not the edge (spec `yang_433_case_iv_corner_phantom.md` §9) |
 | N66 | RESOLVED (2026-09-28, P0003) | Stage-4 relocation of a BOUNDARY point (one operand's model edge crossing the other's face) accepted any exact root of the extended surfaces — a circle × plane root past the plane face's edge, a line × torus root past the torus face's rim — and nothing asked whether the solution lay within the face's domain (§4.5: "cannot converge to a distance of 0 WITHIN THEIR DOMAINS"); the phantom junctions rode into Stage 6 as a stray edge the render tessellator declined. Now `boundary_domain_postcondition` (creases from the operand's B-Rep edges, a divider plane + extent per crease, the §3t sign test) records the fires and the op-level §4.5.2 ladder (`refine_452_domain`, deleted 2026-10-14 — now `boolean::refine_loop`) adopts a fire-free rung, else the natural output stands and the fires are inventoried — a hard STOP would convert five CORRECT gear cases the ladder cannot reach (spec `yang_45_boundary_point_domain_certificate.md` §7). **Amended 2026-10-16 (user sign-off): the ceiling is LOUD** — the loop adopts only an empty failure set; surviving failures STOP as `RefinementExhausted` (corpus 358C → 350C, eight recorded failures that used to ship) |
 | N67 | RESOLVED (2026-10-03, P0015) | The §4.5.2 op-level ladder treated its UNDER-RESOLUTION certificate as a futility PROOF: a demand past `REFINE_452_MAX_FACTOR` yielded an EMPTY rung list, so the op ran no refinement at all and its Stage-4 STOP stood by construction. The paper's loop skips no rung on a prediction — "The above procedures are repeated if optimization failure persists. The algorithm is guaranteed to terminate since the mesh intersections converge to the spline surface intersections under refinement" (`refs/text/yang2025_hybrid_boolean.txt:665-670`, §4.5). Measured on P0015: demand 159.37, and the op CONVERGES at `d_ε/32` (0 unpaired, 0 improper) while the certificate still read 9.96 — the inequality `d_ε/f < |d_far(q)|` is SUFFICIENT for placing that corner, never NECESSARY for a watertight output, and the re-measured demand is exactly `demand / f` (the corner clearance is refinement-invariant), so it carries no new information per rung. The ceiling now BOUNDS the ladder instead of vetoing it: a demand outside the budget runs the whole budget `[2, 4, 8, 16, 32, 64]` under the unchanged Q3 guard shell (spec `specs/yang_452_local_refinement.md` §10). The skip of rungs below an IN-budget demand is untouched and recorded as open in §10.5 **Amended 2026-10-25 (user-signed, "slow and correct"): the one loop's signature-repeat convergence monitor is deleted and `FACE_REFINE_MAX` is 8 → 16.** P0056 / F0067 read flat failure sets through ×8 and converge at ×16. |
-| N68 | **OPEN** (index corrected 2026-10-17, matrix L-1: the density guard that had resolved it was deleted 2026-10-14; the rule-out still acts only on closed components; P0013 converts through the §4.5.2 loop) | The §4.3.3 Case-IV rule-out only fires on a CLOSED component of refuted corners, so a phantom BUMP on a REAL intersection curve is never ruled out — the paper rules out per SOLUTION, not per loop. Two sub-gaps feed it: a claim whose shared edge is CURVED is declined outright (`CURVED-EDGE`, no verdict either way), and the §4.5.2 under-resolution demand is dropped whenever the clearance bound floors at 0 — which the 65-sample Lipschitz slack `len/128` guarantees for a short land on a long edge (P0013: a 9.2807e-6 land on a 5.1769e-3 edge). P1 fixed the clearance exactly (cylinders); the rule-out's loop shape and the guard's default-off state remain |
+| N68 | **OPEN** (the rule-out acts only on closed components, by STOP-and-refine; no build measured has a curve with no converged point, so the filter of `specs/yang_f3_i2_case_iv_filter.md` §5 is unbuilt; C0117 and the 1e-5 wall are Case V and clear by refinement, N67 amendment 2026-12-22) | The §4.3.3 Case-IV rule-out only fires on a CLOSED component of refuted corners, so a phantom BUMP on a REAL intersection curve is never ruled out — the paper rules out per SOLUTION, not per loop. Two sub-gaps feed it: a claim whose shared edge is CURVED is declined outright (`CURVED-EDGE`, no verdict either way), and the §4.5.2 under-resolution demand is dropped whenever the clearance bound floors at 0 — which the 65-sample Lipschitz slack `len/128` guarantees for a short land on a long edge (P0013: a 9.2807e-6 land on a 5.1769e-3 edge). P1 fixed the clearance exactly (cylinders); the rule-out's loop shape and the guard's default-off state remain |
 | N69 | **RESOLVED** (corpus-proven 2026-10-03 late evening UTC: 322C/0W/9E/5EE/0T over 336, one move, zero regressions; P0023/P0024: graze-aware §5 ray selection LANDED always-on with the kill switch `CHERCHI_GRAZE_AWARE_RAY=0`; corpus NOT re-measured — the `full_corpus_categorized` flip proof is OWED, see the dated section below) | Cherchi 2022 §5 in/out classification picks the FIRST non-border explicit patch vertex and casts a +X ray, and never checks that the ray crosses the other input TRANSVERSALLY. When the origin sits on a shared edge the ray runs ALONG an edge of the other operand — its line is the intersection of two of that operand's face planes, so it is coplanar with both and crosses neither — and the degenerate vertex/edge ring resolution (`perturbRayAndFindIntersTri`) counts exactly ONE hit where a graze must count 0 or 2. The nearest-hit orientation then reads "entering" and the whole patch is labeled INSIDE the other input. Measured 2026-10-03 on two 10 mm cubes meeting along one edge, flush in the third axis: `Intersect` returns a copy of operand A (volume 1.0000000000000002e-6 m³, A's own) and `Union` returns one operand, dropping the other — a SILENT WRONG, no STOP, in 2 of 3 orientations (the third's ray misses the other operand and is correct). NOT a port divergence: the C++ reference `mesh_booleans` was run on the same two meshes and emitted byte-identical labels (`0 | 1 | 0` for all 12 of A's triangles) and the same operand-copy output, so cherchi-rs is in exact parity and the METHOD has no answer here. The paper's own remedy shape exists one branch over — the rational fallback already retries axes when "all three axis rays graze input geometry exactly" — but the f64 explicit branch, which is what production takes, has no graze test and no retry. Remediation: reject a candidate ray that is coplanar with any candidate triangle of another label it meets, and try the next origin/axis (exact, and byte-neutral on every non-grazing input). **LANDED 2026-10-03 late** as an always-on rule with the `CHERCHI_GRAZE_AWARE_RAY=0` kill switch: all three orientations of the fixture now return the HONEST answers (`Intersect` ⇒ `EmptyBooleanResult`, `Union` ⇒ `InvalidBooleanOutput("an undirected output edge is not used by exactly two directed edges")`) and the containment net stays silent. The corpus was NOT re-measured in the landing session (a `full_corpus_categorized` run was already in flight) — the flip proof is OWED |
 | N70 | RESOLVED (2026-10-03, P0014) | The arrangement's LPI pencil at a near-on-plane operand vertex had no reconciliation (row added 2026-10-17; it had been missing from this index) |
 | N71 | RESOLVED (2026-10-03, P0017/P0018) | kernel-v2's developable-patch material-CCW postcondition (`validate_cylinder_patch` / `validate_cone_patch`) measured its chart winding on a VERTICES-ONLY shoelace — every boundary edge replaced by its chart CHORD. A loop's winding is a property of its boundary CURVES: the planar arm has always known this (`geom::planar_loop_signed_area` adds each arc's exact circular-segment area to the chord polygon's), and §4.1's parametric-domain triangulation is defined on the domain bounded by the curves' images, not their chords. A patch whose boundary curve bulges further across the chart than the patch is wide therefore read the OPPOSITE sign and the kernel rejected its OWN correct output. Measured on P0018's `FaceId(27)`: an oblique plane∩cylinder ellipse arc whose chart image `h(θ) = 349.0216 − 221.2497·cos(θ − 0.42957)` dips to 127.77 at θ = 0.4296 while BOTH its endpoints and the whole 7-chord return polyline sit at 143.79–147.87 — chord shoelace −4.575 (a hole) against a canonical-chart +18.305 (material); on P0017's cone sliver, −6.723e-7 against +7.175e-8 (the chord polygon also overstates the area ~9×). Both arms now append each boundary curve's chart image via `tessellate::sampling` (`arc_interior_samples_frac`, `ellipse_interior_samples`, `hyperbola_interior_samples`, `surface_pair_edge_samples`) at the canonical chord density `RENDER_CHORD_TOLERANCE_REL` — the same polygon the render CDT triangulates (crate hard rule 5, one engine). Net winding, the band/apex-cap `mean_h` rules and every other tier are untouched (`mean_h` still reads loop VERTICES only). The quartic `SurfacePair` chart image has no closed form, so unlike the planar arm this is the canonical chart polygon rather than an exact integral — the exact closed forms for the conic arms (`h(θ)` sinusoidal on a cylinder, `τ(θ) = D/(n·â + tanα·B·cos(θ−φ))` on a cone) are the open refinement |
@@ -507,12 +507,13 @@ independently" (`:397-402`). It had no ledger entry of its own (cleanup §2a,
 matrix "code with no paper row"). Deleted under the owner's ruling of
 2026-11-13 (roadmap §1 item 4). Without it the overlap reaches the
 arrangement, the run fails, and the §4.5.2 loop refines the faces named:
-F0088 adopts at density 2, C0117 at density 16, the loop's ceiling. A pair
-whose gap the ceiling cannot clear stops loudly as `RefinementExhausted`
-and is a customer of roadmap F3 item I2; the first is pinned, a coaxial
-tube with a 1e-5 wall at r = 0.5
-(`kernel-v2/tests/s434_typed_rim_seam_mint.rs::a_1e5_coaxial_wall_stops_loudly_at_the_refinement_ceiling`,
-which assembled under the boost). Corpus 360C / 0W / 9E / 5EE / 0T, no case
+F0088 adopts at density 2, C0117 at density 16. A pair whose gap the
+loop's ceiling cannot clear stops loudly as `RefinementExhausted`. At the
+ceiling of that date (16) the first such pair was a coaxial tube with a
+1e-5 wall at r = 0.5; it adopts at density 64 since 2026-12-22 and is
+pinned there
+(`kernel-v2/tests/s434_typed_rim_seam_mint.rs::a_1e5_coaxial_wall_assembles_at_the_loops_sixth_doubling`;
+it assembled under the boost). Corpus 360C / 0W / 9E / 5EE / 0T, no case
 moved; eight outputs change and stay CORRECT (C0061, C0069, F0044,
 F0087–F0090, R0021). Prospector seed 6 is verdict-identical with and without
 it (188C / 0W / 10E / 2T). State unchanged: OPEN.
@@ -541,6 +542,38 @@ of 185 cases reaching the site, C0117 alone has Case-IV runs (12 at density
 1, all cylinder×cylinder, smallest miss 1.000e-4 = the wall's gap; none in
 its adopted ×16 build). Rotation sweep verdicts identical; 911 builds reach
 the site and only C0117's five (reference + 4 motions) have Case-IV runs.
+State unchanged: OPEN.
+
+**Measured 2026-12-22: C0117's runs are Case V; the filter has no measured
+customer.** `stage4_phantom::census_case_iv_structure` (print-only,
+`YANG_433_PHANTOM`) prints what a run with no vertex on both surfaces
+separates. On C0117 at density 1 each of the 12 cylinder×cylinder runs goes
+from the boss's bottom rim to its top rim, and each end is a rim vertex that
+also ends a piece of the circle the bore cuts in the cap: a converged point
+of the neighbouring pair. The bore's circle on each cap is six pieces with
+six gaps, where the bore's 8-gon pokes outside the boss's 10-gon. The bore's
+lateral is six patches inside the boss and ONE patch outside it (17,692
+triangles): below the boss, above it, and the slivers between, joined
+through the gaps. Removing the runs and merging across them (spec D2, D3)
+would leave the bore's lateral one patch that no ray can label; the circle
+that divides it is not in the mesh.
+
+This is Fig. 8's last picture (`:471-473`: "the red and blue curves
+represent adjacent surfaces. The two blue surfaces do not intersect, but
+their meshes do"), Case V (`:440-442`), and each run is §4.5.2's C_p,
+"bounded by two successfully optimized points p_f and p_b on boundary
+curves belonging to different patches" (`:659-663`). The owner's reading of
+2026-12-10 already says so: Case IV is a curve with "no converged point, so
+§4.5.1 has no v0, v1 and §4.5.2 no p_f, p_b". The surface-pair grain of the
+D1 census is finer than that reading and is a measurement, not the filter's
+unit (spec §3.1, corrected). The paper's remedy for Case V is refinement
+"repeated if optimization failure persists" (`:665-670`), and the loop
+clears both customers once its ceiling lets it (N67 amendment of this
+date): rotated C0117 at ×32, the 1e-5 wall at ×64.
+
+What is left here: layers 1 and 2 as they stand, for a connected curve with
+no converged point. No corpus case, sweep build or pin has one by the
+solve's verdict, so the filter (spec §5, D2–D4) is designed and unbuilt.
 State unchanged: OPEN.
 
 ### N2 — Stage-4 mesh-updating / CDT absent (relocation-only)
@@ -6513,12 +6546,63 @@ P0061 14.5 → 104.8 s, F0064 45.0 → 134.1 s (still ERROR), P0026
 0.8 → 6.7 s. Per the user's direction, a cheaper loop is a future recorded
 deviation, measured against this correct one; it does not come back as an
 early-stop guess. Pins:
-`tests_unit/s452_under_resolution_ladder.rs::p0015_s_demand_past_the_old_ceiling_starts_at_the_ceiling`
-(ceiling 16) and the smoke pins P0056 / P0061 → SupportedCorrect.
+`tests_unit/s452_under_resolution_ladder.rs::p0015_s_demand_past_the_first_rung_cap_starts_at_the_cap`
+(the first rung's cap, 16; the 2026-12-22 amendment below raises the loop's
+ceiling to 64) and the smoke pins P0056 / P0061 → SupportedCorrect.
 Landing corpus (release, 8 jobs, 900 s, wall 930.9 s): **360C / 0W / 9E /
 5EE / 0T**, the same three moves as the experiment and zero detail drift
 against it. F0067 took 672.2 s CPU (75 % of the case budget), P0061 103.9 s,
 F0064 135.4 s, P0026 8.3 s.
+
+**Amended 2026-12-22: the loop's ceiling is density 64; the certificate's
+first rung stays capped at 16.** The lesson recurred a third time. Three
+customers were stopped by `FACE_REFINE_MAX = 16` and by nothing else, each a
+step function of density that clears one or two doublings later
+(`specs/yang_f3_i2_case_iv_filter.md` §2, §4):
+
+- **C0117 under a rigid motion** (a 1e-4 coaxial tube wall at r = 0.5): 36 /
+  72 / 144 / 288 / 160 failures at ×1 … ×16, none at ×32, in four of four
+  motions. Each adopted body has the unmoved body's exact volume to 12
+  digits (6.2825569886e-4).
+- **The 1e-5 coaxial wall** (`kernel-v2/tests/s434_typed_rim_seam_mint.rs`):
+  36 / 72 / 144 / 288 / 576 / 1,152, none at ×64, where the boss's sag
+  (6.0e-6) is under the wall. 39 s, 0.5 GB.
+- **F0064**, the corpus's one open actionable ERROR row: adopted at ×64,
+  SUPPORTED_CORRECT, one body of χ = 5 with the exact volume its rotated
+  builds already had (2.672882161029e-1). 446 s alone (564 s inside the 12-job corpus run) CPU against 36 s
+  for the stop; 3.1 GB.
+
+`FACE_REFINE_MAX` is 64 (six doublings). `density_for_demand` is capped at a
+constant of its own, `FIRST_RUNG_MAX = 16`: a certificate is sufficient for
+one corner and never necessary for a closed result, so it does not skip
+rungs it was never measured on, and every build that adopts at or below ×16
+takes the path it took before. It stays a ceiling, and loud (N66). The
+number is a resource bound: the cases that never converge pay the whole
+climb, and at ×64 the worst measured peak is 1.8 GB (C0109; C0107 1.4 GB,
+P0026 1.0 GB, 26–41 s each), inside the wasm32 address space, while at ×128
+the same cases reach 3.8–5.4 GB and convert nothing more. The locality of
+§4.5.2 (N62, roadmap F3 item L3) is what makes a deeper climb cheap; the
+ceiling is revisited with it.
+
+Measured (release, 900 s): corpus **360C / 0W / 9E / 5EE / 0T**, F0064 ERROR → CORRECT and
+no other case moved. Rigid-motion sweep, ceiling 16 against 64 from one
+tree, 373 cases complete: 8 of 1,866 lines differ, all of them these two
+cases (C0117 motions 0–3 ERR → OK; F0064 unmoved ERR → OK, so its motions
+0–2 read OK where they read DIFF against a failed reference; its motion 3
+stays loud). 1,381 OK / 102 ERR / 9 DIFF → 1,388 / 98 / 6. R0025's first
+motion did not finish in either binary in 30 minutes of CPU: the T6 near-miss
+traversal (`shell_contact::pieces_cross_point`) on its revolve cut, a cost
+this change does not touch. Always-on harness 689 / 0; rewrite tier pass.
+Pins: `tests_unit/s452_under_resolution_ladder.rs`
+(`p0015_s_demand_past_the_first_rung_cap_starts_at_the_cap`,
+`the_loop_s_ceiling_is_two_doublings_past_the_first_rung_cap`) and
+`s434_typed_rim_seam_mint.rs::a_1e5_coaxial_wall_assembles_at_the_loops_sixth_doubling`
+(restated from its loud form).
+
+**Sign-off:** the owner's direction of 2026-10-25 ("slow and correct …
+optimized deviations" later) covers a ceiling that trades a correct result
+for cost. The number 64 and the wasm32 reason for it are mine and are put
+to the owner (2026-12-22).
 
 ## N70 — the arrangement's LPI pencil at a near-on-plane operand vertex had no reconciliation (P0014)
 

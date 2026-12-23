@@ -629,7 +629,7 @@ pub(crate) fn weld_lpi_pencils(
     welded
 }
 
-/// Iteration cap of the §4.5.2 loop: four doublings reach `FACE_REFINE_MAX`
+/// Iteration cap of the §4.5.2 loop: six doublings reach `FACE_REFINE_MAX`
 /// from the natural density; the cap bounds a loop whose region keeps
 /// naming NEW faces (the paper's loop terminates by convergence under
 /// refinement; the cap is the budget that makes that finite in practice).

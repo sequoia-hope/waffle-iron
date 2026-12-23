@@ -22,7 +22,7 @@
 //! the first rung is the start of the sequence, never its end.
 
 use crate::boolean::failures::density_for_demand;
-use crate::stage1_tessellate::FACE_REFINE_MAX;
+use crate::stage1_tessellate::{FACE_REFINE_MAX, FIRST_RUNG_MAX};
 
 /// R0085 op 2: the torus's Stage-1 chord band and the tightest crossed
 /// corner's clearance (`YANG_S4_CARRIER_DOMAIN=census`, `-RESOLUTION` v4214).
@@ -60,14 +60,25 @@ fn r0085_s_rider_demand_names_density_eight() {
 }
 
 #[test]
-fn p0015_s_demand_past_the_old_ceiling_starts_at_the_ceiling() {
-    // √159 ≈ 12.6 → 16, which is the ceiling since 2026-10-25 (it was 8, the
-    // old d_ε/64 as a density, until P0056 / F0067 measured convergence at
-    // ×16). P0015 converged at d_ε/32 while its certificate read 159 — a
-    // demand past the ceiling certifies nothing about the rungs inside it.
-    assert_eq!(FACE_REFINE_MAX, 16, "four doublings from the natural mesh");
+fn p0015_s_demand_past_the_first_rung_cap_starts_at_the_cap() {
+    // √159 ≈ 12.6 → 16, the largest first rung. P0015 converged at d_ε/32
+    // while its certificate read 159: a demand past the cap certifies
+    // nothing about the rungs inside it, and nothing about the ones past it
+    // either, so the loop reaches those by doubling.
+    assert_eq!(FIRST_RUNG_MAX, 16, "four doublings from the natural mesh");
     assert_eq!(density_for_demand(Some(159.37)), 16);
-    assert_eq!(density_for_demand(Some(4096.0)), FACE_REFINE_MAX);
-    assert_eq!(density_for_demand(Some(1e12)), FACE_REFINE_MAX);
+    assert_eq!(density_for_demand(Some(4096.0)), FIRST_RUNG_MAX);
+    assert_eq!(density_for_demand(Some(1e12)), FIRST_RUNG_MAX);
     assert_eq!(density_for_demand(Some(60.0)), 8, "√60 ≈ 7.7 → 8");
+}
+
+#[test]
+fn the_loop_s_ceiling_is_two_doublings_past_the_first_rung_cap() {
+    // F0064 and a 1e-5 coaxial tube wall at r = 0.5 clear at ×64; C0117's
+    // 1e-4 wall clears at ×32 under every rigid motion measured. The paper's
+    // loop has no ceiling (`:665-670`); this one is loud and is the largest
+    // doubling whose never-converging cases stay inside the wasm32 address
+    // space.
+    assert_eq!(FACE_REFINE_MAX, 64, "six doublings from the natural mesh");
+    assert_eq!(FACE_REFINE_MAX, 4 * FIRST_RUNG_MAX);
 }

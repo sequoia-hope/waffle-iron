@@ -703,6 +703,96 @@ pub(crate) fn census_solve_components(
     }
 }
 
+/// F3 I2 structure census, print-only (`YANG_433_PHANTOM`): what a Case-IV
+/// run separates. For each surface-pair run with no vertex on both surfaces,
+/// its vertices, the triangles on each of its edges by (operand, face, side
+/// label), and at each end vertex every other incidence edge with its
+/// entries. The triangle counts per (operand, face, label) follow.
+pub(crate) fn census_case_iv_structure(
+    mesh: &crate::Mesh,
+    attribution: &crate::brep::TriangleAttributionMap,
+    side_labels: &crate::brep::TriangleSideLabelMap,
+    inc: &BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
+) {
+    let key_of = |t: usize| -> Option<(InputId, u32, u32, [bool; 2])> {
+        let at = attribution.attributions.get(t).copied().flatten()?;
+        let l = side_labels.labels.get(t)?;
+        Some((at.input, at.face, l.cherchi_patch, l.inside))
+    };
+    let mut sizes: BTreeMap<String, usize> = BTreeMap::new();
+    for t in 0..mesh.tris.len() {
+        *sizes.entry(format!("{:?}", key_of(t))).or_default() += 1;
+    }
+    for (k, n) in &sizes {
+        eprintln!("[i2-structure] tris {k} = {n}");
+    }
+    let mut edge_tris: BTreeMap<(u32, u32), Vec<usize>> = BTreeMap::new();
+    for (t, tri) in mesh.tris.iter().enumerate() {
+        for k in 0..3 {
+            let (s, e) = (tri[k], tri[(k + 1) % 3]);
+            edge_tris
+                .entry(if s < e { (s, e) } else { (e, s) })
+                .or_default()
+                .push(t);
+        }
+    }
+    for (&(s, e), entries) in inc {
+        let only = |i: InputId| -> Vec<Surface> {
+            entries
+                .iter()
+                .filter(|&&(j, sf)| j == i && !entries.iter().any(|&(k, t)| k != i && t == sf))
+                .map(|&(_, sf)| sf)
+                .collect()
+        };
+        let (oa, ob) = (only(InputId::A), only(InputId::B));
+        let ([sa], [sb]) = (&oa[..], &ob[..]) else {
+            continue;
+        };
+        let off = |v: u32| -> bool {
+            let p = mesh.verts[v as usize];
+            let da = crate::geom::signed_distance_to_surface(*sa, p).map(f64::abs);
+            let db = crate::geom::signed_distance_to_surface(*sb, p).map(f64::abs);
+            let scale = p.as_array().iter().fold(0.0f64, |m, c| m.max(c.abs()));
+            matches!((da, db), (Ok(x), Ok(y)) if x.max(y) > cad_primitives::TAU_MODEL * (1.0 + scale))
+        };
+        if !(off(s) && off(e)) {
+            continue;
+        }
+        let (ps, pe) = (
+            mesh.verts[s as usize].as_array(),
+            mesh.verts[e as usize].as_array(),
+        );
+        eprintln!(
+            "[i2-structure] edge ({s},{e}) ({:.6},{:.6},{:.6})-({:.6},{:.6},{:.6}) tris {:?}",
+            ps[0],
+            ps[1],
+            ps[2],
+            pe[0],
+            pe[1],
+            pe[2],
+            edge_tris
+                .get(&(s, e))
+                .into_iter()
+                .flatten()
+                .map(|&t| format!("{:?}", key_of(t)))
+                .collect::<Vec<_>>()
+        );
+        for v in [s, e] {
+            for (&(s2, e2), en2) in inc {
+                if (s2 == v || e2 == v) && (s2, e2) != (s, e) {
+                    let kinds: Vec<String> = en2
+                        .iter()
+                        .map(|&(i, sf)| {
+                            format!("{i:?}:{}", crate::stage4_correct::surface_kind_name(sf))
+                        })
+                        .collect();
+                    eprintln!("[i2-structure]   at v{v}: edge ({s2},{e2}) {kinds:?}");
+                }
+            }
+        }
+    }
+}
+
 /// A certified phantom intersection loop (inc-2).
 #[derive(Debug, Clone)]
 pub(crate) struct PhantomLoopCertificate {

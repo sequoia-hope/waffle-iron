@@ -139,22 +139,20 @@ fn merged_tube_gap_sweep() {
     }
 }
 
-/// A 1e-5 wall at r = 0.5 is thinner than refinement can clear: the chord
-/// meshes of the two coaxial cylinders still overlap at the §4.5.2 loop's
-/// last density (16), so the boolean stops loudly. The paper does not refine
-/// a Case-IV phantom away, it rules the phantom out in the optimization
-/// (§4.3, `refs/text/yang2025_hybrid_boolean.txt:528-532`). When that
-/// rule-out lands (roadmap F3 item I2, ledger N68) this tube assembles and
-/// joins the sweep above.
+/// A 1e-5 wall at r = 0.5: the chord meshes of the two coaxial cylinders
+/// cross until the boss's sag is under the wall, at the §4.5.2 loop's sixth
+/// doubling (density 64, sag 6.0e-6). The two cylinders do not intersect and
+/// the cap next to the boss's cylinder does meet the bore: the paper's Case
+/// V (`refs/text/yang2025_hybrid_boolean.txt:440-448`, Fig. 8), answered by
+/// refinement "repeated if optimization failure persists" (`:665-670`).
+/// At a ceiling of density 16 this build stopped as `RefinementExhausted`
+/// (roadmap F3 item I2, ledger N67, N68).
 #[test]
-fn a_1e5_coaxial_wall_stops_loudly_at_the_refinement_ceiling() {
+fn a_1e5_coaxial_wall_assembles_at_the_loops_sixth_doubling() {
     let mut arena = BrepArena::new();
-    let err = tube(&mut arena, 0.49999, 0.0).expect_err("a 1e-5 wall is past the ceiling");
-    let msg = format!("{err:?}");
-    assert!(
-        msg.contains("§4.5.2 local refinement ended"),
-        "the stop must be the refinement loop's: {msg}"
-    );
+    let s = tube(&mut arena, 0.49999, 0.0).expect("a 1e-5 wall assembles");
+    assert_canonical_in_phase(&arena, s, 0.49999);
+    tessellate(&arena, s).expect("renders");
 }
 
 /// The tool's own lattice phase (30° rotated sketch frame) does NOT leak

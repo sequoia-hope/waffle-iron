@@ -5432,6 +5432,14 @@ fn stage4_relocate_and_correct_inner(
         if std::env::var_os("YANG_433_PHANTOM").is_some() {
             crate::stage4_phantom::census_case_iv_phantom(mesh, brep_a, brep_b, &inc_bc);
         }
+        if std::env::var_os("YANG_433_PHANTOM").is_some() {
+            crate::stage4_phantom::census_case_iv_structure(
+                mesh,
+                attribution,
+                side_labels,
+                &inc_bc,
+            );
+        }
         // F3 I2 D1 census (print-only; `specs/yang_f3_i2_case_iv_filter.md`).
         if std::env::var_os("YANG_433_PHANTOM").is_some()
             || std::env::var_os("YANG_I2_CENSUS_LOG").is_some()

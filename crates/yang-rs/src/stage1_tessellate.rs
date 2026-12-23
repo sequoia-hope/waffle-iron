@@ -154,20 +154,29 @@ pub(crate) fn stage1_tessellate_with_standing_overrides(
 /// map is the Stage-1 byte-identical identity.
 pub(crate) type FaceRefine = std::collections::BTreeMap<u32, u32>;
 
-/// The largest per-face density factor the §4.5.2 loop may reach: 8, the
-/// old whole-op ladder's measured ceiling `d_ε/64` expressed as a DENSITY
-/// (chord sagitta ∝ 1/N², so d_ε/64 is √64 = 8× the natural rim count;
-/// R0085, P0015 and P0039 all converge at or before it, and the gear cases
-/// that never converge — R0070, P0005's second op — stop paying there).
-/// Three doublings from the natural mesh. (Phase 1a first wrote 64 here,
-/// reading the d_ε divisor as a density; corrected 2026-10-14 in Phase 1c
-/// when P0005's gear climbed to ×64 for 82 s on a CORRECT body.)
+/// The largest per-face density factor the §4.5.2 loop may reach: six
+/// doublings of the natural mesh. The paper's loop has no ceiling: it is
+/// "repeated if optimization failure persists" and ends by convergence
+/// (`refs/text/yang2025_hybrid_boolean.txt:665-670`). Ours is loud
+/// (`YangError::RefinementExhausted`, ledger N66) and is a resource bound,
+/// not a prediction (ledger N67): a failure set is a step function of
+/// density, flat until the chord sag drops below the clearance it hides.
 ///
-/// Raised to 16 (four doublings) 2026-10-25, user-signed ("i am open to a
-/// slow and correct kernel", ledger N67 amendment): P0056's and F0067's
-/// failure sets stay flat through ×8 and clear at ×16 — a real corner
-/// 0.727 inside an r = 3600 rim's chord sag. Cost: F0067 214 → 586 s CPU.
-pub(crate) const FACE_REFINE_MAX: u32 = 16;
+/// Measured customers of each doubling: P0056 and F0067 clear at ×16 (a
+/// corner 0.727 inside an r = 3600 rim's sag); a 1e-4 coaxial tube wall at
+/// r = 0.5 (C0117) clears at ×16 as authored and at ×32 under four of four
+/// rigid motions; F0064 and a 1e-5 wall clear at ×64. The cases that never
+/// converge pay the whole climb: at ×64 the worst measured peak is 1.8 GB
+/// (C0109), inside the wasm32 address space; at ×128 it is 5.4 GB, outside
+/// it (`specs/yang_f3_i2_case_iv_filter.md` §4).
+pub(crate) const FACE_REFINE_MAX: u32 = 64;
+
+/// The largest FIRST rung an under-resolution certificate may ask for
+/// (`boolean::failures::density_for_demand`). A certificate's demand is
+/// sufficient for placing one corner, never necessary for a closed result
+/// (ledger N67), so it may skip rungs only inside the range it was measured
+/// on; past this the loop climbs by doubling.
+pub(crate) const FIRST_RUNG_MAX: u32 = 16;
 
 /// The density factor of face `f` under `face_refine` (1 when absent).
 pub(crate) fn face_refine_factor(face_refine: &FaceRefine, f: usize) -> u32 {
