@@ -43,7 +43,7 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
-## 2026-12-22 (F3: the loop's ceiling; I2's customers read) — **F0064 converts at ×64 and C0117 under rotation at ×32: both were stopped by the density-16 ceiling and nothing else; R0025's first motion spins in the T6 traversal**
+## 2026-12-22 (F3: the loop's ceiling; I2's customers read) — **F0064 converts at ×64 and C0117 under rotation at ×32: both were stopped by the density-16 ceiling and nothing else; R0025's moved builds cost 43 minutes of CPU**
 
 **The ceiling's customers** (ledger N67 amendment, `specs/yang_f3_i2_case_iv_filter.md` §4).
 One tree, two binaries (`FACE_REFINE_MAX` 16 and 64, first rung capped at 16
@@ -65,13 +65,33 @@ end on converged points of the circle the bore cuts in each cap, and the
 bore's lateral outside the boss is one 17,692-triangle patch through that
 circle's six gaps. The Case-IV filter would not have built it.
 
-**R0025 under motion 0 does not finish** (more than 30 minutes of CPU at either
-ceiling, 65 MB; the unmoved case takes seconds). The stack is
+**R0025's four moved builds cost 2,600 s of CPU between them** (80 MB;
+the same at either ceiling, all four OK with the same hashes; the unmoved
+case takes 18 s in the corpus run). A stack read 75 s into the first is
 `boolean::failures::record_missed_intersections` → `shell_contact::contact_pairs`
-→ `pieces_cross_point`, more than 20 levels deep: the T6 near-miss check splitting a
-piece pair on the revolve cut of the 2.2e3-scale gear. Unread past the
-stack. It is a cost of T6 (roadmap F4, "T6 detection floor", N89 item 2),
-not of the loop, and it is the one sweep build without a verdict.
+→ `pieces_cross_point`, more than 20 levels deep: the T6 near-miss check
+splitting a piece pair on the revolve cut of the 2.2e3-scale gear. Unread
+past that one stack: where the rest of the time goes is not measured. If
+it is T6, it is a cost of the detection floor (roadmap F4, N89 item 2),
+not of the loop. In a full sweep it holds its worker for the whole run.
+
+**The rotated tail by stop** (ceiling 64; 98 moved builds end in an error,
+read from the sweep's own lines). 20 are the five EXPECTED_ERROR cases, 27
+the eight loud-by-design rows, 2 are F0055. The other 49:
+
+| Stop | Builds | Cases |
+|---|---|---|
+| kernel-v2 extrude `NonPlanarFace` (no boolean reached) | 14 | C0038 ×4, C0040 ×3, F0071 ×2, F0072 ×3, F0084, R0081 |
+| Stage 0 `coplanar input face pair` | 7 | F0075 ×4, F0027, F0064, F0070 |
+| kernel-v2 `TessellationFailed` | 6 | C0056 ×3, R0003 ×3 |
+| Stage 1 chain / rim-crossing override | 6 | R0085 ×3, R0059 ×2, C0048 |
+| `RefinementExhausted` | 5 | C0010 ×4 (`NonManifoldMesh`), F0072 (`MissedIntersection`) |
+| Stage 4 relocation region, `LocalRefinementRequired` | 5 | F0060 ×2, F0094 ×2, R0081 |
+| Stage 3 `AmbiguousCurve` | 3 | C0043 ×2, F0060 |
+| kernel-v2 `SelfIntersectingBooleanOutput` | 3 | F0094, R0047, R0077 |
+
+Neither Stage-4 message carries the loop's ladder (×2 … ×64): for those
+ten builds it is unread.
 
 ## 2026-11-28 (F2 sub-step split: the classes read the intersection loop, N55/N47) — **F0059 under motion 3 and F0055 under motions 0 and 1 convert; the rotated tail has three quiet mismatches**
 

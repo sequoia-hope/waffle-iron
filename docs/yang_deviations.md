@@ -6586,11 +6586,12 @@ ceiling is revisited with it.
 
 Measured (release, 900 s): corpus **360C / 0W / 9E / 5EE / 0T**, F0064 ERROR → CORRECT and
 no other case moved. Rigid-motion sweep, ceiling 16 against 64 from one
-tree, 373 cases complete: 8 of 1,866 lines differ, all of them these two
+tree, 374 cases: 8 of 1,870 lines differ, all of them these two
 cases (C0117 motions 0–3 ERR → OK; F0064 unmoved ERR → OK, so its motions
 0–2 read OK where they read DIFF against a failed reference; its motion 3
-stays loud). 1,381 OK / 102 ERR / 9 DIFF → 1,388 / 98 / 6. R0025's first
-motion did not finish in either binary in 30 minutes of CPU: the T6 near-miss
+stays loud). 1,385 OK / 102 ERR / 9 DIFF → 1,392 / 98 / 6. R0025's four
+moved builds cost 2,600 s of CPU between them at either ceiling and are
+identical: a stack read early in the first is in the T6 near-miss
 traversal (`shell_contact::pieces_cross_point`) on its revolve cut, a cost
 this change does not touch. Always-on harness 689 / 0; rewrite tier pass.
 Pins: `tests_unit/s452_under_resolution_ladder.rs`
