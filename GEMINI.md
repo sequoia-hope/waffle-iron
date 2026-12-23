@@ -374,6 +374,24 @@ fix to a red main and for mechanism-free changes, and every use is logged.
 - **A census file shared by parallel jobs takes one `write_all` per line.**
   `writeln!` on a `File` writes in pieces and the jobs splice each other's
   lines (`repair_census::log`, `log_update_census`).
+- **A cone's `surface_value_and_normal` value is not a distance.** It is
+  the radial residual `l − |h|·tan α`, the distance times sec α; on the
+  near-flat cones of the gear revolves that factor is 50–1,700. Read a
+  cone against a distance band with `surface_distance_and_normal`
+  (ledger N124: the pre-scan exactness freeze refused vertices 4e-14 from
+  the surface). Stage 3's pair-curve membership still reads the raw form.
+- **Census a predicate change before you make it.** Log every decision the
+  new reading would flip (print-only, one scratch binary, corpus + sweep);
+  the list of cases it names is the whole A/B. N124's was eight cases.
+- **The §4.5.2 loop's ceiling is density 64** (`FACE_REFINE_MAX`; the first
+  rung stays capped at 16). A build that ends in a loud stop refines two
+  rungs past the old ceiling, so a debug test that expects an error costs
+  up to 16× what it did: compare the tier's per-binary times with the last
+  green CI log before pushing a change that makes failing builds work
+  harder (CI's crate-suite job went from 76 to 115–123 minutes).
+- **A killed run is not a hang.** R0025's four rotated builds take 43
+  minutes of CPU together; say "did not finish in N minutes", never "does
+  not finish", until one run has been left to end.
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.
