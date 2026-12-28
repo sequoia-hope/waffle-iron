@@ -4818,6 +4818,88 @@ fn stage4_relocate_and_correct_inner(
     let any_collapse = sweep_result?;
     collapsed_any |= any_collapse;
 
+    // §4.5.1 on every surface pair (ledger N90, `:652-660`): a relocated
+    // interior point whose step left its face, bounded by two successfully
+    // optimized points on one surface pair, is replaced by the bounds'
+    // midpoint, stepped onto the region's own curve. A region that does not
+    // meet the clause stays as it is — the boundary-point certificate fires
+    // on it at the end of the stage and §4.5.2 refines it.
+    //
+    // It reads the mesh the §4.5.3 sweep leaves: a point that passed a
+    // junction along its curve is the sweep's reversed point and is gone by
+    // here, so what still lies outside its face is a failure. The new point
+    // is a point of the loop like any other: the same-point merge below
+    // (§4.3.3, `:535-536`) and the §4.3.4 refinement (`:632-633`) follow it.
+    {
+        let step_of = |v: u32| -> Option<SectionStep> {
+            let mut steps: Vec<SectionStep> = Vec::new();
+            if let Some(&(center, normal, radius, _)) = vert_circle.get(&v) {
+                steps.push(SectionStep::Circle {
+                    center,
+                    normal,
+                    radius,
+                });
+            }
+            if let Some(er) = vert_ellipse.get(&v) {
+                steps.push(SectionStep::Ellipse(*er));
+            }
+            if let Some(c) = vert_cone_ellipse.get(&v) {
+                steps.push(SectionStep::Cone(ConeSection::Ellipse(*c)));
+            }
+            if let Some(c) = vert_parabola.get(&v) {
+                steps.push(SectionStep::Cone(ConeSection::Parabola(*c)));
+            }
+            if let Some(c) = vert_cone_hyperbola.get(&v) {
+                steps.push(SectionStep::Cone(ConeSection::Hyperbola(*c)));
+            }
+            if let Some(lr) = vert_line.get(&v) {
+                steps.push(SectionStep::Line(*lr));
+            }
+            match steps[..] {
+                // No conic record: a torus-carried or procedural curve, the
+                // implicit pair of the region's two surfaces.
+                [] => Some(SectionStep::Pair),
+                [one] => Some(one),
+                _ => None,
+            }
+        };
+        let plans = s451_plan_domain_repairs(
+            mesh,
+            &attribution.attributions,
+            brep_a,
+            brep_b,
+            &s4_entry_pos,
+            &step_of,
+        );
+        for plan in &plans {
+            for &victim in &plan.victims {
+                collapse_vertex_scoped_with_bounds(
+                    mesh,
+                    &mut attribution.attributions,
+                    &mut side_labels.labels,
+                    &mut tri_bounds.bounds,
+                    victim,
+                    plan.survivor,
+                    full_arrangement,
+                    Some(tangential_verts),
+                );
+            }
+            crate::param_surface::carried::move_vertex(
+                mesh,
+                vertex_params,
+                plan.survivor,
+                plan.proj,
+            );
+            moved.insert(plan.survivor);
+            // The region's points were tagged where their own steps took
+            // them; the new point carries the region's one tag.
+            relocations.retain(|&(w, _)| w != plan.survivor && !plan.victims.contains(&w));
+            if let Some(t) = plan.retag {
+                relocations.push((plan.survivor, t));
+            }
+        }
+        collapsed_any |= plans.iter().any(|p| !p.victims.is_empty());
+    }
     star_probe("before-3c-merge", mesh, attribution);
     coincident_vertex_census("after-453-sweep", mesh);
     nonmanifold_edge_census("before-3c-merge", mesh, attribution);

@@ -73,6 +73,7 @@ mod s441a_split_winding;
 mod s442_classify_after_update;
 mod s442_side_labels;
 mod s451_crease_domain;
+mod s451_domain_region;
 mod s451_interior_continue;
 mod s452_face_refine;
 mod s452_failure_sites;

@@ -555,13 +555,25 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
 - [ ] Finish §4.5.1 for interior points (N90): truncation at C_b,
       continuation on S1 (pinned, unwired), and q1/q2. Every surface pair,
       not only cone+plane and torus.
+      *Measured and half done 2026-12-28 (ledger N90). The first strategy
+      now runs on every surface pair for a relocated point that left its
+      face: a region between two converged points on one surface pair is
+      replaced by their midpoint, stepped onto the region's own curve
+      (`s451_plan_domain_repairs`, after the §4.5.3 sweep). Corpus
+      identical but R0026, which adopts at natural density; no sweep
+      status moves. Left: a midpoint whose step leaves its face — Fig. 12
+      proper, truncation, continuation and q1/q2 — which the census gave
+      its first population (32 corpus points in P0037, R0032, P0049,
+      P0045, P0047; no outcome customer, §4.5.2 clears each).*
 - [ ] §4.5.4 detection on the updated mesh for every surface type (N83).
       After F2 the mesh census stops being a record-only check.
       *Measured 2026-12-23 (ledger N83): it cannot be the trigger yet. 142
       of 1,142 adopted meshes carry improper pairs, in 68 CORRECT cases
       and F0055; every mesh whose patches were all rebuilt is clean, and
       51 of the 69 cases have a patch the update refused (mostly d(T),
-      N106). N106 comes first.*
+      N106). N106 comes first, and N106 is F5b's (owner, 2026-11-06: the
+      refusal stays until the one CDT per face), so this item waits for
+      F5b; whether F3 closes without it is the owner's to say.*
 - **Re-adjudicate on touch:** N57, N74, N6 (removal half).
 - **Resolves:** N62, N68, N83, N84, N87, N90.
 
@@ -788,3 +800,4 @@ the first known item.
 | 2026-12-22 | **F3 L2b, first customer: a cone's distance in the pre-scan exactness freeze** (N124 added, OPEN; audit "code with no paper row"). The freeze of a vertex exact on three or more surfaces read a cone's radial residual `l − |h|·tan α`, the distance times sec α, against the roundoff band; on near-flat cones (86° … 89.97°) it refused vertices 3e-15 … 1.2e-12 from the surface. It and the on-crease test read the distance now. Census first, one tree: 888 flipped freeze readings in seven sweep cases, 36 on-crease in one. Corpus **360C / 0W / 9E / 5EE / 0T**, identical in category and detail; sweep 1,393 OK / 97 ERR / 6 DIFF: R0081 motion 1 ERR → OK, the other 39 lines of the eight cases keep their hashes. Rewrite tier pass; always-on harness 689 / 0. Stage 3's pair-curve membership reads the same residual (P0049, 82 points): recorded, left for F4. Scoreboard: debt 75 (N124 added); not faithful 155. |
 | 2026-12-23 | **F3 L3 measured, not built** (N62; `specs/yang_452_cp_region.md` §5). Print-only census per loop rung, corpus and sweep, at ceiling 64: weighted by triangles outside the refined region, a local recompute could skip at most 211 of 1,368 s of the corpus's loop time and 987 of 5,573 s of the moved builds'; 0.3 % at ×32 and ×64, so it changes neither the ceiling's time nor its memory. Failures naming no face of the region just refined: 0 of 88 failing rungs in the corpus, 3 of 359 in the sweep, each after a first-fire stop (N84). No kernel change; corpus and sweep as recorded. Scoreboard unchanged: debt 75, not faithful 155. |
 | 2026-12-23 | **F3, N83 measured: the mesh census cannot be the §4.5.4 trigger yet** (ledger N83). Print-only census of improper triangle pairs on every adopted updated mesh, 366 of 374 cases: 142 of 1,142 adopted meshes carry pairs, in 68 CORRECT cases and F0055; 1.22 million pairs inside one face, 307 thousand between the operands on different surfaces. No mesh whose patches were all rebuilt has one (89 of 89); 51 of the 69 cases have a patch the update refused, mostly on d(T) (N106). No kernel change. Scoreboard unchanged: debt 75, not faithful 155. |
+| 2026-12-28 | **F3, N90: the first strategy on every surface pair** (ledger N90; `specs/yang_451_optimize_across_boundaries.md` §16). Census first: 181 certificate fires on the corpus, 79 at boundary points, 7 interior with a midpoint that stays in its faces, 32 interior with one that leaves (Fig. 12 proper — q1/q2's first measured population), 63 with bounds on no single pair; no exhausted run names one. Built: `s451_plan_domain_repairs` after the §4.5.3 sweep, one region at a time, the region's own curve step (`SectionStep`). Read ahead of the sweep it pre-empted the sweep's reversed points and lost P0005 and P0020 — not landed. `results.json` differs in R0026's detail only (natural adoption); sweep 1,856 of 1,865 lines identical, no status moving; yang-rs suite green with 8 new pins; rewrite tier green; WASM rebuilt. N90 stays OPEN (q1/q2). Scoreboard unchanged: debt 75, not faithful 155. Corpus 360C / 0W / 9E / 5EE / 0T. |

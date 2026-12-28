@@ -8218,7 +8218,9 @@ itself (P0028 and P0029 peak near 250 MB without it).
 
 The precondition does not hold yet. The mesh is clean wherever the update
 rebuilt every patch, and N106's refusals are the first thing between this
-entry and its trigger. Not read: how deep the pairs are (a touch one ulp
+entry and its trigger. N106 is F5b's: the owner ruled on 2026-11-06 that
+the d(T) refusal stays until Stage 1 samples a face's interior, so this
+entry cannot close inside F3 (roadmap F3, 2026-12-28). Not read: how deep the pairs are (a touch one ulp
 deep, like F0024's, against a chord-deep crossing), why 16 cases print no
 update census, and whether refinement clears any of the 68. State
 unchanged: OPEN.
@@ -8811,6 +8813,96 @@ CORRECT. **Zero** bounded midpoints leave their face, so q1/q2 has no
 corpus customer. **State: OPEN** — q1/q2 for a bounded midpoint whose step
 leaves its face (unmeasured; build when a customer appears, the primitive
 is pinned); the other pair families.
+
+*Amendment 2026-12-28 — measured on every surface pair; the midpoint
+restart built for every pair; q1/q2 has a corpus population.*
+
+**Measured (print-only census, corpus and rotation sweep; tree restored).**
+Every failing point of every run — the collected relocation stops (T1) and
+the boundary-point certificate's fires (T2) — read against the paper's
+selector (`:652-660`): the surfaces of each operand it lies on (interior or
+boundary point), the points its C_p span ends on, whether those two bounds
+are on one surface pair, and whether the bounds' midpoint, stepped onto
+that pair, crosses a crease of the region's faces.
+
+| | corpus (1,345 runs) | sweep, reference + 4 motions (4,895 runs) |
+|---|---|---|
+| runs with certificate fires | 41, in 23 cases | 150, in 24 cases |
+| boundary points (Fig. 13: §4.5.2's) | 79 | 269 |
+| interior, two bounds on one pair, midpoint's step stays in its faces | 7 in 5 cases | 46 in 10 cases |
+| interior, two bounds on one pair, midpoint's step leaves its face | 32 in 5 cases | 179 in 7 cases |
+| interior, bounds not on one surface pair | 63 in 2 cases | 82 in 2 cases |
+
+- The third row is the strategy-1 population the cone-section build could
+  not reach: P0007 (cylinder × cylinder), P0046, P0057, R0095 (cylinder ×
+  plane) and R0026 (cylinder × torus) on the corpus.
+- The fourth row is Fig. 12 proper, so **q1/q2 has customers**: P0037
+  (cylinder × cylinder, 9 points), R0032 (torus × cone, 16), P0049 (cylinder
+  × cone, 4), P0045 (torus × plane, 2) and P0047 (plane × cylinder, 1) on
+  the corpus; C0065 and P0007 join them under rotation. The 2026-10-23
+  reading "zero bounded midpoints leave their face" was a reading of the
+  cone-section records only.
+- No exhausted run names a certificate fire, in the corpus or the sweep:
+  §4.5.2 clears every one of these today. The deviation is the ORDER —
+  the second strategy taken where the paper takes the first — and it has
+  no outcome customer.
+
+**Built (2026-12-28): the first strategy for a point that left its face, on
+every surface pair** (`stage4_correct::s451::s451_plan_domain_repairs`,
+`SectionStep`; spec `yang_451_optimize_across_boundaries.md` §16). After
+the §4.5.3 sweep, every relocated vertex whose step crossed a crease of a
+face it lies on — the certificate's own reading — is a failure. A region of
+them repairs when each of its points is an interior point, it ends on
+exactly two successfully optimized points, the region and both bounds are
+on one surface of each operand, and the bounds' midpoint, stepped onto the
+region's own curve (the circle, ellipse, cone-section or line record of its
+relocation loop; the implicit pair where the curve has none), stays in
+every face of the region. The points are collapsed onto one, which moves to
+the new point and takes its curve parameter. Each region is planned on its
+own: one that does not meet the clause is left as it is, the certificate
+fires on it at the end of the stage, and §4.5.2 refines it (`:659-662`).
+The same-point merge and the §4.3.4 refinement follow the repair.
+
+- **Where it reads matters.** Read right after the relocation loops, the
+  fires include the points the §4.5.3 sweep removes as reversed (a point
+  that passed a junction along its curve): P0005 holds 5 such regions and
+  P0020 24, and neither has one after the sweep. Repairing there put two
+  twin regions on one point and turned both cases into loud non-manifold
+  ERRORs (358C / 0W / 11E) — measured, and not what landed.
+- **Corpus:** 360C / 0W / 9E / 5EE / 0T; `results.json` differs in one
+  line, R0026's detail. Its two unions each had one fire (a cylinder ×
+  torus point 5.5e-4 past the cylinder's rim, between two converged
+  points 3.8e-3 apart); both now adopt at natural density with no rung.
+  The pass repairs 29 regions in 7 cases (P0007 1, P0017 2, P0020 1, P0053 5, R0026 2, R0070 17, R0095 1) and declines
+  132 in 39 (110 boundary points, 16 midpoints that leave their face, 5 with fewer than two bounds, 1 with no member that reaches the new point).
+- **R0070:** the 17 points the §4.5.3 sweep leaves in place as unresolved
+  reversals (their removal moves more than 2·d_ε) are interior points
+  outside their face, bounded both ways. Repaired, the natural run's
+  failures go from 59 to 23 (illegal intersections 40 → 4). The sweep's
+  T7 records stand, so the run still refines; the corpus build is adopted
+  at the same rung with an identical result. R0070, P0053, P0017 and P0020 repair regions only in runs that
+  stop later in Stage 4, before the certificate is read — which is why
+  the census above did not count them.
+- **Rotation sweep** (373 cases × 4 motions, R0025 left out): 1,856 of
+  1,865 lines identical, no status moving (1,389 OK / 97 ERR / 6 DIFF, as before).
+  The nine are R0026 (reference and motions 0–2 adopt new meshes; motion 3 moves only in its
+  distance to the new reference) and R0070 (reference and motions 1 and 2;
+  motion 0 likewise). R0070's reference build takes rung 4 where it took
+  rung 2 — the natural stop's under-resolution certificate reads the stop
+  the repair leaves; motions 1 and 2 were not traced. Bodies and χ are
+  unchanged in all nine.
+- yang-rs suite green with 8 new pins
+  (`tests_unit/s451_domain_region.rs`); rewrite tier green; CI's always-on
+  harness suite green (106 binaries); WASM rebuilt. No per-case cost: the
+  corpus's summed case time is within run-to-run spread.
+
+**Still open.** (1) Truncation at C_b, the continuation on S1 and q1/q2
+(`:680-689`), for the fourth row above — a region whose midpoint's step
+leaves its face declines, as before. (2) The cone-section records keep the
+earlier planner (`s451_plan_repairs`), ahead of the sweep and
+all-or-nothing across the run; their failing points are unmoved, the
+others are moved, and one planner for both is a later step. (3) A repaired
+point's T7 record is not read again (R0070). **State: OPEN.**
 
 ### N91 — Tangent points, small loops and sub-band contacts are not resolved (matrix M-3)
 

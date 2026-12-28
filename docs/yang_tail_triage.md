@@ -43,6 +43,42 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-28 (F3, N90: the first strategy on every surface pair) — **a point that left its face between two converged points is replaced by their midpoint, on any pair; R0026 adopts at natural density; q1/q2 has its first measured population**
+
+Ledger N90 has the full record. Census first (scratch build, tree
+restored): every T1 stop and T2 fire of every run, corpus and sweep, read
+against `:652-660`.
+
+| corpus, 181 certificate fires in 41 runs of 23 cases | points | cases |
+|---|---|---|
+| boundary points (§4.5.2's) | 79 | 15 |
+| interior, bounded on one pair, midpoint stays | 7 | P0007, P0046, P0057, R0026, R0095 |
+| interior, bounded on one pair, midpoint leaves its face (Fig. 12) | 32 | P0037, P0045, P0047, P0049, R0032 |
+| interior, bounds on no single pair | 63 | R0019, R0032 |
+
+No exhausted run in the corpus or the sweep names a certificate fire.
+
+Landed: `s451_plan_domain_repairs`, between the §4.5.3 sweep and the
+same-point merge. It repairs 29 regions in 7 corpus cases
+(P0007 1, P0017 2, P0020 1, P0053 5, R0026 2, R0070 17, R0095 1); only R0026's are in runs that had no other failure.
+
+- **Trap, measured: the same pass ahead of the sweep loses two cases.**
+  There the fires include the sweep's own reversed points (P0005 5
+  regions, P0020 24); two twin regions were put on one point and both
+  cases went to a loud non-manifold ERROR. A fire read before §4.5.3 is
+  not yet a failure.
+- **R0070's unresolved reversals are strategy-1 regions.** The 17 points
+  the sweep leaves in place (removal > 2·d_ε) are interior points outside
+  their face between two converged points. Repaired, the natural run's
+  illegal intersections go 40 → 4; the T7 records still send it to one
+  rung (in the sweep's reference build that rung is 4 where it was 2:
+  the natural stop's under-resolution certificate reads the stop the
+  repair leaves).
+- **A stopped run hides its fires.** R0070, P0053, P0017 and P0020 have
+  such regions only in runs that stop later in Stage 4, so the
+  end-of-stage certificate never reads them and a census taken there
+  misses them.
+
 ## 2026-12-23 (F3 L3, measured; nothing landed) — **a local recompute has no outcome customer and would not lower the ceiling's cost: at ×64 the refined region is the mesh**
 
 Ledger N62, `specs/yang_452_cp_region.md` §5. A print-only line per loop

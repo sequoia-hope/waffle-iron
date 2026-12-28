@@ -606,3 +606,56 @@ restart path unchanged. **Measured on the pin: census fires exactly at
 v66; acting, the sweep collapses v66 then v67 and R0028 goes
 SUPPORTED_CORRECT — all oracle checks pass — the first conversion of a
 developable-ring fold case.**
+
+## 16. Every surface pair: the certificate's fires as §4.5.1 failures (2026-12-28, ledger N90)
+
+**Measured.** §9 selected the DRIFT repair because the cross-boundary half
+had no customer, and the 2026-10-23 census found no bounded midpoint that
+leaves its face — among the failures recorded at the relocation, which
+are cone sections and torus-carried points. Every other pair's point that
+leaves its face is moved anyway and found by the boundary-point
+certificate at the end of the stage, which sends it to §4.5.2. Read
+against `:652-660` (census, corpus): of 181 such fires, 79 are boundary
+points, 7 are interior points between two converged points on one surface
+pair whose midpoint stays in its faces, 32 are the same with a midpoint
+that leaves (Fig. 12 proper), and 63 have bounds on no single pair.
+
+**Design.**
+
+- *The failures.* A relocated vertex whose step `entry → position` crosses
+  a crease of a face it lies on (`CreaseCache::crossed`, the
+  certificate's predicate). They are read after the §4.5.3 sweep: ahead of
+  it they include the sweep's reversed points, and a pass there loses
+  P0005 and P0020 (measured).
+- *The region.* The C_p span of §4.5.2 (`IsectGraph::cp_span`): the
+  failing points connected along the intersection polyline, ending on
+  successfully optimized points — converged, not a failure, not a §4-I9
+  crosser.
+- *The clause.* Every point of the region interior (no operand carries it
+  on two surfaces); exactly two bounds; one surface of each operand over
+  every face of the region, and both bounds on both.
+- *The restart.* The bounds' midpoint, stepped by the region's own curve
+  (`SectionStep`: the circle, cylinder-ellipse, cone-section or line
+  record its relocation loop used; the implicit pair where the curve has
+  no record). The step must cross no crease of a face of the region — one
+  that does is Fig. 12 proper and declines until q1/q2 is built.
+- *Acceptance.* §9's readings, unchanged: the shared certificate on both
+  surfaces, the region's own scale, §4-I8's containment per removed
+  point. The new point takes the identity of a member whose own mesh
+  position reaches it inside the region's faces, which is how the
+  certificate will read it.
+- *Per region.* A region that declines is left untouched for §4.5.2. This
+  differs from §10's planner, which returns the first error when any
+  recorded failure declines: its failures are unmoved points, and a stage
+  cannot go on with one.
+
+**Measured after.** Corpus `results.json` identical but R0026's detail
+(natural adoption, no rung); sweep 1,856 of 1,865 lines
+identical, no status moving. 29 regions repaired on the corpus, 132
+declined.
+
+**Next.** q1/q2: truncate the midpoint's step at C_b
+(`max_in_domain_step`), continue on S1 (`cone_section_continue_across_crease`
+is the cone ∩ plane form), solve q1 and q2 on C_b, and seat the three
+points in S1's mesh. Customers: the 32 corpus points above. Then one
+planner for the cone-section records and these.

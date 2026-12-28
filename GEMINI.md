@@ -402,6 +402,19 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   2026-12-23): 68 CORRECT cases adopt a Stage-5 mesh with improper
   triangle pairs, none of them a mesh whose patches the §4.4.1 update all
   rebuilt. Do not wire a mesh-level §4.5.4 trigger before N106.
+- **A domain fire read before the §4.5.3 sweep is not yet a failure**
+  (ledger N90, measured 2026-12-28). Right after the relocation loops the
+  points that passed a junction along their curve are still in the mesh,
+  outside their face; the sweep removes them as reversed. A §4.5.1 pass
+  placed there repaired 24 such regions in P0020 and 5 in P0005 and turned
+  both into loud non-manifold errors. Read failures after the sweep.
+- **A stopped run hides its failures from an end-of-stage census.** The
+  boundary-point certificate runs last in Stage 4; a run that stops
+  earlier is never read by it (R0070's 17 out-of-face points were in no
+  certificate census). Census at the pass you are changing, not at the end.
+- **N106 is F5b's, by the owner's ruling of 2026-11-06.** The d(T) refusal
+  stays until Stage 1 samples a face's interior; do not schedule its
+  retirement, or N83's trigger behind it, inside F3.
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.
