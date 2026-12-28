@@ -783,7 +783,13 @@ every triangle written has positive area on its surface's normal.
 
 1. `seat_across_boundary` as a pure mesh primitive, gated off, pinned on a
    synthetic strip (same edge; `C_mid` of one and of several; a far fan of
-   two apexes).
+   two apexes). **LANDED 2026-12-28, unwired**
+   (`stage4_correct/s451_seat.rs`, pins `tests_unit/s451_seat.rs`): the
+   §17.5 window, on flat strips — one crease edge, a rung past both
+   crossings, one crease vertex between the crossings, the border run
+   from either bound. It declines a crossing on a crease vertex and a
+   face one triangle deep on both sides. Unpinned: `C_mid` of several, a
+   far fan of several apexes, a curved face.
 2. Wire for the regions that pass every check, behind the transaction;
    corpus and sweep A/B from one binary.
 3. Then one planner for the cone-section records and these (§16 "Next").

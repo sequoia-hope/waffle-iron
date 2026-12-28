@@ -8907,8 +8907,28 @@ polyline lies exactly one triangle layer from the crease chain, on S2
 alone, in the full arrangement. One R0032 region has a bound at the
 crossing and stays §4.5.2's. The strip's rungs do not line up with the
 crossings (11 of 16), so the seating is a re-mesh of a window — the
-strip, the far fan and S1's first row — into five polygons. Designed,
-unbuilt: spec `yang_451_optimize_across_boundaries.md` §17.
+strip, the far fan and S1's first row — into five polygons (spec
+`yang_451_optimize_across_boundaries.md` §17).
+
+**The seating's mesh primitive built, NOT WIRED (2026-12-28).**
+`stage4_correct::s451_seat::seat_across_boundary` takes one region
+collapsed to one point, its two bounds, q1, p and q2, and changes the
+arrangement between the bounds: the other operand's triangles on the
+polyline are split at q1 and q2 (the §4.3.4 refinement's split), the
+region's point moves to p, and X's window is replaced by the strip left
+of q1 and right of q2 (S2), the far side down to the crease (S2), the cap
+`q1, p, q2` (S1, with the far side's side label — the two meet across the
+crease with no sheet between them) and S1's first row less the cap. Each
+polygon is triangulated by ear clipping on its side of the crease; any
+check that fails returns an error and changes nothing. Pinned on flat
+strips with the measured rung positions (`tests_unit/s451_seat.rs`, 11
+tests: one crease edge, a rung past both crossings, a crease vertex
+between the crossings, the border run backwards, four declines, the ear
+clipper). Not pinned, and its declines today: a crossing that stands on
+a crease vertex (3 of the 16 regions), a face one triangle deep on both
+sides of the curve (P0049). No production path calls it; the planner
+still declines a midpoint whose step leaves its face, so no build
+changes.
 
 **Still open.** (1) Truncation at C_b, the continuation on S1 and q1/q2
 (`:680-689`), for the fourth row above — a region whose midpoint's step

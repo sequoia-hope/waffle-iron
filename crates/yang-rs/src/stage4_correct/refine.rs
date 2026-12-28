@@ -132,7 +132,7 @@ pub(crate) fn refine_intersection_curves(
 /// `tri` with every edge that has inserted vertices split: a fan from the
 /// vertex opposite the first such edge, and each fan triangle split again
 /// on the edges of `tri` it still holds whole. The winding is `tri`'s.
-fn split_triangle(
+pub(super) fn split_triangle(
     tri: [u32; 3],
     inserts: &std::collections::BTreeMap<(u32, u32), Vec<u32>>,
     out: &mut Vec<[u32; 3]>,

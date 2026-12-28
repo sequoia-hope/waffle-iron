@@ -5653,3 +5653,7 @@ mod probes;
 pub(crate) use probes::*;
 mod s451;
 pub(crate) use s451::*;
+#[cfg_attr(not(test), allow(dead_code))]
+mod s451_seat;
+#[cfg_attr(not(test), allow(unused_imports))]
+pub(crate) use s451_seat::*;

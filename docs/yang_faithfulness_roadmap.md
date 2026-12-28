@@ -567,7 +567,8 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       P0045, P0047; no outcome customer, §4.5.2 clears each). Read the
       same day: 16 of the 17 regions are Fig. 12 as drawn (continuation
       on S1 converges in its face, q1 ≠ q2), one triangle layer from the
-      crease; the seating is designed in the spec's §17, unbuilt.*
+      crease. The seating's mesh primitive is built and pinned, not wired
+      (`s451_seat::seat_across_boundary`, spec §17.5); wiring is next.*
 - [ ] §4.5.4 detection on the updated mesh for every surface type (N83).
       After F2 the mesh census stops being a record-only check.
       *Measured 2026-12-23 (ledger N83): it cannot be the trigger yet. 142
