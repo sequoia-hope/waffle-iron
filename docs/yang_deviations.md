@@ -8905,8 +8905,10 @@ chord between the bounds; the dip past the crease is 30 to 60,000 times
 smaller than the mesh edge there. In every one of the 16 the mesh
 polyline lies exactly one triangle layer from the crease chain, on S2
 alone, in the full arrangement. One R0032 region has a bound at the
-crossing and stays §4.5.2's. The seating is designed, unbuilt: spec
-`yang_451_optimize_across_boundaries.md` §17.
+crossing and stays §4.5.2's. The strip's rungs do not line up with the
+crossings (11 of 16), so the seating is a re-mesh of a window — the
+strip, the far fan and S1's first row — into five polygons. Designed,
+unbuilt: spec `yang_451_optimize_across_boundaries.md` §17.
 
 **Still open.** (1) Truncation at C_b, the continuation on S1 and q1/q2
 (`:680-689`), for the fourth row above — a region whose midpoint's step

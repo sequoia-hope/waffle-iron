@@ -756,16 +756,24 @@ every triangle written has positive area on its surface's normal.
 
 ### 17.3 Open, with the measurement that decides each
 
-- **Q-a.** Do x and y fall outside q1 and q2 in every region, or does a
-  strip rung reach past a crossing? Census the rung ends against the
-  crease order (the 16 regions).
+- **Q-a — ANSWERED (same day): no.** Census of the crease vertex each
+  bound shares with its neighbouring region point, as a parameter t along
+  q1 → q2 (x wants t ≤ 0, y wants t ≥ 1): both hold in 5 of 16 (P0037 one
+  region, P0046 one, P0049, R0032 two). In the other 11 a rung reaches
+  past a crossing: one crease vertex serves both bounds and lies beyond
+  q2 (P0045 ×2 at t = 9.7, P0047 at 4.8) or before q1 (R0032, −1.8), or
+  lies between the crossings (P0046, P0007, P0037, R0032 ×3). In 3
+  regions (P0007, P0037 ×2) a mesh crease vertex already stands at q1 or
+  q2 to three decimals of t. So steps 2 – 4 of §17.2 cannot be a
+  substitution in m's own triangles: see §17.5.
 - **Q-b.** Does Stage 5 type the two new junction points and the three
   arcs from the mesh alone? Build P0047's region (k = 1, two planes and a
   cylinder, one crease edge) and read the emitted edges against a build
   refined to ×64.
-- **Q-c.** Does a far fan with more than one apex triangulate against a
-  collinear crease chain by a monotone advance in every region, or does it
-  need the update's rebuild? Count far apexes per region.
+- **Q-c — counted.** Far-side vertices round the region's points: 0 in
+  one region (P0049: S2 is one triangle deep on both sides there), 1 in
+  5, 2 – 5 in 10. A single-apex fan is the minority; the far polygon needs
+  a triangulation against the crease chain.
 - **Q-d.** The dip is below `TAU_MODEL` in none of the 16 (smallest
   2.4e-7) but can be: a cap thinner than the model tolerance is a
   sub-τ feature, §4.3.3's to merge, not a face. Decide the reading before
@@ -779,4 +787,39 @@ every triangle written has positive area on its surface's normal.
 2. Wire for the regions that pass every check, behind the transaction;
    corpus and sweep A/B from one binary.
 3. Then one planner for the cone-section records and these (§16 "Next").
+
+### 17.5 The seating as a window re-mesh (supersedes §17.2 steps 2 – 4)
+
+The rungs of the strip do not line up with q1 and q2 (Q-a), so the
+triangles to replace are not m's own. The window, on X:
+
+- the crease chain from `x_L` to `x_R`, the ends of the crease edges that
+  hold q1 and q2 (a crossing that stands on a crease vertex uses that
+  vertex and splits nothing);
+- the **strip**: the S2 triangles enclosed by the loop `v0, m, v1`, the
+  rung `(v1, r1)`, the crease back to `r0`, the rung `(r0, v0)`, with
+  `r0`, `r1` the crease vertices of v0 and v1 at or outside `x_L`, `x_R`;
+- the **far fan**: the S2 triangles round m on the other side;
+- **S1's first row**: S1's triangles on the crease edges from `x_L` to
+  `x_R` and round the crease vertices strictly between q1 and q2
+  (`C_mid`); p must lie in their union.
+
+It is replaced by five polygons, each triangulated on its own surface and
+checked for positive area triangle by triangle:
+
+| polygon | boundary | surface, label |
+|---|---|---|
+| strip, left | `v0, a1`, crease from q1 back to `r0` | S2, the strip's |
+| strip, right | `v1`, crease from `r1` back to q2, `a2` | S2, the strip's |
+| far | `a1`, the far link of m, `a2`, `C_mid` reversed | S2, the far side's |
+| cap | `a1, C_mid, a2, m` | S1, the far side's |
+| S1 rest | `x_L, a1, m, a2, x_R`, the first row's outer chain reversed | S1, S1's |
+
+Y changes by the two splits and the move alone. A window that is not a
+disc, a strip or first row whose labels differ, a polygon with no
+positive triangulation, or p outside the first row: decline, as today.
+
+Increment 1 of §17.4 pins this on synthetic strips with the rungs in each
+of the measured positions: outside both crossings, between them, one
+vertex serving both bounds, a crease vertex on a crossing.
 
