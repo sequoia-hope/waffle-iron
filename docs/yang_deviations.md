@@ -8896,6 +8896,18 @@ The same-point merge and the §4.3.4 refinement follow the repair.
   harness suite green (106 binaries); WASM rebuilt. No per-case cost: the
   corpus's summed case time is within run-to-run spread.
 
+**The Fig. 12 population read (2026-12-28, census; nothing built).** At
+the planner's decline, 17 corpus regions in 7 cases: in 16 the truncated
+midpoint continues onto the neighbouring face's surface and converges
+inside that face, and q1 and q2 solve as two distinct three-surface points
+between the bounds — Fig. 12 as drawn. The arc on S1 is 34 – 99 % of the
+chord between the bounds; the dip past the crease is 30 to 60,000 times
+smaller than the mesh edge there. In every one of the 16 the mesh
+polyline lies exactly one triangle layer from the crease chain, on S2
+alone, in the full arrangement. One R0032 region has a bound at the
+crossing and stays §4.5.2's. The seating is designed, unbuilt: spec
+`yang_451_optimize_across_boundaries.md` §17.
+
 **Still open.** (1) Truncation at C_b, the continuation on S1 and q1/q2
 (`:680-689`), for the fourth row above — a region whose midpoint's step
 leaves its face declines, as before. (2) The cone-section records keep the

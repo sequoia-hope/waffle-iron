@@ -659,3 +659,124 @@ declined.
 is the cone ∩ plane form), solve q1 and q2 on C_b, and seat the three
 points in S1's mesh. Customers: the 32 corpus points above. Then one
 planner for the cone-section records and these.
+
+## 17. Fig. 12 proper: the population read, and the seating designed (2026-12-28; nothing built)
+
+### 17.1 Measured (print-only census at the planner's decline; tree restored)
+
+For every region §16 declines because its midpoint's step leaves a face:
+the crease crossed, the truncation point on it, the continuation on the
+neighbouring surface S1 with the other operand's surface
+(`relocate_onto_implicit_pair`), q1 and q2 as the three-surface points
+reached from each bound (`relocate_onto_implicit_triple`), and the mesh
+around the region.
+
+**Geometry — corpus, 17 regions in 7 cases** (P0007 1, P0037 2, P0045 2,
+P0046 2, P0047 1, P0049 1, R0032 8):
+
+- In **16 of 17** the continuation converges on S1 ∩ S_other inside S1's
+  face and inside the other operand's face, and q1 and q2 both solve as
+  distinct points between the bounds. This is Fig. 12 as drawn: the mesh
+  intersection runs on S2 and bypasses S1.
+- The one exception (R0032, one region) has q1 equal to a bound and the
+  continued point outside S1's face — a boundary point at the region's
+  end; it stays §4.5.2's.
+- The arc on S1 is not small against the region: in P0007, P0037 and
+  P0047 `|q1 q2|` is 99 % of the chord between the bounds (the bounds sit
+  1e-7 … 2e-2 from the crease crossings); elsewhere 34 – 93 %.
+- The dip is small against the mesh: `|p_b p|` is 2.4e-7 on a 3.3e-4
+  chord (P0007), 2.6e-3 on 21.2 (P0037), 1.4e-6 on 2.6e-5 (P0047).
+- S1 by kind, of the 16: a plane 6 (cylinder caps, a block's side), a
+  cone 10 (R0032's gear flanks, P0046, P0049).
+- Rotation sweep, the same cases and motions: every region of this kind
+  continues and solves q1, q2 the same way, except R0032's one and half of
+  C0065's (the continued point leaves the OTHER operand's face; and two
+  C0065 regions cross a crease with no neighbour surface — a
+  `SurfacePair` edge).
+
+**Mesh — the 16 regions.**
+
+| fact | reading |
+|---|---|
+| faces of the crossed operand X on the region's points | S2 only, 16 of 16 |
+| edge layers between the polyline and the S2 / S1 crease chain | exactly 1, 16 of 16 |
+| triangles on a polyline edge | 2 of X and 2 of Y — the full arrangement |
+| q1 and q2 on one mesh crease edge | 9 of 16; else 1 – 4 crease vertices between |
+| the S1 triangle under p | read in 13: a crease edge in 12, a crease vertex in 1; 3 not found by the flat reading |
+| mesh edge length there against the dip | 30 × … 6·10⁴ × (the 12) |
+
+### 17.2 Design — seating q1, p, q2 (paper `:680-689`; Fig. 12 (e))
+
+The paper inserts the three points into the curve and lets §4.4.1 rebuild
+the face meshes. Here the curve is the arrangement's own edge chain, so
+the seating is a change of the arrangement between the two bounds. With
+X the operand whose crease is crossed, Y the other:
+
+**Now** (after §16's collapse to one point m): `S2 far | polyline v0–m–v1
+| S2 strip, one triangle deep | crease chain | S1`. Y's two sheets hang on
+the polyline.
+
+**After**: `S2 far | crease q1–q2 | S1 cap | curve q1–p–q2 | S1 rest`
+between q1 and q2, and the present order outside them. Y's sheets hang on
+`v0–q1–p–q2–v1`.
+
+1. **Split** the polyline edges `(v0, m)` at q1 and `(m, v1)` at q2 — the
+   §4.3.4 refinement's split (`refine::split_triangle`), every per-triangle
+   array in step. New vertices a1, a2. Move m to p. This is all Y needs.
+2. **Far side of X** (the S2 triangles round m away from the crease): m
+   leaves them. Their lower boundary becomes the crease `a1 – C_mid – a2`,
+   `C_mid` the crease vertices strictly between q1 and q2, kept so the
+   crease keeps its sampling.
+3. **The cap**: the fan from m over `a1, C_mid, a2`, attributed to S1 with
+   the far side's label (cap and far side meet across the crease with no
+   sheet of Y between them).
+4. **S1's side**: the strip triangles round m outside the cap become S1's
+   (the two wedges `(x, a1, m)` and `(a2, y, m)`, x and y the crease
+   vertices next outside q1 and q2), and S1's own triangles on `C_mid` —
+   or on the crease edge `(x, y)` when `C_mid` is empty — take m in place
+   of the crease they lose.
+5. m's entry position becomes the truncation point p_b on C_b, which is
+   what the paper's step is (`:680-684`): the end-of-stage certificate
+   then reads `p_b → p`, a step that starts on the crease.
+
+Everything else is what the stage already does to a moved point: the
+same-point merge, §4.3.4 on the three new arcs (typed by their face
+pairs), the §4.4.1 update, the certificates.
+
+**Transactional.** The seating is planned and applied on a copy of the
+mesh and its arrays for one region; any check that fails leaves the
+region as §16 leaves it today (declined, §4.5.2's).
+
+**Checks, each a decline.** One point m with exactly two polyline
+neighbours after the collapse; exactly one of m's two fans in X touches
+the S2 / S1 crease chain; x is on v0's side of q1 and y on v1's side of q2
+along the crease; p's continuation inside S1's face and the other
+operand's (the census's reading); q1, q2 distinct and between the bounds;
+every triangle written has positive area on its surface's normal.
+
+### 17.3 Open, with the measurement that decides each
+
+- **Q-a.** Do x and y fall outside q1 and q2 in every region, or does a
+  strip rung reach past a crossing? Census the rung ends against the
+  crease order (the 16 regions).
+- **Q-b.** Does Stage 5 type the two new junction points and the three
+  arcs from the mesh alone? Build P0047's region (k = 1, two planes and a
+  cylinder, one crease edge) and read the emitted edges against a build
+  refined to ×64.
+- **Q-c.** Does a far fan with more than one apex triangulate against a
+  collinear crease chain by a monotone advance in every region, or does it
+  need the update's rebuild? Count far apexes per region.
+- **Q-d.** The dip is below `TAU_MODEL` in none of the 16 (smallest
+  2.4e-7) but can be: a cap thinner than the model tolerance is a
+  sub-τ feature, §4.3.3's to merge, not a face. Decide the reading before
+  wiring.
+
+### 17.4 Increments
+
+1. `seat_across_boundary` as a pure mesh primitive, gated off, pinned on a
+   synthetic strip (same edge; `C_mid` of one and of several; a far fan of
+   two apexes).
+2. Wire for the regions that pass every check, behind the transaction;
+   corpus and sweep A/B from one binary.
+3. Then one planner for the cone-section records and these (§16 "Next").
+

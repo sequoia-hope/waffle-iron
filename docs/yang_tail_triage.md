@@ -43,6 +43,27 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-28 (F3, N90: Fig. 12's population read; nothing landed) — **16 of 17 declined regions are Fig. 12 as drawn: the midpoint continues onto the neighbouring face, q1 and q2 exist, and the mesh curve runs one triangle layer from the crease**
+
+Spec `specs/yang_451_optimize_across_boundaries.md` §17 has the tables
+and the seating design. Census at the planner's "midpoint's step leaves
+its face" decline (scratch build, tree restored), corpus: P0007 1 region,
+P0037 2, P0045 2, P0046 2, P0047 1, P0049 1, R0032 8.
+
+- Continuation on S1 ∩ S_other converges inside both faces in 16; q1 and
+  q2 solve distinct in all 17; R0032's one exception has a bound at q1.
+- `|q1 q2|` against the bounds' chord: 99 % in P0007, P0037, P0047 —
+  nearly the whole region is on the face the mesh curve never touches.
+- Mesh: the region's points are on S2 only, one edge from the S2 / S1
+  crease chain, two triangles of each operand per polyline edge; q1 and
+  q2 fall on one crease edge in 9 of 16.
+- Under rotation the same holds for these cases; C0065's regions differ
+  (the continued point leaves the other operand's face in half, and two
+  cross a crease with no neighbour surface).
+
+P0047's region (k = 1, two planes and a cylinder, one crease edge, dip
+1.4e-6 on a 2.6e-5 chord) is the anchor for the first build.
+
 ## 2026-12-28 (F3, N90: the first strategy on every surface pair) — **a point that left its face between two converged points is replaced by their midpoint, on any pair; R0026 adopts at natural density; q1/q2 has its first measured population**
 
 Ledger N90 has the full record. Census first (scratch build, tree

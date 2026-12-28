@@ -564,7 +564,10 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       status moves. Left: a midpoint whose step leaves its face — Fig. 12
       proper, truncation, continuation and q1/q2 — which the census gave
       its first population (32 corpus points in P0037, R0032, P0049,
-      P0045, P0047; no outcome customer, §4.5.2 clears each).*
+      P0045, P0047; no outcome customer, §4.5.2 clears each). Read the
+      same day: 16 of the 17 regions are Fig. 12 as drawn (continuation
+      on S1 converges in its face, q1 ≠ q2), one triangle layer from the
+      crease; the seating is designed in the spec's §17, unbuilt.*
 - [ ] §4.5.4 detection on the updated mesh for every surface type (N83).
       After F2 the mesh census stops being a record-only check.
       *Measured 2026-12-23 (ledger N83): it cannot be the trigger yet. 142
