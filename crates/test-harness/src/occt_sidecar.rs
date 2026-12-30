@@ -215,9 +215,10 @@ pub struct VertexDistances {
     /// The vertices of the kernel's result as read against OCCT's result.
     /// The kernel's own vertices are exact points of its result (the sample
     /// points of a sampled intersection curve included), so this reads at
-    /// the precision of the geometry — except where the STEP reader split a
-    /// face at its surface's seam: the vertex it adds where the seam meets a
-    /// sampled curve lies on a chord.
+    /// the precision of the geometry — except for a vertex the STEP reader
+    /// adds where an edge crosses its surface's seam (on a chord, when the
+    /// edge is a sampled curve), and to within the tolerance OCCT puts on
+    /// its own result ([`OcctMeasures::max_tolerance`]).
     pub ours_to_result: VertexDistance,
     /// OCCT's vertices against the kernel's result as read. A polyline edge
     /// trims its faces along chords, so on a sampled curve this reads the

@@ -889,10 +889,12 @@ Reading a result:
     `kernel → OCCT` at 1e-10 m says the kernel's corners and curves lie on
     OCCT's result. `OCCT → kernel as read` is limited by the chords of a
     sampled curve (their sagitta); a distance far beyond that is a place
-    where OCCT's result has boundary and the kernel's has none. Where the
-    STEP reader split a face of the kernel's at a seam (the row says
-    `faces per type exported … vs read …`) it added a vertex on a chord, and
-    `kernel → OCCT` reads the sagitta too.
+    where OCCT's result has boundary and the kernel's has none. Two things
+    inflate `kernel → OCCT` that are not the kernel's geometry: the STEP
+    reader adds a vertex where an edge crosses its surface's seam (on a
+    chord, when the edge is a sampled curve), and OCCT's result reaches a
+    point only to within its own tolerance (`occt.result.max_tolerance` in
+    the row: millimetres on some rows whose operands carry sampled curves).
   - *V(A ∩ B) three ways* — estimated by OCCT's point classifier on a
     20³-point lattice over the operands (no boolean involved), and as each
     result implies it (`V(A ∪ B) = V(A) + V(B) − V(A ∩ B)`,

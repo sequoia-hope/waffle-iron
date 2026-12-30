@@ -85,13 +85,17 @@ results differ. Neither is a verdict.
   the distance of an interior point reads 0). The kernel's vertices are
   exact points of its result — the sample points of a sampled intersection
   curve included, because the STEP reader makes one edge of each chord — so
-  `ours_to_result` reads at the precision of the geometry. Two limits, both
-  of the reading: `result_to_ours` sees the export's chords (a polyline edge
-  trims its faces along them, so an OCCT vertex on the true curve can lie a
-  chord's sagitta outside), and where the STEP reader splits a face of the
-  kernel's at its surface's seam it adds a vertex where the seam meets a
-  chord — `ours_to_result` then reads that sagitta too (the shape as read
-  then has more faces than were exported).
+  `ours_to_result` reads at the precision of the geometry. Three limits,
+  none of them the kernel's geometry: `result_to_ours` sees the export's
+  chords (a polyline edge trims its faces along them, so an OCCT vertex on
+  the true curve can lie a chord's sagitta outside); the STEP reader adds a
+  vertex where an edge of the kernel's crosses its surface's seam — on a
+  chord when the edge is a sampled curve, a point no kernel file holds —
+  and `ours_to_result` then reads that sagitta too; and OCCT's result
+  carries its own tolerances (`max_tolerance`, up to millimetres where an
+  operand has sampled curves), inside which its faces need not reach a
+  point that both operands' boundaries pass through. Read a small distance
+  with those three in mind; a gross one stands.
 - `overlap_lattice` — the volume the operands share, estimated without a
   boolean: a lattice of `per_axis`³ cell-centre points over the intersection
   of the operands' bounding boxes, each classified against both operands by

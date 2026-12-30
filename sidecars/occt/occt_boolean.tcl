@@ -501,7 +501,8 @@ if {[info exists ::env(OCCT_BOOLEAN_OURS)]} {
 # sampled intersection curve included), so `ours_to_result` reads at the
 # precision of the geometry; `result_to_ours` is limited by how the kernel's
 # edges were written (a polyline edge trims its faces by chords). A vertex
-# the STEP reader adds where it splits a face at a seam lies on such a chord.
+# the STEP reader adds where an edge crosses a seam lies on such a chord, and
+# OCCT's result reaches a point only to within its own tolerance.
 #
 # And the operands' overlap by point classification (see overlap_lattice).
 set jvd null

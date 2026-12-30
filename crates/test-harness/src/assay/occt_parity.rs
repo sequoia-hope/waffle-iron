@@ -70,10 +70,11 @@
 //!   geometry, whether the kernel's corners and curves lie on OCCT's
 //!   result. "OCCT → kernel" is limited by the chords of a sampled curve; a
 //!   distance far beyond their sagitta is a place where OCCT's result has
-//!   boundary and the kernel's has none. One reading artefact: where the
-//!   STEP reader splits a face of the kernel's at its surface's seam (the
-//!   row then notes more faces read than exported), the vertex it adds
-//!   lies on a chord, and "kernel → OCCT" reads that sagitta as well.
+//!   boundary and the kernel's has none. Two things inflate "kernel →
+//!   OCCT" that are not the kernel's geometry: the STEP reader adds a
+//!   vertex where an edge crosses its surface's seam (on a chord, when the
+//!   edge is a sampled curve), and OCCT's result reaches a point only to
+//!   within its own tolerance (`max_tolerance` of the row's OCCT result).
 //! - **The operands' overlap** ([`OverlapEvidence`]): V(A ∩ B) estimated on
 //!   a lattice by OCCT's point classifier — no boolean involved — beside
 //!   the overlap each result implies ([`implied_overlap`]). A third
