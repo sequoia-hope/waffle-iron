@@ -23,6 +23,7 @@ pub mod assertions;
 pub mod cherchi_sidecar;
 pub mod helpers;
 pub mod kv2_adapter;
+pub mod occt_sidecar;
 pub mod oracle;
 pub mod report;
 pub mod sketch_corpus;
