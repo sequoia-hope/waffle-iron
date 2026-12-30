@@ -1207,6 +1207,21 @@ impl<'a> CreaseCache<'a> {
         pre: [f64; 3],
         post: [f64; 3],
     ) -> bool {
+        self.fire(input, face, pre, post).is_some()
+    }
+
+    /// The crease of `face` the step `pre → post` crosses, by the same
+    /// reading as [`Self::crossed`].
+    pub(crate) fn fire(
+        &mut self,
+        input: InputId,
+        face: u32,
+        pre: [f64; 3],
+        post: [f64; 3],
+    ) -> Option<(
+        crate::stage4_boundary_curve::FaceCrease,
+        crate::stage4_boundary_curve::CreaseFire,
+    )> {
         let slot = match input {
             InputId::A => 0,
             InputId::B => 1,
@@ -1214,15 +1229,182 @@ impl<'a> CreaseCache<'a> {
         let brep = self.breps[slot];
         let idx = self.index[slot]
             .get_or_insert_with(|| crate::stage4_boundary_curve::CreaseIndex::build(brep));
-        idx.faces.get(face as usize).is_some_and(|cr| {
-            crate::stage4_boundary_curve::boundary_crease_crossed(
-                Point3::new(pre[0], pre[1], pre[2]),
-                Point3::new(post[0], post[1], post[2]),
-                cr,
-            )
-            .is_some()
-        })
+        let cr = idx.faces.get(face as usize)?;
+        let fire = crate::stage4_boundary_curve::boundary_crease_crossed(
+            Point3::new(pre[0], pre[1], pre[2]),
+            Point3::new(post[0], post[1], post[2]),
+            cr,
+        )?;
+        Some((*cr.get(fire.crease)?, fire))
     }
+}
+
+/// One Fig. 12 region, planned (`refs/text/yang2025_hybrid_boolean.txt:676-689`;
+/// spec `specs/yang_451_optimize_across_boundaries.md` §17, §18): the bounds'
+/// midpoint, stepped by §4.3.2, leaves the face `s2` of operand `x` across the
+/// crease it shares with `s1`. The step is truncated at `p_b` on that crease,
+/// continued on `s1` to `p`, and the curve's crossings of the crease are `q1`
+/// (on `v0`'s side) and `q2` (on `v1`'s).
+#[derive(Clone, Debug)]
+pub(crate) struct S451SeatPlan {
+    /// The region's point that becomes `p`; the others collapse onto it.
+    pub(crate) survivor: u32,
+    pub(crate) victims: Vec<u32>,
+    pub(crate) x: InputId,
+    pub(crate) s2: u32,
+    pub(crate) s1: u32,
+    pub(crate) v0: u32,
+    pub(crate) v1: u32,
+    pub(crate) p_b: Point3,
+    pub(crate) q1: Point3,
+    pub(crate) p: Point3,
+    pub(crate) q2: Point3,
+}
+
+/// What [`s451_plan_domain_repairs`] plans: regions replaced by their
+/// bounds' midpoint on their own curve, and Fig. 12 regions whose midpoint
+/// crosses into the neighbouring face.
+#[derive(Default)]
+pub(crate) struct S451DomainPlans {
+    pub(crate) repairs: Vec<S451PlannedRepair>,
+    pub(crate) seats: Vec<S451SeatPlan>,
+}
+
+/// The geometry of one Fig. 12 region (`:680-689`): "we truncate the step so
+/// that the point moves to p on the boundary curve C_b between S2 and the
+/// neighboring surface S1. In the next iteration, the optimization step of p
+/// is computed using the parameterization of S1 … After obtaining the correct
+/// position of p, we first solve the intersection points q1 and q2 on C_b
+/// using Newton's method."
+///
+/// `mid → stepped` is the midpoint's full step, which `fired` says leaves
+/// `(x, s2)` across one crease. `pair` is the region's one surface of each
+/// operand. A reading that does not hold declines the region, which stays
+/// §4.5.2's (`:664-666`, "or after crossing boundaries the optimization
+/// still fails").
+#[allow(clippy::too_many_arguments)]
+fn s451_plan_seat(
+    creases: &mut CreaseCache,
+    faces: &std::collections::BTreeSet<(InputId, u32)>,
+    fired: &[(
+        (InputId, u32),
+        crate::stage4_boundary_curve::FaceCrease,
+        crate::stage4_boundary_curve::CreaseFire,
+    )],
+    pair: [(InputId, Surface); 2],
+    bounds: [(u32, [f64; 3]); 2],
+    mid: [f64; 3],
+    stepped: [f64; 3],
+    on: &dyn Fn(Surface, [f64; 3]) -> bool,
+) -> Result<(InputId, u32, u32, [Point3; 4]), String> {
+    let [((x, s2), crease, fire)] = fired[..] else {
+        return Err(format!(
+            "the midpoint's step leaves {} faces of the region",
+            fired.len()
+        ));
+    };
+    let (Some(s1), Some(surf_s1)) = (crease.face_other, crease.s_other) else {
+        return Err("the crossed crease has no neighbouring face".into());
+    };
+    let surf_s2 = crease.s_own;
+    if faces.iter().any(|&(input, face)| input == x && face != s2) {
+        return Err("the region lies on two faces of the crossed operand".into());
+    }
+    let Some(&(_, surf_y)) = pair.iter().find(|&&(input, _)| input != x) else {
+        return Err("the region has no surface of the other operand".into());
+    };
+    if !pair.iter().any(|&(input, s)| input == x && s == surf_s2) {
+        return Err("the crossed face is not on the region's surface".into());
+    }
+    let others: Vec<(InputId, u32)> = faces.iter().copied().filter(|f| f.0 != x).collect();
+    let pt = |q: [f64; 3]| Point3::new(q[0], q[1], q[2]);
+
+    // Truncation: where the step meets the crease's divider, taken onto C_b.
+    let t = fire.f_pre / (fire.f_pre - fire.f_post);
+    if !(t > 0.0 && t < 1.0) {
+        return Err("the step does not meet the crease between its ends".into());
+    }
+    let at_divider = [
+        mid[0] + t * (stepped[0] - mid[0]),
+        mid[1] + t * (stepped[1] - mid[1]),
+        mid[2] + t * (stepped[2] - mid[2]),
+    ];
+    let Some(p_b) = relocate_onto_implicit_pair(pt(at_divider), surf_s2, surf_s1) else {
+        return Err("the truncated step does not reach C_b".into());
+    };
+    let pb = p_b.as_array();
+    // Continuation on S1's parameterization, against the other operand.
+    let Some(p) = relocate_onto_implicit_pair(p_b, surf_s1, surf_y) else {
+        return Err("the continuation on S1 does not converge".into());
+    };
+    let pa = p.as_array();
+    if !(on(surf_s1, pa) && on(surf_y, pa)) {
+        return Err("the continued point is not on S1 and the other surface".into());
+    }
+    // p is inside S1's face and inside the other operand's faces. Which side
+    // of C_b it is on is not read here: the crease's divider is transverse
+    // to S2, and S1 lies across it, in it (a square edge) or back under S2
+    // (an acute one). The seating reads the side from the mesh — the cap
+    // `q1, p, q2` must be positive on S1's own triangles — and a point of
+    // C_b itself is the model-tolerance reading below.
+    if creases.crossed(x, s1, pb, pa) {
+        return Err("the continued point leaves S1's face".into());
+    }
+    if others
+        .iter()
+        .any(|&(i, f)| creases.crossed(i, f, mid, pb) || creases.crossed(i, f, pb, pa))
+    {
+        return Err("the continued point leaves the other operand's face".into());
+    }
+    // q1, q2: the curve's crossings of C_b, by Newton from each bound.
+    let [(_, p0), (_, p1)] = bounds;
+    let solve = |from: [f64; 3]| relocate_onto_implicit_triple(pt(from), surf_s2, surf_s1, surf_y);
+    let (Some(q1), Some(q2)) = (solve(p0), solve(p1)) else {
+        return Err("a crossing of C_b does not solve".into());
+    };
+    let (qa1, qa2) = (q1.as_array(), q2.as_array());
+    let chord = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+    let c2 = chord[0] * chord[0] + chord[1] * chord[1] + chord[2] * chord[2];
+    if c2.is_nan() || c2 <= 0.0 {
+        return Err("the bounds are one point".into());
+    }
+    let along = |q: [f64; 3]| {
+        ((q[0] - p0[0]) * chord[0] + (q[1] - p0[1]) * chord[1] + (q[2] - p0[2]) * chord[2]) / c2
+    };
+    let (t1, tp, t2) = (along(qa1), along(pa), along(qa2));
+    if !(0.0 < t1 && t1 < tp && tp < t2 && t2 < 1.0) {
+        return Err(format!(
+            "q1, p, q2 are not in order between the bounds (t = {t1:.3e}, {tp:.3e}, {t2:.3e})"
+        ));
+    }
+    // Each crossing is reached from its bound inside the region's faces
+    // (it rides C_b, which the reading exempts).
+    for (from, q) in [(p0, qa1), (p1, qa2)] {
+        if faces.iter().any(|&(i, f)| creases.crossed(i, f, from, q)) {
+            return Err("a crossing is outside a face of the region".into());
+        }
+    }
+    // The region's own scale (§9's reading).
+    let c = c2.sqrt();
+    if dist3(pa, mid) > c {
+        return Err(format!(
+            "the continued point left the region scale (|p-mid|={:.3e} > |bounds|={c:.3e})",
+            dist3(pa, mid)
+        ));
+    }
+    // §4.3.3 (`:535-536`): points closer than the model tolerance are one
+    // point of the curve, so an arc on S1 that small is not seated — the
+    // region stays a failure and §4.5.2 refines it.
+    let scale = pa
+        .iter()
+        .chain(qa1.iter())
+        .chain(qa2.iter())
+        .fold(0.0f64, |m, c| m.max(c.abs()));
+    let tau = cad_primitives::TAU_MODEL * (1.0 + scale);
+    if dist3(qa1, qa2) <= tau || dist3(pa, pb) <= tau {
+        return Err("the arc on S1 is below the model tolerance".into());
+    }
+    Ok((x, s2, s1, [p_b, q1, p, q2]))
 }
 
 /// §4.5.1 for a relocated point that left its face, on every surface pair
@@ -1251,12 +1433,17 @@ impl<'a> CreaseCache<'a> {
 /// - it is bounded by exactly two successfully optimized points, and the
 ///   whole region and both bounds are on one surface pair;
 /// - the midpoint of the bounds, stepped onto the region's own curve
-///   ([`SectionStep`]), stays in every face of the region. A step that
-///   leaves one is Fig. 12 proper — truncation at C_b, continuation on S1,
-///   q1 and q2 — which is not built (N90) and declines;
+///   ([`SectionStep`]), stays in every face of the region;
 /// - the new point is on both surfaces at the shared certificate band, at
 ///   the region's own scale, and §4-I8's containment holds for each removed
 ///   point — the readings [`s451_plan_repairs`] takes.
+///
+/// A midpoint whose step leaves a face of the region is Fig. 12 proper
+/// (`:680-689`): the step is truncated at C_b, continued on S1, and q1 and
+/// q2 are solved on C_b ([`s451_plan_seat`]). Such a region is returned as
+/// an [`S451SeatPlan`]; the caller seats the three points in the mesh
+/// ([`seat_across_boundary`]) and leaves the region as it is when the mesh
+/// does not take them.
 #[allow(clippy::too_many_arguments)] // the READ-ONLY planner takes the stage's shared context
 pub(crate) fn s451_plan_domain_repairs(
     mesh: &Mesh,
@@ -1265,7 +1452,7 @@ pub(crate) fn s451_plan_domain_repairs(
     b: &BRep,
     entry: &[[f64; 3]],
     step_of: &dyn Fn(u32) -> Option<SectionStep>,
-) -> Vec<S451PlannedRepair> {
+) -> S451DomainPlans {
     let n = entry.len().min(mesh.verts.len());
     let patches = build_patch_map(mesh, attribution);
     let mut creases = CreaseCache::new(a, b);
@@ -1287,7 +1474,7 @@ pub(crate) fn s451_plan_domain_repairs(
         }
     }
     if fired.is_empty() {
-        return Vec::new();
+        return S451DomainPlans::default();
     }
     let trace = std::env::var_os("YANG_451_PROBE").is_some();
     let adj = build_live_adjacency(mesh);
@@ -1302,7 +1489,11 @@ pub(crate) fn s451_plan_domain_repairs(
             .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(p, s))
     };
     let mut consumed: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-    let mut plans: Vec<S451PlannedRepair> = Vec::new();
+    enum Planned {
+        Midpoint(S451PlannedRepair),
+        Seat(S451SeatPlan),
+    }
+    let mut plans = S451DomainPlans::default();
     for &v in &fired {
         if consumed.contains(&v) {
             continue;
@@ -1312,7 +1503,7 @@ pub(crate) fn s451_plan_domain_repairs(
         members.dedup();
         // One region is planned once, whatever the verdict.
         consumed.extend(members.iter().copied());
-        let mut plan = || -> Result<S451PlannedRepair, String> {
+        let mut plan = || -> Result<Planned, String> {
             if capped {
                 return Err("region capped".into());
             }
@@ -1378,15 +1569,44 @@ pub(crate) fn s451_plan_domain_repairs(
                 .flatten()
                 .copied()
                 .collect();
-            if faces
+            let left: Vec<_> = faces
                 .iter()
-                .any(|&(input, face)| creases.crossed(input, face, mid, pa))
-            {
-                return Err(
-                    "the midpoint's step leaves its face: continuation on S1 needs q1/q2 \
-                     on C_b (N90)"
-                        .into(),
-                );
+                .filter_map(|&(input, face)| {
+                    creases
+                        .fire(input, face, mid, pa)
+                        .map(|(c, f)| ((input, face), c, f))
+                })
+                .collect();
+            if !left.is_empty() {
+                // Fig. 12 proper: truncate at C_b, continue on S1, solve
+                // q1 and q2 (`:680-689`).
+                let (x, s2, s1f, [p_b, q1, p, q2]) = s451_plan_seat(
+                    &mut creases,
+                    &faces,
+                    &left,
+                    [(i0, s0), (i1, s1)],
+                    [(w0, p0), (w1, p1)],
+                    mid,
+                    pa,
+                    &on,
+                )
+                .map_err(|why| format!("the midpoint's step leaves its face: {why}"))?;
+                let Some(&survivor) = members.iter().find(|&&m| (m as usize) < n) else {
+                    return Err("no member of the region has an entry position".into());
+                };
+                return Ok(Planned::Seat(S451SeatPlan {
+                    survivor,
+                    victims: members.iter().copied().filter(|&m| m != survivor).collect(),
+                    x,
+                    s2,
+                    s1: s1f,
+                    v0: w0,
+                    v1: w1,
+                    p_b,
+                    q1,
+                    p,
+                    q2,
+                }));
             }
             if !(on(s0, pa) && on(s1, pa)) {
                 return Err("certificate fails at the new point".into());
@@ -1420,15 +1640,33 @@ pub(crate) fn s451_plan_domain_repairs(
                     return Err(format!("§4-I8 containment fails for member v{m}"));
                 }
             }
-            Ok(S451PlannedRepair {
+            Ok(Planned::Midpoint(S451PlannedRepair {
                 survivor,
                 victims: members.iter().copied().filter(|&m| m != survivor).collect(),
                 proj,
                 retag,
-            })
+            }))
         };
         match plan() {
-            Ok(p) => {
+            Ok(Planned::Seat(seat)) => {
+                if trace {
+                    eprintln!(
+                        "YANG_451_DOMAIN region k={} FIG12 survivor=v{} bounds=({},{}) \
+                         x={:?} s2={} s1={} |q1q2|={:.3e} |p_b p|={:.3e}",
+                        members.len(),
+                        seat.survivor,
+                        seat.v0,
+                        seat.v1,
+                        seat.x,
+                        seat.s2,
+                        seat.s1,
+                        dist3(seat.q1.as_array(), seat.q2.as_array()),
+                        dist3(seat.p_b.as_array(), seat.p.as_array()),
+                    );
+                }
+                plans.seats.push(seat);
+            }
+            Ok(Planned::Midpoint(p)) => {
                 if trace {
                     eprintln!(
                         "YANG_451_DOMAIN region k={} survivor=v{} bounds={:?} \
@@ -1441,7 +1679,7 @@ pub(crate) fn s451_plan_domain_repairs(
                         p.proj.z()
                     );
                 }
-                plans.push(p);
+                plans.repairs.push(p);
             }
             Err(why) => {
                 if trace {

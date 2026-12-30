@@ -791,8 +791,11 @@ every triangle written has positive area on its surface's normal.
    face one triangle deep on both sides. Unpinned: `C_mid` of several, a
    far fan of several apexes, a curved face.
 2. Wire for the regions that pass every check, behind the transaction;
-   corpus and sweep A/B from one binary.
-3. Then one planner for the cone-section records and these (§16 "Next").
+   corpus and sweep A/B. **WIRED 2026-12-30 (§18).**
+3. The window forms the primitive declines (§18.3): a crossing on a
+   crease vertex, a window that is not a disc, a polygon with no
+   triangulation on its side.
+4. Then one planner for the cone-section records and these (§16 "Next").
 
 ### 17.5 The seating as a window re-mesh (supersedes §17.2 steps 2 – 4)
 
@@ -829,3 +832,86 @@ Increment 1 of §17.4 pins this on synthetic strips with the rungs in each
 of the measured positions: outside both crossings, between them, one
 vertex serving both bounds, a crease vertex on a crossing.
 
+## 18. Fig. 12 wired: truncation, continuation, q1/q2 and the seating (2026-12-30, ledger N90)
+
+### 18.1 The planner (`s451::s451_plan_seat`, called from `s451_plan_domain_repairs`)
+
+A region that meets §16's clause and whose midpoint's step leaves a face
+is no longer declined there. With `mid → stepped` the full step and the
+crease it crosses read by the certificate's own predicate
+(`CreaseCache::fire`):
+
+1. **The crossed face.** Exactly one face of the region fires; it is S2,
+   on operand X. The crease names its neighbour (`FaceCrease::face_other`,
+   `s_other`) — that is S1; a crease with none declines. X has no other
+   face on the region's points.
+2. **Truncation** (`:680-683`). The step meets the crease's divider at
+   `t = f_pre / (f_pre − f_post)`; that point, taken onto S2 ∩ S1
+   (`relocate_onto_implicit_pair`), is `p_b` on C_b.
+3. **Continuation** (`:683-686`). From `p_b`, §4.3.2 on S1 and the other
+   operand's surface (`relocate_onto_implicit_pair`) gives `p`. It must be
+   on both at the certificate band, inside S1's face (`p_b → p` crosses no
+   crease of it) and inside the other operand's faces of the region.
+4. **q1, q2** (`:688-689`). The three-surface point of S2, S1 and the
+   other operand's surface, by Newton from each bound
+   (`relocate_onto_implicit_triple`). Along the bounds' chord the order
+   must be `v0 < q1 < p < q2 < v1`, each crossing reached from its bound
+   inside the region's faces.
+5. **Scale.** `|p − mid|` no larger than the bounds' chord (§9's reading).
+6. **Q-d answered: an arc below the model tolerance is not seated.**
+   `|q1 q2|` or `|p_b p|` at or below `TAU_MODEL·(1 + scale)` declines: the
+   three points are one point of the curve by §4.3.3 (`:535-536`), not an
+   arc on S1. The band is N56's, unsigned like it. No region measured is
+   near it (smallest dip 2.4e-7 at scale 1e-4, band 1.0e-7); pinned on a
+   crease 1e-9 inside the curve's crest.
+
+**Which side of C_b is p on — not read by the planner.** The first build
+required `mid → p` to cross the same divider. P0047 refuted it: its crease
+is a square edge of a block, the divider (the plane through the edge along
+S2's normal) is S1's own plane, and p lies in it. For an acute edge p is on
+the region's side of it. The side is read from the mesh: the cap
+`q1, p, q2` must triangulate positively on S1's own triangles (§17.5), which
+a point on the wrong side of the crease cannot.
+
+### 18.2 The apply (`stage4_correct.rs`, after the §16 repairs)
+
+Per region, on a copy of the mesh and its per-triangle arrays: the
+region's points collapse onto one (`collapse_vertex_scoped_with_bounds`),
+`seat_across_boundary` re-meshes the window, and every triangle on `p`,
+`q1` or `q2` is checked non-degenerate (`validate_relocated_triangles`). A
+failure discards the copy: the region is as §16 left it, the certificate
+fires at the end of the stage, and §4.5.2 refines (`:664-666`). On success
+the copy replaces the mesh; q1 and q2 get parameter entries by incidence
+(`push_bare`), p drops its S2 entry and is re-inverted
+(`VertexParamMap::drop_face`, `move_vertex`); the three are `moved`; and
+p's entry position becomes `p_b`, so the end-of-stage certificates read
+the step the paper takes, `p_b → p`. A new triangle's `d(T)` is recomputed
+on its face (`recompute_tri_bound_from_world`). The same-point merge, the
+§4.3.4 refinement of the three new arcs (typed by their face pairs) and
+the §4.4.1 update follow, as for any moved point — which is `:632-633`.
+
+### 18.3 Measured (the seven Fig. 12 cases, baseline and wired from two binaries)
+
+| case | regions planned | seated | declined by the mesh | effect |
+|---|---|---|---|---|
+| P0047 | 1 | 1 | — | the ×2 run emits with 0 failures for 5; adopted one rung earlier |
+| P0046 | 2 | 2 | — | the ×2 run's failures 3 → 1 (the one left is a T6 touch elsewhere) |
+| R0032 | 6 | 3 | 3 (2 no triangulation, 1 not a disc) | the ×2 run's failures 6 → 3 |
+| P0037 | 2 | 0 | 2 (a crossing on a crease vertex) | none |
+| P0045 | 2 | 0 | 2 (the window is not a disc) | none |
+| P0007 | 1 | 0 | 1 (a crossing on a crease vertex) | none |
+| P0049 | 0 | — | — | the planner declines: q2 is past its bound along the chord |
+
+Every case is CORRECT before and after. **Q-b answered: yes.** Stage 5
+types the two new junction points and the three arcs from the mesh alone —
+P0047's seated ×2 run passes every oracle, the on-surface ones included,
+and is the same solid the ×4 run gave. S1 is a plane in P0047 and a cone
+in P0046 and R0032, so the seating holds on a curved face.
+
+**Left (increment 3).** Nine regions the mesh primitive declines, by
+reason: a crossing that stands on a crease vertex (3: use the vertex, split
+nothing — §17.5 says so and the primitive does not do it yet); a window
+that is not a disc (3); a polygon with no triangulation on its side of the
+crease (2: both on R0032's cone flanks — the ear clipper triangulates
+against one averaged normal). And P0049's region, whose bound sits on the
+crossing.

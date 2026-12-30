@@ -189,7 +189,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N87 | **RESOLVED 2026-11-13** (both transits deleted; an out-of-domain boundary or corner junction is detected and answered by the §4.5.2 loop) | The crease and corner transits applied §4.5.1 to the boundary / corner points the paper sends to §4.5.2 (`:635-657`) |
 | N88 | OPEN (2026-10-16, matrix U-4; amended 2026-11-13) | Stage-1 mechanisms that read other patches: the chart-crossing re-run and the P0008 chord split (the cylinder-pair and thin-band folds deleted 2026-11-13) |
 | N89 | OPEN (2026-10-16, matrix U-5; item 3 RESOLVED 2026-10-24, REOPENED 2026-10-27, RE-RESOLVED 2026-10-27 with sweep-level pins; item 4 RESOLVED 2026-10-27; item 5 → N103 PROPOSED 2026-10-27; item 1 censused 2026-11-25: it stays — its operand-self twins are a Stage-1 defect, F5b; item 7 threshold RULED by the owner 2026-11-25: same point within roundoff, `TAU_WORK·(1+scale)`; mechanism open; 2026-11-26: the classes are three paper statements; the line pinch RULED and the classes merged order-free before the update — item 1's first population has left the sub-τ collapse, whose Stage-4 site now takes nothing on corpus or sweep) | Six smaller unledgered divergences (sub-TAU_WORK edge collapse, T6 floor, ~~Parabola/Hyperbola reversal gap~~ RESOLVED 2026-10-27, ~~Stage-0 ellipse wall~~ RESOLVED 2026-10-27, ~~coincident-cylinder Stage 0~~ → N103 PROPOSED 2026-10-27, overtake arms, Fig-11(b) threshold, BVH broad phase) |
-| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; continuation on S1 pinned but unwired, q1/q2 open) | §4.5.1 for INTERIOR points is half built (no truncation at C_b, no continuation on S1, no q1/q2) |
+| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED for a region whose window the seating takes) | §4.5.1 for INTERIOR points: the seating declines some window forms, and the cone-section records keep their own planner |
 | N91 | OPEN (2026-10-16, matrix M-3; 2026-10-27 F4 Steps 2–4: §4.3 tangency-point Newton, Stage-1 `cyl_cyl_tangent_points` retirement, `GaussMap` admission + Bajaj small-loop tracing + §4.3.4 midpoint refinement + §4.4.1 / Fig. 11(c) local chart CDT, exact Fig. 10(c) barycenter seeding, and `:502-506` L curve-redundancy removal landed) | Tangent points, small loops and sub-band contacts: all §4.2.2/§4.3 tangency & interior small-loop mechanisms (`stage4_tangency.rs`, `gauss_map.rs`, `stage4_small_loop.rs`, `C0116`) landed; non-cylinder 0D tangent mesh insertion (`N82`), post-collapse single-survivor census (`N81`), and external 0D solid kiss policy (`C0107`–`C0109`) remain open |
 | N92 | **RESOLVED** (2026-10-27, roadmap F4 Step 3; folded into N91 from parked branch `agy/f4-n92-gaussmap` `1519f6ed`) | Closed-form conservative `GaussMap` (`crates/yang-rs/src/gauss_map.rs`, all 5 analytic surfaces) is wired in its §4.2.2 (`:440-446` R, Fig. 10(b) `:489-491` L) role as the admission test for `< 2d_ε` non-crossing small-loop / tangency candidate areas (`stage4_small_loop.rs`, `stage4_tangency.rs`) with zero trim-boundary exemption (`C0116` admitted unconditionally; orthogonal proximity pruned); Bézier Theorem 4.1 remains out of scope under D14 |
 | N93 | OPEN (2026-10-16, matrix M-6; 2026-10-27: Stage-1 `d(T)` (`BRep::tri_dt`) + loud `DtError` certificate check LIVE; inner Theorem A.2 `ω + d < d_ε` subdivision open under F5 item 3 / N5 / N61) | Stage 1 computes and checks `d(T)` per triangle (`BRep::tri_dt`), while inner `≤ d_ε` certification awaits Theorem A.2 sub-patch subdivision |
@@ -8937,6 +8937,93 @@ earlier planner (`s451_plan_repairs`), ahead of the sweep and
 all-or-nothing across the run; their failing points are unmoved, the
 others are moved, and one planner for both is a later step. (3) A repaired
 point's T7 record is not read again (R0070). **State: OPEN.**
+
+*Amendment 2026-12-30 — Fig. 12 wired: truncation at C_b, continuation on
+S1, q1/q2 and the seating (`:680-689`; spec
+`yang_451_optimize_across_boundaries.md` §18).*
+
+**Built.** A region that meets the clause above and whose midpoint's step
+leaves a face is planned by `stage4_correct::s451::s451_plan_seat`, not
+declined:
+
+- The one face the step leaves is S2, on operand X; the crossed crease
+  names its neighbouring face S1 from the B-Rep. The step is cut where it
+  meets the crease's divider and that point is taken onto S2 ∩ S1 — `p_b`
+  on C_b (`:680-683`).
+- From `p_b`, §4.3.2 on S1 and the other operand's surface gives `p`
+  (`:683-686`), which must be on both, inside S1's face and inside the
+  other operand's faces.
+- q1 and q2 are the three-surface points of S2, S1 and the other surface,
+  by Newton from each bound (`:688-689`), in order `v0, q1, p, q2, v1`
+  along the bounds' chord.
+- The apply (`stage4_correct.rs`, after the midpoint repairs) works on a
+  copy of the mesh and its per-triangle arrays: the region's points
+  collapse onto one, `seat_across_boundary` re-meshes the window, and every
+  triangle on the three points is checked non-degenerate. A failure
+  discards the copy and the region stays as it was — the certificate fires
+  on it at the end of the stage and §4.5.2 refines it (`:664-666`). On
+  success p's entry position becomes `p_b`, so the certificates read the
+  step the paper takes. The same-point merge, the §4.3.4 refinement of the
+  new arcs (`:632-633`) and the §4.4.1 update follow.
+
+**Two readings made here, both unsigned.**
+
+1. *Which side of C_b p is on is read from the mesh, not from the crease's
+   divider.* The first build required `mid → p` to cross the divider the
+   full step crossed. P0047 refuted it: at a square edge the divider (the
+   plane through the edge along S2's normal) is S1's own plane and p lies in
+   it; at an acute edge p is on the region's side. The seating's cap
+   `q1, p, q2` must triangulate positively on S1's own triangles, which a
+   point on the wrong side of the crease cannot.
+2. *An arc on S1 below the model tolerance is not seated.* `|q1 q2|` or
+   `|p_b p|` at or below `TAU_MODEL·(1 + scale)` declines: by §4.3.3
+   (`:535-536`) the three points are one point of the curve. The band is
+   N56's and is unsigned like it. No measured region is near it.
+
+**Measured** (baseline and wired from two release binaries of one tree).
+
+- **Corpus: 360C / 0W / 9E / 5EE / 0T**, `results.json` identical but
+  P0046's detail string. Six regions seated in three cases; every case of
+  the Fig. 12 population CORRECT before and after:
+
+  | case | regions planned | seated | declined by the mesh | effect on the run |
+  |---|---|---|---|---|
+  | P0047 | 1 | 1 | — | the ×2 run emits with 0 failures for 5; adopted one rung earlier |
+  | P0046 | 2 | 2 | — | the ×2 run's failures 3 → 1 |
+  | R0032 | 6 | 3 | 3 | the ×2 run's failures 6 → 3 |
+  | P0037 | 2 | 0 | 2 | none |
+  | P0045 | 2 | 0 | 2 | none |
+  | P0007 | 1 | 0 | 1 | none |
+  | P0049 | 0 | — | — | the planner declines: q2 lies past its bound along the chord |
+
+  No failure appears that the baseline run did not have. Stage 5 types the
+  two new junction points and the three arcs from the mesh alone: P0047's
+  seated run passes every oracle, the on-surface ones included. S1 is a
+  plane in P0047 and a cone in P0046 and R0032.
+- **Rotation sweep** (373 cases × reference + 4 motions, R0025 left out):
+  1,389 OK / 97 ERR / 6 DIFF on both builds; 1,853 of 1,865 lines
+  identical. The twelve are P0046 ×5, R0032 ×5 and P0047 ×2 — hash and the
+  late digits of the render-mesh volume, every one OK both times. Over the
+  sweep's builds 32 regions seat (R0032 16, P0046 9, P0049 5, P0047 2) and
+  43 decline at the mesh (R0032 15, C0065 8, P0045 8, P0037 7, P0007 5).
+- yang-rs unit suite 1,154 passed (3 new pins in
+  `tests_unit/s451_domain_region.rs`: the continuation and crossings on a
+  folded sheet, a midpoint that stays, an arc below the model tolerance);
+  rewrite tier green; CI's always-on harness suite green (106 binaries,
+  689 passed); WASM rebuilt.
+
+**Still open.** (1) The window forms the seating declines: a crossing that
+stands on a crease vertex (P0007, P0037), a window that is not a disc
+(P0045, R0032), a polygon with no triangulation on its side of the crease
+(R0032's cone flanks — the ear clipper works against one averaged normal).
+Each is left to §4.5.2 today, which clears it. (2) The paper inserts three
+points into a curve and §4.4.1 rebuilds the faces; the window re-mesh is
+this code's form of that because its curve is the arrangement's edge
+chain — it goes when the update takes a curve as input (F5b, with N106).
+(3) The transit is an implicit-surface solve, not S1's parameterization
+(matrix `4.5.1-06`, D14). (4) The cone-section records keep
+`s451_plan_repairs`, which still declines a midpoint that leaves its face.
+(5) The two readings above want the owner's signature. **State: OPEN.**
 
 ### N91 — Tangent points, small loops and sub-band contacts are not resolved (matrix M-3)
 

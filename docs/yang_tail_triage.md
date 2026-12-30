@@ -43,6 +43,19 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-30 (F3, N90: Fig. 12 wired) — **a midpoint whose step leaves its face is truncated at the crease, continued on the neighbouring face and seated with its two crossings; 6 corpus regions seat, 9 decline at the mesh, no case moves**
+
+Spec `specs/yang_451_optimize_across_boundaries.md` §18; ledger N90's
+2026-12-30 amendment has the table. Corpus 360C / 0W / 9E / 5EE / 0T,
+`results.json` identical but P0046's detail. Seated: P0047 (1; its ×2 run
+is adopted with 0 failures where the baseline needed ×4), P0046 (2; the
+×2 run's failures 3 → 1), R0032 (3 of 6; 6 → 3). Declined by the mesh and
+left to §4.5.2: P0037 ×2 and P0007 (a crossing on a crease vertex),
+P0045 ×2 and one of R0032's (the window is not a disc), two of R0032's (no
+triangulation of a polygon on a cone flank). Rotation sweep 1,389 OK /
+97 ERR / 6 DIFF on both builds, 12 lines differing in hash only. No tail
+case is a customer: every region here was cleared by §4.5.2 before.
+
 ## 2026-12-28 (F3, N90: Fig. 12's population read; nothing landed) — **16 of 17 declined regions are Fig. 12 as drawn: the midpoint continues onto the neighbouring face, q1 and q2 exist, and the mesh curve runs one triangle layer from the crease**
 
 Spec `specs/yang_451_optimize_across_boundaries.md` §17 has the tables

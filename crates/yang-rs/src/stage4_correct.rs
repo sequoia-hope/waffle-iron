@@ -1381,7 +1381,7 @@ fn stage4_relocate_and_correct_inner(
     // postcondition at the end. Taken before ANY arm runs, so every relocation
     // path — including `apply_boundary_relocations` far below — is covered by
     // one check rather than a dozen.
-    let s4_entry_pos: Vec<[f64; 3]> = mesh.verts.iter().map(Point3::as_array).collect();
+    let mut s4_entry_pos: Vec<[f64; 3]> = mesh.verts.iter().map(Point3::as_array).collect();
 
     // I1d probe (read-only): tag every `relocations.push` with its SOURCE LINE
     // so a relocated vertex's AUTHORITY (circle projection, line foot,
@@ -4871,7 +4871,7 @@ fn stage4_relocate_and_correct_inner(
             &s4_entry_pos,
             &step_of,
         );
-        for plan in &plans {
+        for plan in &plans.repairs {
             for &victim in &plan.victims {
                 collapse_vertex_scoped_with_bounds(
                     mesh,
@@ -4898,7 +4898,113 @@ fn stage4_relocate_and_correct_inner(
                 relocations.push((plan.survivor, t));
             }
         }
-        collapsed_any |= plans.iter().any(|p| !p.victims.is_empty());
+        collapsed_any |= plans.repairs.iter().any(|p| !p.victims.is_empty());
+
+        // Fig. 12 proper (`:680-689`; spec §17.5, §18): the region's points
+        // become the one continued point p on S1, and the crossings q1 and
+        // q2 are seated on C_b. The curve here is the arrangement's own edge
+        // chain, so the three points are placed by re-meshing the window
+        // round the region. It is done on a copy: a region the mesh does
+        // not take (a check of the seating, or a triangle the move
+        // degenerates) is left as it was, and the boundary-point
+        // certificate sends it to §4.5.2 (`:664-666`).
+        for seat in &plans.seats {
+            let trace = std::env::var_os("YANG_451_PROBE").is_some();
+            let x_brep = match seat.x {
+                InputId::A => brep_a,
+                InputId::B => brep_b,
+            };
+            let mut mesh2 = mesh.clone();
+            let mut attr2 = attribution.attributions.clone();
+            let mut labels2 = side_labels.labels.clone();
+            let mut bounds2 = tri_bounds.bounds.clone();
+            let mut tangential2 = tangential_verts.clone();
+            for &victim in &seat.victims {
+                collapse_vertex_scoped_with_bounds(
+                    &mut mesh2,
+                    &mut attr2,
+                    &mut labels2,
+                    &mut bounds2,
+                    victim,
+                    seat.survivor,
+                    full_arrangement,
+                    Some(&mut tangential2),
+                );
+            }
+            let bound = |face: u32, corners: [Point3; 3]| -> f64 {
+                x_brep.faces().get(face as usize).map_or(f64::NAN, |f| {
+                    crate::brep::recompute_tri_bound_from_world(f.surface, corners)
+                })
+            };
+            let seated = seat_across_boundary(
+                &mut mesh2,
+                &mut attr2,
+                &mut labels2,
+                &mut bounds2,
+                &bound,
+                &SeatInput {
+                    x: seat.x,
+                    s2: seat.s2,
+                    s1: seat.s1,
+                    m: seat.survivor,
+                    v0: seat.v0,
+                    v1: seat.v1,
+                    q1: seat.q1,
+                    p: seat.p,
+                    q2: seat.q2,
+                },
+            )
+            .and_then(|s| {
+                let placed: std::collections::HashSet<u32> =
+                    [seat.survivor, s.a1, s.a2].into_iter().collect();
+                validate_relocated_triangles(&mesh2, attribution, &placed)
+                    .map(|()| s)
+                    .map_err(|e| format!("a triangle on a seated point is degenerate: {e}"))
+            });
+            let s = match seated {
+                Ok(s) => s,
+                Err(why) => {
+                    if trace {
+                        eprintln!("YANG_451_SEAT v{} DECLINE {why}", seat.survivor);
+                    }
+                    crate::repair_census::log("s451_seat_declined", 1);
+                    continue;
+                }
+            };
+            if trace {
+                eprintln!(
+                    "YANG_451_SEAT v{} SEATED a1=v{} a2=v{} victims={}",
+                    seat.survivor,
+                    s.a1,
+                    s.a2,
+                    seat.victims.len()
+                );
+            }
+            crate::repair_census::log("s451_seat", 1);
+            *mesh = mesh2;
+            attribution.attributions = attr2;
+            side_labels.labels = labels2;
+            tri_bounds.bounds = bounds2;
+            *tangential_verts = tangential2;
+            // q1 and q2 take their coordinates by incidence; p leaves S2.
+            vertex_params.push_bare(2);
+            vertex_params.drop_face(
+                seat.survivor,
+                crate::param_surface::carried::FaceRef {
+                    input: seat.x,
+                    face: seat.s2,
+                },
+            );
+            crate::param_surface::carried::move_vertex(mesh, vertex_params, seat.survivor, seat.p);
+            // The step the paper takes ends on C_b and goes on from there
+            // (`:682-685`): the end-of-stage certificates read p_b → p.
+            if let Some(e) = s4_entry_pos.get_mut(seat.survivor as usize) {
+                *e = seat.p_b.as_array();
+            }
+            moved.extend([seat.survivor, s.a1, s.a2]);
+            relocations.retain(|&(w, _)| w != seat.survivor && !seat.victims.contains(&w));
+            collapsed_any = true;
+        }
     }
     star_probe("before-3c-merge", mesh, attribution);
     coincident_vertex_census("after-453-sweep", mesh);
@@ -5653,7 +5759,5 @@ mod probes;
 pub(crate) use probes::*;
 mod s451;
 pub(crate) use s451::*;
-#[cfg_attr(not(test), allow(dead_code))]
 mod s451_seat;
-#[cfg_attr(not(test), allow(unused_imports))]
 pub(crate) use s451_seat::*;

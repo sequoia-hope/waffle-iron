@@ -150,14 +150,16 @@ fn region(w0: Point3, v_entry: Point3, w1: Point3) -> Region {
 }
 
 fn plan(r: &Region) -> Vec<crate::stage4_correct::S451PlannedRepair> {
-    s451_plan_domain_repairs(
+    let plans = s451_plan_domain_repairs(
         &r.mesh,
         &r.attribution,
         &operand_a(),
         &operand_b(),
         &r.entry,
         &|_| Some(circle_step()),
-    )
+    );
+    assert!(plans.seats.is_empty(), "A's one face has no neighbour");
+    plans.repairs
 }
 
 /// Where the circle crosses the rectangle's top edge.
@@ -197,10 +199,10 @@ fn a_point_that_overshot_the_crease_is_replaced_by_its_bounds_midpoint() {
 }
 
 #[test]
-fn a_midpoint_whose_step_leaves_the_face_is_fig_12_and_declines() {
+fn a_midpoint_that_leaves_a_face_with_no_neighbour_declines() {
     // Both bounds are inside the face, on either side of the stretch where
     // the circle runs above the top edge: the curve between them is not on
-    // this face. Truncation, continuation and q1/q2 are not built (N90).
+    // this face, and A has no face across that edge to continue on.
     let r = region(on_circle(70.0), p(0.0, 0.9, 0.0), on_circle(110.0));
     assert!(r.mesh.verts[1].y() > 0.98);
     assert!(plan(&r).is_empty());
@@ -238,7 +240,7 @@ fn a_vertex_with_no_single_curve_record_declines() {
         &r.entry,
         &|_| None,
     );
-    assert!(plans.is_empty());
+    assert!(plans.repairs.is_empty() && plans.seats.is_empty());
 }
 
 #[test]
@@ -254,7 +256,8 @@ fn the_implicit_pair_step_reaches_the_same_point_as_the_circle_step() {
         &operand_b(),
         &r.entry,
         &|_| Some(SectionStep::Pair),
-    );
+    )
+    .repairs;
     assert_eq!(by_pair.len(), 1);
     assert_eq!(by_pair[0].retag, None);
     let (q, c) = (by_pair[0].proj.as_array(), by_circle[0].proj.as_array());
@@ -312,4 +315,170 @@ fn the_ellipse_step_lands_on_the_cylinder_and_the_plane() {
     let phi = q[1].atan2(q[0]);
     assert!(phi > 0.5 && phi < 0.9, "between the bounds");
     assert!(t.is_some());
+}
+
+/// A's sheet folded along the rectangle's top edge: the floor `z = 0` for
+/// `y < 0.98` (face 0, S2) and, beyond it, the slope `z = -(y - 0.98)`
+/// (face 1, S1). The unit cylinder meets the slope in the arc from
+/// `crossing()` over `(0, 1, -0.02)` to the crossing's mirror image — the
+/// stretch of the curve Fig. 12 draws on S1.
+fn operand_a_folded() -> BRep {
+    let verts = [
+        (-2.0, -0.5, 0.0),
+        (2.0, -0.5, 0.0),
+        (2.0, 0.98, 0.0),
+        (-2.0, 0.98, 0.0),
+        (2.0, 1.5, -0.52),
+        (-2.0, 1.5, -0.52),
+    ]
+    .iter()
+    .map(|&(x, y, z)| BRepVertex { point: p(x, y, z) })
+    .collect();
+    let seg = |s: u32, e: u32| BRepEdge {
+        start: s,
+        end: e,
+        curve: Curve::LineSegment,
+    };
+    let s = std::f64::consts::FRAC_1_SQRT_2;
+    BRep::new(
+        verts,
+        vec![
+            seg(0, 1),
+            seg(1, 2),
+            seg(2, 3),
+            seg(3, 0),
+            seg(2, 4),
+            seg(4, 5),
+            seg(5, 3),
+            // The crease again, as face 1 runs it.
+            seg(3, 2),
+        ],
+        vec![
+            BRepFace {
+                surface: plane_z0(),
+                outer_loop: vec![0, 1, 2, 3],
+                inner_loops: Vec::new(),
+                reversed: false,
+            },
+            BRepFace {
+                surface: Surface::Plane {
+                    normal: Vector3::new(0.0, s, s),
+                    d: -0.98 * s,
+                },
+                outer_loop: vec![7, 4, 5, 6],
+                inner_loops: Vec::new(),
+                reversed: false,
+            },
+        ],
+    )
+    .expect("folded sheet")
+}
+
+fn plan_folded(r: &Region) -> crate::stage4_correct::S451DomainPlans {
+    s451_plan_domain_repairs(
+        &r.mesh,
+        &r.attribution,
+        &operand_a_folded(),
+        &operand_b(),
+        &r.entry,
+        &|_| Some(circle_step()),
+    )
+}
+
+#[test]
+fn a_midpoint_that_leaves_its_face_is_continued_on_the_neighbour_and_its_crossings_solved() {
+    // Fig. 12: both bounds on the floor, the curve between them on the slope.
+    let r = region(on_circle(70.0), p(0.0, 0.9, 0.0), on_circle(110.0));
+    let plans = plan_folded(&r);
+    assert!(plans.repairs.is_empty());
+    assert_eq!(plans.seats.len(), 1);
+    let seat = &plans.seats[0];
+    assert_eq!((seat.x, seat.s2, seat.s1), (InputId::A, 0, 1));
+    assert_eq!((seat.survivor, seat.v0, seat.v1), (1, 0, 2));
+    assert!(seat.victims.is_empty());
+    let near = |q: Point3, want: [f64; 3]| {
+        let q = q.as_array();
+        (0..3).all(|k| (q[k] - want[k]).abs() < 1e-12)
+    };
+    // The truncated step ends on the crease, under the bounds' midpoint.
+    assert!(near(seat.p_b, [0.0, 0.98, 0.0]), "p_b = {:?}", seat.p_b);
+    // The continued point: on the cylinder and on the slope.
+    assert!(near(seat.p, [0.0, 1.0, -0.02]), "p = {:?}", seat.p);
+    // The crossings, each on its bound's side.
+    let c = crossing().as_array();
+    assert!(near(seat.q1, c), "q1 = {:?}", seat.q1);
+    assert!(near(seat.q2, [-c[0], c[1], 0.0]), "q2 = {:?}", seat.q2);
+}
+
+#[test]
+fn a_midpoint_that_stays_in_its_face_is_not_seated() {
+    // The first strategy's plain form holds on the folded sheet too.
+    let r = region(on_circle(60.0), p(0.05, 0.9, 0.0), crossing());
+    let plans = plan_folded(&r);
+    assert_eq!(plans.repairs.len(), 1);
+    assert!(plans.seats.is_empty());
+}
+
+#[test]
+fn an_arc_on_the_neighbour_below_the_model_tolerance_is_not_seated() {
+    // The crease at y = 1 - 1e-9: the cylinder passes 1e-9 beyond it, so the
+    // continued point is 1.4e-9 from the crease — below the model tolerance,
+    // one point with it (§4.3.3, `:535-536`), and no arc to seat.
+    let r = region(on_circle(89.0), p(0.0, 0.9, 0.0), on_circle(91.0));
+    let a = {
+        let y = 1.0 - 1e-9;
+        let verts = [
+            (-2.0, -0.5, 0.0),
+            (2.0, -0.5, 0.0),
+            (2.0, y, 0.0),
+            (-2.0, y, 0.0),
+            (2.0, 1.5, y - 1.5),
+            (-2.0, 1.5, y - 1.5),
+        ]
+        .iter()
+        .map(|&(x, y, z)| BRepVertex { point: p(x, y, z) })
+        .collect();
+        let seg = |s: u32, e: u32| BRepEdge {
+            start: s,
+            end: e,
+            curve: Curve::LineSegment,
+        };
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        BRep::new(
+            verts,
+            vec![
+                seg(0, 1),
+                seg(1, 2),
+                seg(2, 3),
+                seg(3, 0),
+                seg(2, 4),
+                seg(4, 5),
+                seg(5, 3),
+                seg(3, 2),
+            ],
+            vec![
+                BRepFace {
+                    surface: plane_z0(),
+                    outer_loop: vec![0, 1, 2, 3],
+                    inner_loops: Vec::new(),
+                    reversed: false,
+                },
+                BRepFace {
+                    surface: Surface::Plane {
+                        normal: Vector3::new(0.0, s, s),
+                        d: -y * s,
+                    },
+                    outer_loop: vec![7, 4, 5, 6],
+                    inner_loops: Vec::new(),
+                    reversed: false,
+                },
+            ],
+        )
+        .expect("folded sheet")
+    };
+    let plans =
+        s451_plan_domain_repairs(&r.mesh, &r.attribution, &a, &operand_b(), &r.entry, &|_| {
+            Some(circle_step())
+        });
+    assert!(plans.seats.is_empty());
 }

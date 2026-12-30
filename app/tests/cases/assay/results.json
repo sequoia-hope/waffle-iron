@@ -2148,7 +2148,7 @@
     },
     {
       "category": "SUPPORTED_CORRECT",
-      "detail": "all checks passed; on_surface: max 8.527e-14 m, rel 1.935e-15, solids 3 at (2.169279e1, 2.933817e1, 1.685859e1); mesh_on_surface: plane rel 3.629e-16, chord ratio 1.047e0 at (1.655672e1, -7.559203e0, 2.111368e1), solids 3; exact_vs_mesh: exact 1.280000000e2 mesh 1.280000000e2 rel +0.000e0 bound_ratio 0.000e0 (+2 unmeasured); monotonicity: 2 checked, 2 not covered, 0 violation(s)",
+      "detail": "all checks passed; on_surface: max 1.101e-13 m, rel 2.500e-15, solids 3 at (4.051994e1, 1.063473e1, 1.583131e1); mesh_on_surface: plane rel 3.629e-16, chord ratio 1.047e0 at (1.655672e1, -7.559203e0, 2.111368e1), solids 3; exact_vs_mesh: exact 1.280000000e2 mesh 1.280000000e2 rel +0.000e0 bound_ratio 0.000e0 (+2 unmeasured); monotonicity: 2 checked, 2 not covered, 0 violation(s)",
       "id": "P0046",
       "status": "pass"
     },

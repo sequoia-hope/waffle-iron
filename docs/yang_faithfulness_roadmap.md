@@ -567,8 +567,18 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       P0045, P0047; no outcome customer, §4.5.2 clears each). Read the
       same day: 16 of the 17 regions are Fig. 12 as drawn (continuation
       on S1 converges in its face, q1 ≠ q2), one triangle layer from the
-      crease. The seating's mesh primitive is built and pinned, not wired
-      (`s451_seat::seat_across_boundary`, spec §17.5); wiring is next.*
+      crease. The seating's mesh primitive is built and pinned
+      (`s451_seat::seat_across_boundary`, spec §17.5).
+      **Wired 2026-12-30** (spec §18): the planner truncates the midpoint's
+      step at C_b, continues on S1 and solves q1 and q2
+      (`s451_plan_seat`); the stage seats them on a copy of the mesh and
+      keeps the copy only when every check passes. Corpus held, six
+      regions seated (P0047, P0046, R0032; P0047 adopts one rung
+      earlier); no sweep status moves. Left: the window forms the
+      seating declines (a crossing on a crease vertex, a window that is
+      not a disc, a polygon with no triangulation on a cone), each
+      cleared by §4.5.2 today; and one planner for the cone-section
+      records.*
 - [ ] §4.5.4 detection on the updated mesh for every surface type (N83).
       After F2 the mesh census stops being a record-only check.
       *Measured 2026-12-23 (ledger N83): it cannot be the trigger yet. 142
@@ -805,3 +815,4 @@ the first known item.
 | 2026-12-23 | **F3 L3 measured, not built** (N62; `specs/yang_452_cp_region.md` §5). Print-only census per loop rung, corpus and sweep, at ceiling 64: weighted by triangles outside the refined region, a local recompute could skip at most 211 of 1,368 s of the corpus's loop time and 987 of 5,573 s of the moved builds'; 0.3 % at ×32 and ×64, so it changes neither the ceiling's time nor its memory. Failures naming no face of the region just refined: 0 of 88 failing rungs in the corpus, 3 of 359 in the sweep, each after a first-fire stop (N84). No kernel change; corpus and sweep as recorded. Scoreboard unchanged: debt 75, not faithful 155. |
 | 2026-12-23 | **F3, N83 measured: the mesh census cannot be the §4.5.4 trigger yet** (ledger N83). Print-only census of improper triangle pairs on every adopted updated mesh, 366 of 374 cases: 142 of 1,142 adopted meshes carry pairs, in 68 CORRECT cases and F0055; 1.22 million pairs inside one face, 307 thousand between the operands on different surfaces. No mesh whose patches were all rebuilt has one (89 of 89); 51 of the 69 cases have a patch the update refused, mostly on d(T) (N106). No kernel change. Scoreboard unchanged: debt 75, not faithful 155. |
 | 2026-12-28 | **F3, N90: the first strategy on every surface pair** (ledger N90; `specs/yang_451_optimize_across_boundaries.md` §16). Census first: 181 certificate fires on the corpus, 79 at boundary points, 7 interior with a midpoint that stays in its faces, 32 interior with one that leaves (Fig. 12 proper — q1/q2's first measured population), 63 with bounds on no single pair; no exhausted run names one. Built: `s451_plan_domain_repairs` after the §4.5.3 sweep, one region at a time, the region's own curve step (`SectionStep`). Read ahead of the sweep it pre-empted the sweep's reversed points and lost P0005 and P0020 — not landed. `results.json` differs in R0026's detail only (natural adoption); sweep 1,856 of 1,865 lines identical, no status moving; yang-rs suite green with 8 new pins; rewrite tier green; WASM rebuilt. N90 stays OPEN (q1/q2). Scoreboard unchanged: debt 75, not faithful 155. Corpus 360C / 0W / 9E / 5EE / 0T. |
+| 2026-12-30 | **F3, N90: Fig. 12 wired — truncation at C_b, continuation on S1, q1/q2 and the seating** (ledger N90; `specs/yang_451_optimize_across_boundaries.md` §18; matrix `4.5.1-04`, `-05`, `-07`, `-08` MISSING → PARTIAL, `4.5.1-06` MISSING → DEVIATES). A region whose midpoint's step leaves a face is planned (`s451_plan_seat`): the step is cut at the crossed crease and taken onto S2 ∩ S1, continued on the neighbouring face's surface, and the curve's two crossings of the crease are solved by Newton from the bounds. The stage collapses the region to one point and re-meshes the window on a copy (`seat_across_boundary`); a region the mesh does not take is left for §4.5.2. **Scoreboard: debt 75, not-faithful 155 of 194 (MISSING 14 → 9).** Corpus **360C / 0W / 9E / 5EE / 0T**, `results.json` identical but P0046's detail; 6 regions seated in P0047, P0046 and R0032, 9 declined by the mesh; P0047's ×2 run is adopted with 0 failures where it took ×4. Rotation sweep 1,389 OK / 97 ERR / 6 DIFF, 1,853 of 1,865 lines identical, no status moving. The side of the crease p lies on is read from the mesh, not the crease's divider (P0047's square edge puts S1 in the divider); an arc on S1 below the model tolerance is not seated — both readings unsigned. |

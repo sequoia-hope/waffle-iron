@@ -304,6 +304,15 @@ impl VertexParamMap {
         }
     }
 
+    /// Vertex `v` is no longer a corner of any triangle of `face`: its
+    /// entry there is dropped (§4.5.1's continued point leaves S2 for S1,
+    /// and [`Self::settle`] gives it S1's coordinates by incidence).
+    pub(crate) fn drop_face(&mut self, v: u32, face: FaceRef) {
+        if let Some(entries) = self.params.get_mut(v as usize) {
+            entries.retain(|e| e.face != face);
+        }
+    }
+
     /// Vertex `survivor` took `victim`'s position and inherits its
     /// triangles: it lies on the faces of both. The victim's entries hold
     /// for the new position; the survivor's own are re-inverted there.

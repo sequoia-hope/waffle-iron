@@ -408,6 +408,18 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   outside their face; the sweep removes them as reversed. A §4.5.1 pass
   placed there repaired 24 such regions in P0020 and 5 in P0005 and turned
   both into loud non-manifold errors. Read failures after the sweep.
+- **A crease's divider does not say which side the neighbouring face is
+  on** (ledger N90, 2026-12-30). `FaceCrease::divider` is transverse to
+  the face it bounds: the neighbour across a square edge lies IN that
+  plane, and across an acute edge on the face's own side of it. A test
+  "the continued point crossed the divider" refused P0047's Fig. 12
+  region; the side is read from the mesh (the seated cap must be positive
+  on S1's triangles).
+- **A test binary that re-executes itself must not be rebuilt mid-run.**
+  The assay runs each case as a subprocess of its own executable: run a
+  long corpus or sweep from a COPY of the binary, and build baselines in a
+  scratch worktree with its own `CARGO_TARGET_DIR` and
+  `CARGO_BUILD_BUILD_DIR` (never `git stash` under a running tier).
 - **A stopped run hides its failures from an end-of-stage census.** The
   boundary-point certificate runs last in Stage 4; a run that stops
   earlier is never read by it (R0070's 17 out-of-face points were in no
