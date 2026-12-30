@@ -33,6 +33,7 @@ pub mod gen_complexity;
 pub mod geometry_hash;
 pub mod mesh_on_surface;
 pub mod monotonicity;
+pub mod occt_parity;
 pub mod on_surface;
 /// Kernel 1.0 Gate 3.1 — the 21-pair surface-pair matrix generator and report.
 pub mod pair_matrix;
