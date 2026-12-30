@@ -1,0 +1,8 @@
+! Draw plugin map for occt_boolean (dev-only OCCT parity oracle).
+! `pload -DrawPlugin KEY…` resolves each KEY to the toolkit to load. The
+! stock map ships with the `occt-draw` package, which this oracle does not
+! require; these four lines are all it needs.
+MODELING : TOPTEST
+TOPTEST  : TKTopTest
+XSDRAW   : TKXSDRAW
+STEP     : TKXSDRAWSTEP
