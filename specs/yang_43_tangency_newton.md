@@ -154,3 +154,78 @@ Wired in its **paper role** (§4.2.2 `:440-446` R + §4.3.3 `:567-573` L):
 6. **Review fixes (`f81a2488` + follow-up commit — B1, B2, S1–S10):**
    - Removed the non-convergence fallback in `relocate_onto_implicit_pair` (`B1`, keeping collinear-normal delegation strictly scale-relative `0.25·r_min`), reordered `solve_and_classify_seed` to run pair optimization before normal comparison with loud `TangencySolveFailed` (`S2`), restored `#[cfg(test)] cyl_cyl_tangent_points` with a 180-case sweep property test (`S6`), reverted `s433_*` pin tolerances to `1e-15` (`S7`) and removed the unrelated `stage3_ssi.rs` cache (`S5`).
    - Suppressed sub-`MIN_FEATURE_SIZE` twin sheets (`|t_A - t_B| < MIN_FEATURE_SIZE · scale`) in `solve_common_axis_interior_caps` so `C0118` (`1e-8` m graze) stays manifold without render workarounds (`S1`, `S10`), removed the `{0.25, 0.75}` phase stagger from `developable.rs` while keeping the phase-stagger-free equilateral graded hole collar needed by `C0116` (`17` non-manifold `θ = 0 / 2π` seam edges without it) with all `w_facet` fractions derived from equilateral tiling (`target_max = du = (√3/2) · w_facet`, `dv_belt = (3/4) · w_facet`), converted all unresolved Gauss-admitted small-loop declines, missed arrangement chords, and `depth >= 12` §4.3.4 subdivisions into loud §4.5 `FailureSite`s / `YangError` (`S3`), eliminated all `Surface` / `SsiCurve` enumeration inside general curve-support and `d_p` redundancy evaluation via `geom::ssi_curve_point_distance` / `ssi_curve_solved_distance` (`S4`, `B2`), named all non-paper constants with scale-relative bounds (`S8`), and recorded the small-loop Stage-2 re-run (`boolean.rs:1916-1944`) as an `ORDER` deviation in `N91` and `docs/audits/yang_2025_audit.md` (`S9`).
+
+---
+
+## 6. A curve the removals reduce to one point (2026-12-30; §4.3.3 `:535-548`)
+
+**Paper.** "During optimization, we remove a point if it is too close to
+another point on the same loop. For cases where there is only one isolated
+intersection point in a potentially intersected region, or after removing
+all the points too close to each other, there is only one point left, the
+point being either a tangent point or a point on a small loop. Then we
+compare the normal vectors of the two surfaces at the intersection point.
+If the two normal vectors are collinear, it is a tangent point. Otherwise,
+it is a point that belongs to a loop. For the latter case, we … use this
+point as a seed to find the whole loop." §4.2's rule for a seed applies to
+it as to any other: "a point is regarded redundant if it falls in another
+accurately solved intersection curve" (`:502-506`).
+
+**What was missing.** §§2–5 build the first half of that sentence: the
+isolated point of a region where the meshes do not cross. The second half —
+a curve of the meshes' own that the removals leave one point of — had no
+reader. The removals are three passes of Stage 4 (the same-point merge, the
+removal at the model tolerance, §4.5.3's out-and-back point), each correct
+about the points it takes, and none of them asks what is left.
+
+**Customer.** `pm_06_cylinder_cone_cut_s1` (pair matrix; found by the OCCT
+parity oracle): a sliver body 236 mm × 2.5 mm between a cap, its lateral
+and the cone. The Stage-1 meshes hold a 15 mm wedge of it at one corner;
+both of the wedge's rim crossings relocate to the exact triple point of
+that corner; the merge joins them; the out-and-back removal takes the rest.
+One body for two, closed, on-surface, empty failure set.
+
+**Design** (`crates/yang-rs/src/stage4_correct/loop_seed.rs`).
+
+1. *One vantage point.* `pair_curves` reads the curves the mesh holds when
+   the relocation is done: per face pair (f_A, f_B), the connected runs of
+   mesh edges with a triangle of each face, with their points where they
+   stand. `lone_point_loops` is called once, when the last removal is done.
+   A new removal pass between the two needs no edit.
+2. *Reduced to a point* (`reduced_to_a_point`). No point of the curve is on
+   an edge of its two faces any more, and no point the mesh holds on such
+   an edge stands within d_p of where a point of the curve stood (a run
+   merged whole into the end of another run of the same faces is that
+   curve passing on).
+3. *Tangent point or loop* (`arc_from_lone_point`). At each place a point
+   of the curve stood: n_A × n_B below Yang §5's 1e-6 rad is the tangent
+   point, and nothing is followed. Otherwise S_A ∩ S_B is followed each way
+   — predict along the tangent by an eighth of the two faces' shortest
+   mesh edge, correct with `relocate_onto_implicit_pair`, halve a step that
+   does not land — while the point stays inside both faces, until it meets
+   a point the mesh holds on a curve of the same two faces, or comes back
+   to its start.
+4. *Inside a face* (`FaceDomain`). The mesh says where the face is: the
+   point's nearest triangle of the face is no farther from it than the
+   face's mesh is from its surface. A mesh edge the face ends on (used by
+   one triangle of the face) takes the divider of the B-Rep edge it samples
+   (`CreaseIndex`), and the point must lie strictly on the triangle's side
+   of that divider, by more than d_p. The triangle only names the side: a
+   chord of a curved edge is up to its sagitta from the edge, and the
+   customer's sliver is 2.5 mm under a 65 mm sagitta. An edge with no
+   divider is read from its chord.
+5. *Verdict.* A way that reaches the mesh: the point is redundant
+   (`:502-506`). Neither way does and the longer arc exceeds d_p: a loop
+   the meshes do not hold — a `MissedIntersection` failure on the two
+   faces, for `boolean::refine_loop` (§4.5.2). The kernel does not trace
+   the loop into the meshes (ledger N91): the faces are refined until the
+   meshes hold it.
+
+**Not built, and why.** Tracing the arc into both meshes (Bajaj + Fig.
+11(c)) for an arc that ends on its faces' edges needs the boundary points
+at both ends placed on the boundary curves and the patches re-triangulated
+around them — §4.5.1's machinery, not §4.3.3's; the closed-loop splice of
+§4 does not take it. Recording the failure is the kernel's standing answer
+to a curve the meshes miss (T6), and costs density, not correctness.
+
+**Measurements** are in ledger N91's 2026-12-30 amendment.

@@ -4827,6 +4827,10 @@ fn stage4_relocate_and_correct_inner(
             reversal::merge_rank(&junction_verts, &conic_endpoint, v)
         }
     };
+    // The curves the mesh holds now that the relocation is done: what the
+    // §4.3.3 removals below reduce to one point is read against them
+    // (`loop_seed::lone_point_loops`, `:540-548`).
+    let curves_before_removals = loop_seed::pair_curves(mesh, &attr_vec);
     // Yang §4.3.3 (`:527-536`): the points that are one point within
     // roundoff are removed in optimization — here, as soon as the relocation
     // is done and before §4.5.3 reads the curves, so the sweep meets each
@@ -5114,6 +5118,10 @@ fn stage4_relocate_and_correct_inner(
                 return Err(e);
             }
         }
+        // Yang §4.3.3 (`:540-548`): the removals are done. A curve they
+        // left one point of is a tangent point or a point on a small loop;
+        // a loop is the meshes' failure to hold it (§4.5.2).
+        loop_seed::lone_point_loops(&curves_before_removals, mesh, &attr_vec, a, b);
         attribution.attributions = attr_vec;
     }
 
@@ -5794,6 +5802,8 @@ fn stage4_relocate_and_correct_inner(
     Ok((relocations, collapsed_any))
 }
 
+/// §4.3.3: a curve the removals reduce to one point (`:540-548`).
+pub(crate) mod loop_seed;
 mod reversal;
 pub(crate) use reversal::*;
 mod refine;

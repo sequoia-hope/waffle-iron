@@ -22,7 +22,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use test_harness::assay::categorize::{categorize_with_exact_volume, CaseOutcome, Category};
+use test_harness::assay::categorize::{
+    categorize_with_builder, categorize_with_exact_volume, CaseOutcome, Category,
+};
 use test_harness::assay::cpu_runner::{
     default_assay_jobs, emit_assay_outcome_with_extra, run_batch_with_extra,
     run_with_cpu_timeout_map, RunProvenance,
@@ -354,6 +356,36 @@ fn sphere_revolve_poles_along_oblique_axis_are_checked_for_clearance() {
         err.contains("seam/pole"),
         "expected seam/pole clearance rejection, got: {err}"
     );
+}
+
+/// The cylinder × cone cut of seed 1 leaves two bodies: the cone takes the
+/// cylinder apart into its bulk and a sliver 236 mm long and 2.5 mm deep
+/// between a cap, the lateral and the cone. The sliver is 1e-5 of the
+/// volume, far inside the exact-volume band, and the Stage-1 meshes hold
+/// only a 15 mm wedge of it at one corner, whose two rim crossings relocate
+/// to the same triple point. Until 2026-12-30 the §4.3.3 removals then took
+/// the wedge whole and the kernel returned one closed, on-surface body with
+/// an empty failure set — a silent WRONG the OCCT parity oracle found (gate
+/// 1.4). A curve the removals reduce to one point is now read as §4.3.3's
+/// point on a small loop (`yang-rs` `stage4_correct::loop_seed`, ledger
+/// N91) and refined.
+#[test]
+fn cylinder_cone_cut_seed_1_keeps_its_sliver_body() {
+    let id = "pm_06_cylinder_cone_cut_s1";
+    let (pair, op, seed) = parse_case_id(id).expect("a pair-matrix case id");
+    let generated = build_pair_case(pair, op, seed).expect("the case generates");
+    let (outcome, builder) = categorize_with_builder(id, &generated.waffle_json, &generated.meta);
+    assert_eq!(
+        outcome.category,
+        Category::SupportedCorrect,
+        "{}",
+        outcome.detail
+    );
+    let bodies = builder
+        .expect("the document loads")
+        .live_solid_handles()
+        .len();
+    assert_eq!(bodies, 2, "the bulk and the sliver: {}", outcome.detail);
 }
 
 // ── Single-case runner (manual diagnosis + subprocess child entry) ──────────

@@ -438,6 +438,22 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   end and `results.json` is NOT rewritten, so a byte-compare then reads
   the checked-out file and says "identical". `mkdir <worktree>/target`
   before the run, and check the log for "UI results.json written".
+- **Before blaming a trigger for a feature the result lacks, check that the
+  arrangement holds the feature at all.** `pm_06_cylinder_cone_cut_s1`
+  dropped a sliver body; T6's census showed 36 skipped near pairs and I
+  built a tracer for the capture rule. The arrangement held the sliver all
+  along (a wedge at one corner) and Stage 4 removed it. Dump the
+  intersection points near the feature and the triangle count per Stage-4
+  tag (`YANG_MESH_DUMP`, `YANG_REPAIR_CENSUS`, `YANG_FIG11B_CENSUS`) first.
+- **A chord is not the edge it samples.** A planar face's mesh ends at the
+  chords of its curved edges, up to a sagitta inside them (65 mm on that
+  case, against a 2.5 mm sliver); a plate's mesh covers the lens between a
+  hole's chord and its rim. Read "inside the face" from the B-Rep edge's
+  divider; the triangle only says which side (`loop_seed::FaceDomain`).
+- **An edit that cuts a file at a marker cuts everything after it.** A
+  scripted `s = s[:i] + new` on `reversal.rs` dropped 1,575 lines below the
+  function it replaced; `git diff --stat` showing deletions you did not
+  mean is the tell. Replace between two markers.
 - **A stopped run hides its failures from an end-of-stage census.** The
   boundary-point certificate runs last in Stage 4; a run that stops
   earlier is never read by it (R0070's 17 out-of-face points were in no

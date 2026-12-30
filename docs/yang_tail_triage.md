@@ -43,6 +43,64 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-30 (a WRONG ahead of F4: §4.3.3's "only one point left") — **`pm_06_cylinder_cone_cut_s1` returned one body for two; a curve the removals reduce to one point is now read as a point on a small loop and refined; the corpus holds**
+
+Ledger N91's 2026-12-30 amendment (and N29's); spec
+`specs/yang_43_tangency_newton.md` §6; matrix row `4.3-18`. Found by the
+OCCT parity oracle's first run (kernel 1.0 gate 1.4): the project's own
+oracles pass a result that lacks a 743 mm³ sliver body.
+
+- **Anchored before any fix.** My first reading — T6's one-ring capture
+  hides a Case III miss — was wrong, and a tracer built on it found
+  nothing: the arrangement HOLDS the sliver, as a 15 mm wedge at one corner
+  (four lateral × cone intersection points). The mesh dump per Stage-4 tag
+  showed 392 triangles after the relocation and 374 before the second
+  merge; the same-point census showed the wedge's two rim crossings joined
+  at one exact triple point (`same-curve join`, diameter 4e-15); the repair
+  census showed two out-and-back removals. The curve of the two faces was
+  then one point, and §4.3.3's next sentence (`:540-548`) had no reader.
+- **Read from one place.** The curves are listed when the relocation is
+  done and read again when the last removal is done
+  (`stage4_correct::loop_seed`), so the same-point merge, the removal at
+  the model tolerance and the out-and-back removal are all covered, and a
+  curve a merge alone reduces (a wedge with no interior point) is too.
+- **The face is read at its exact edges.** With the chords of the cap's
+  mesh for its rim, the cap × cone arc read as zero at Stage-1 density
+  (the whole sliver is inside the sagitta); with the rim's divider it reads
+  0.2360 m.
+- **The paper's redundancy rule is needed** (`:502-506`). Without it
+  `R0050` recorded a loop for a six-point run lying beside a curve the mesh
+  holds.
+- **Corpus:** 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical.
+  Seven reduced curves in four cases: one loop (`R0032`, at a rung with 20
+  other failures), one redundant (`R0050`), five with no arc inside their
+  faces (`R0099`, `F0060` ×4).
+- **Rotation sweep:** 1,865 lines identical.
+- **Pair matrix (3 seeds):** 134 CORRECT / 0 WRONG / 1 ERROR. All three
+  operations of `pm_06` seed 1 held the same silent wrong (the OCCT
+  oracle's per-type areas agree to the digit across them). Cut: two
+  bodies. Union: CORRECT with the sliver's faces. Intersect: the lens face
+  is built and kernel-v2's render tessellation refuses it
+  (`TessellationFailed`, "patch triangulation folded") — its
+  lateral × cone edge is eight uneven points of a degree-4 curve (two pairs
+  3e-5 m apart, chords of 0.09 m), and the needle triangle between such a
+  pair inverts when a boundary chord is split in 3D and its neighbour on
+  the surface. **Named dip → F4, §4.3.4 refinement for every curve**: the
+  refinement that evens a polyline covers periodic conics only.
+- **Seed 6:** 189 CORRECT / 9 ERROR / 2 TIMEOUT, case for case as before.
+- **Contact matrix:** 117 CORRECT / 0 WRONG / 27 TIMEOUT / 81 ERROR / 21
+  NotSupported / 9 blocked over 255 runs; 19 of 74 cells. It had not been
+  run since 2026-11-26, and against that report eight runs changed
+  category: `cm_04` plane × torus saddle (union, cut), `cm_06` shared edge
+  through (union) and `cm_07` nested tangent curve (union) became CORRECT;
+  `cm_05` coincident overlap (intersect), `cm_05` edge in face through
+  (intersect), `cm_05` internal tangent curve (union) and `cm_10` edge in
+  face through (intersect) became ERROR; 14 errors became timeouts (the
+  §4.5.2 ceiling of 2026-12-22). None of the four losses holds a reduced
+  curve (`YANG_S433_LONE_POINT_LOG` empty), so they are not this change's:
+  **four contact-matrix losses of the last month are unattributed** — the
+  matrix is not in any gate that runs per commit.
+
 ## 2026-12-30 (F3, N90: one planner) — **the recorded failures take the same region planner as the points that left their face; the cone + plane and torus arms are deleted; no case moves**
 
 Spec §20; ledger N90's third 2026-12-30 amendment. Print-only A/B in one

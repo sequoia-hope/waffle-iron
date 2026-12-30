@@ -3052,6 +3052,16 @@ set), and the vertex a ring with no endpoint starts at. Pins:
 `::a_ring_is_walked_round_the_way_its_tangent_points`,
 `::a_chain_with_no_tangent_has_no_direction`.
 
+**Amendment (2026-12-30, what the out-and-back removal leaves).** The
+removal's reading is unchanged. What it did not do is the sentence that
+follows it in the paper: a curve whose removals leave one point is "a
+tangent point or a point on a small loop" (`:540-548`). On
+`pm_06_cylinder_cone_cut_s1` the point removed here was the last of a
+sliver's curve, and the body went with it. `loop_seed::lone_point_loops`
+now reads every curve the §4.3.3 removals — this one among them — reduce to
+one point (ledger N91's 2026-12-30 amendment, where the mechanism and its
+measurements are).
+
 ### N30 — Circle × parallel-plane-line junction closed form (§4.4.1 relocation onto both incident curves)
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
@@ -9438,6 +9448,113 @@ S3's new failure sites were wrong to add:
    base; it must not become a site until N100 item 9 is closed. The ssi-rs
    collapse itself is the MIN_FEATURE_SIZE contract (sub-feature near
    tangency), not a new deviation.
+**Amendment (2026-12-30, a silent WRONG ahead of F4: the curve the removals
+reduce to one point; spec `specs/yang_43_tangency_newton.md` §6).** The
+paper (`refs/text/yang2025_hybrid_boolean.txt:535-548`): "During
+optimization, we remove a point if it is too close to another point on the
+same loop. For cases where there is only one isolated intersection point in
+a potentially intersected region, or after removing all the points too
+close to each other, there is only one point left, the point being either a
+tangent point or a point on a small loop. Then we compare the normal
+vectors of the two surfaces … Otherwise, it … belongs to a loop … we …
+use this point as a seed to find the whole loop." The kernel made the
+removals — the same-point merge (N55), the removal at the model tolerance
+(N56), §4.5.3's out-and-back point (N29) — and never asked what a curve
+they left one point of was (matrix `4.3-18` carried it as open).
+
+*The customer* was found by the OCCT parity oracle (kernel 1.0 gate 1.4),
+not by an oracle of the project's own: the pair matrix's
+`pm_06_cylinder_cone_cut_s1` returned ONE body where the cut leaves two.
+The second is a sliver between a cap, its lateral and the cone, 236 mm
+long, 2.5 mm deep, 743 mm³ — 1e-5 of the volume, inside every band. The
+Stage-1 meshes (cylinder at 12 segments, sagitta 65 mm) hold a 15 mm wedge
+of it at one corner. The wedge's two rim crossings both relocate to the
+exact triple point at that corner (the other root is 236 mm away), the
+same-point merge joins them, and the out-and-back removal takes what is
+left. The result was closed, on-surface and had an empty failure set.
+
+*Built* (`stage4_correct/loop_seed.rs`). One vantage point over all the
+removals: `pair_curves` lists the curves the mesh holds when the relocation
+is done (per face pair, the connected runs of mesh edges with a triangle of
+each face), and `lone_point_loops`, called when the last removal is done,
+reads which of them the mesh holds no edge of (`reduced_to_a_point`). For
+each, `arc_from_lone_point` follows S_A ∩ S_B from where the curve's points
+stood, each way along n_A × n_B (predictor–corrector on
+`relocate_onto_implicit_pair`), while it stays inside both faces. Parallel
+normals (Yang §5's 1e-6 rad) are the paper's tangent point: nothing is
+followed. A way that reaches a point the mesh holds on a curve of the same
+two faces makes the lone point that curve's own — the paper's "a point is
+regarded redundant if it falls in another accurately solved intersection
+curve" (`:502-506`). Otherwise an arc inside both faces longer than d_p is
+a loop the meshes do not hold, and it is recorded as a `MissedIntersection`
+failure on the two faces for §4.5.2 (`boolean::refine_loop`).
+
+*What is still not the paper's* (N91 stays OPEN):
+1. The loop is not traced INTO the meshes. The paper traces it (Bajaj) and
+   §4.4.1 / Fig. 11(c) puts it into both meshes; here it is a recorded
+   failure and the two faces are refined until the meshes hold the loop
+   themselves, as T6 does for Case III. The kernel's tracing-and-splice
+   (`stage4_small_loop`) takes closed loops interior to both faces, found
+   from non-crossing pairs; an arc that ends on a face's edges, as this
+   one does, is not one of those.
+2. "Inside the face" is read from the face's Stage-1 mesh and its B-Rep
+   edges (`FaceDomain`): the point lies over the mesh, no farther off it
+   than the mesh is off the surface; at a mesh edge the face ends on, the
+   exact divider of that B-Rep edge says where the face ends and the
+   triangle only which side it is on (a chord of a curved edge is up to
+   its sagitta inside the edge — 65 mm here against a 2.5 mm sliver). The
+   paper reads a parameter domain. An edge with no divider (a
+   `SurfacePair` edge) is read from the chord. UNSIGNED reading.
+3. The arc's threshold is d_p = `TAU_MODEL·(1+scale)` (`:744-745`): two
+   points farther apart than "too close" are two points. The paper gives
+   no length below which a loop is no loop. UNSIGNED reading.
+4. The redundancy rule is applied to the arc inside the two faces, not to
+   the whole curve of the two surfaces: the sliver's arc and the cut's
+   main curve can be one curve of the cylinder and the cone, leaving the
+   lateral through the rim between them.
+5. The tangent-point branch does nothing new: a lone point with parallel
+   normals stays as it was (this entry's first half).
+
+*Measured* (release; one binary, the test printing each reduced curve to
+`YANG_S433_LONE_POINT_LOG`). `pm_06_cylinder_cone_cut_s1`: two bodies,
+CORRECT, 27 s; the loop is read at three density rungs before the meshes
+hold the sliver, as 0.2360 m on cap × cone and 0.2363 m on lateral × cone
+(the sliver's two long edges). Corpus **360C / 0W / 9E / 5EE / 0T**,
+`results.json` byte-identical: seven curves are reduced to a point in four
+cases. One is a loop — `R0032`, 3.45 units of a curve at a density rung
+that already records 20 other failures. One is redundant — `R0050`, a
+six-point run beside a curve the mesh holds. Five have no arc inside their
+faces (`R0099`, `F0060` ×4: the curve leaves both faces at the point).
+The rotation sweep's 1,865 lines are identical to the build before it. The
+pair matrix, 3 seeds: 134 CORRECT / 0 WRONG / 1 ERROR of 135, from 135
+CORRECT with three of them silently wrong — the same sliver in all three
+operations of `pm_06` seed 1 (the OCCT oracle's per-type areas: 543 mm² of
+plane, 539 mm² of cylinder and 765 mm² of cone misplaced in each). The cut
+returns its two bodies; the union carries the sliver's strip of the lateral
+and its piece of the cap; the intersection builds the cone lens between the
+two arcs and then stops loud in kernel-v2's render tessellation
+(`TessellationFailed`, "patch triangulation folded"): the lens's
+lateral × cone edge is a degree-4 curve the mesh holds as eight uneven
+points, two pairs of them 3e-5 m apart on chords of 0.09 m. That is the
+"uneven and sparse" polyline §4.3.4 refines (`:575-578`), and
+`refine_intersection_curves` refines periodic conics only (N7 amendment,
+matrix `4.3-21`): **`pm_06_cylinder_cone_intersect_s1` is a named loud dip
+against F4's "§4.3.4 refinement for every curve"**, taken in place of a
+silent wrong. Seed 6: 189 CORRECT / 9 ERROR / 2 TIMEOUT, every case in the
+category it had. The contact matrix: 117 CORRECT / 0 WRONG of 255 runs, 19
+of 74 cells, the totals of its last report (2026-11-26); eight runs differ
+from that report in category, four each way, and the four that left
+CORRECT hold no reduced curve — this test does not act in them, and their
+move is older than it (`docs/kernel_1_0.md` §5).
+
+Pins: `tests_unit/s433_lone_point.rs` (14: the face reading at a straight
+edge, a rim plane, a cap's rim and a plate's hole, against the chords of
+their meshes; the arc to the next face edge, under a cap chord, once round
+a closed curve, none at a tangent contact or a corner touch; a way that
+meets a curve the mesh holds; the curves read from a mesh and which of
+them a removal reduced), and the always-on `test-harness`
+`assay_pair_matrix::cylinder_cone_cut_seed_1_keeps_its_sliver_body`.
+
 **State: OPEN.**
 
 ### N92 — The §4.2.2 Gauss-map overlap filter is not built (matrix M-4)
