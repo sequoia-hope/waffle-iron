@@ -43,6 +43,19 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-30 (F3, N90: one planner) — **the recorded failures take the same region planner as the points that left their face; the cone + plane and torus arms are deleted; no case moves**
+
+Spec §20; ledger N90's third 2026-12-30 amendment. Print-only A/B in one
+release build over the 374 cases: the region planner gives the old
+planner's survivor and point on all 42 regions it planned (P0005 18,
+R0003 11, P0009 5, P0008 4, R0004 3, R0049 1), declines where it declined
+(P0015 and P0029 at a boundary point, P0045 with the three points out of
+order), and plans Fig. 12 on C0065's two regions; the torus arm planned
+nothing anywhere. Switched: corpus 360C / 0W / 9E / 5EE / 0T,
+`results.json` byte-identical; 10 seats, 5 declines at the mesh (C0065's
+new one refines as before); rotation sweep's 1,865 lines identical. No
+tail case is a customer.
+
 ## 2026-12-30 (F3, N90: the seating's window) — **the eight declined seatings read from the mesh: four were windows the primitive could form, four a continued point outside S1's face; 10 corpus regions seat, no case moves**
 
 Spec §19; ledger N90's second 2026-12-30 amendment. Dumped before any

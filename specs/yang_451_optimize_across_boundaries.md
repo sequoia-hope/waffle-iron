@@ -1022,3 +1022,57 @@ One release build against increment 2's (§18), single cases with the
    now item 4's "in one of S1's triangles"; the arc below the model
    tolerance).
 
+## 20. One planner (2026-12-30, ledger N90)
+
+§19.3 item 1. The paper has one first strategy (`:652-660`, `:676-689`);
+it does not ask how a failure was collected. The code had two planners:
+`s451_plan_domain_repairs` for a relocated point that left its face (every
+surface pair, Fig. 12 for a midpoint that leaves a face), and
+`s451_plan_repairs` for the failures the relocation recorded — a
+cone + plane arm that walked its own conic chain, a torus arm for one
+unattributed vertex with a two- or three-surface solve, and a decline on
+every other pair.
+
+### 20.1 Built
+
+- `s451_plan_region` is the first strategy for one region: its points, the
+  converged points that end it, and the §4.3.2 step of its curve. It is
+  the body `s451_plan_domain_repairs` ran per region, unchanged; both
+  collections call it.
+- `s451_plan_repairs` forms each recorded failure's region on the
+  intersection polyline (`IsectGraph::cp_span`, the walk the other
+  collection uses) and plans it there. A region whose midpoint's step
+  leaves a face is a Fig. 12 plan. Any decline still sends every recorded
+  failure to §4.5.2 (`Err(())`, `:664-666`).
+- The cone + plane arm, the torus arm, its three-surface solve at a
+  boundary vertex and `s451_constraint_surfaces` are deleted. A point in
+  two faces of one operand is a boundary point and has no first strategy
+  (`:635-638`): the region planner declines it by the faces its triangles
+  come from.
+- At the recorded-failure site the seats are applied first, all on one
+  copy of the mesh (`s451_seat_on`, `s451_seat_record`, shared with the
+  other site); a seat the mesh does not take is a decline of the batch.
+
+### 20.2 Measured
+
+Print-only first, both planners in one release build over the 374 cases:
+on all 42 regions the old planner planned (P0005 18, R0003 11, P0009 5,
+P0008 4, R0004 3, R0049 1) the region planner gives the same survivor and
+the same point; it declines where the old one declined (P0015 and P0029 at
+a boundary point; P0045 with `q1, p, q2` out of order between the bounds);
+and it plans Fig. 12 on C0065's two regions, which the old one refused as
+"not cone + plane". The torus arm planned nothing in any case.
+
+Switched: corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical
+to §19's build; 10 regions seat and 5 decline at the mesh (the fifth is
+C0065's recorded-failure seat, which then refines as before). Rotation
+sweep: all 1,865 lines identical. Pins `tests_unit/s451_domain_region.rs`
+(four on `s451_plan_repairs`).
+
+### 20.3 Left
+
+1. The batch: one region that declines discards the plans of the others
+   recorded on the same relocation (matrix `4.5-07`). The other collection
+   plans each region on its own.
+2. The owner's two readings (§18.1).
+

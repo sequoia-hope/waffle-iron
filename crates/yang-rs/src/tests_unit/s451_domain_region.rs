@@ -13,7 +13,7 @@
 //! circle, which leaves the rectangle across its top edge between 78.5° and
 //! 101.5°.
 
-use crate::stage4_correct::{s451_plan_domain_repairs, SectionStep};
+use crate::stage4_correct::{s451_plan_domain_repairs, s451_plan_repairs, SectionStep};
 use crate::stage4_relocate::{project_onto_circle, EllipseReloc, LineReloc};
 use crate::{
     BRep, BRepEdge, BRepFace, BRepVertex, Curve, InputId, Mesh, Surface, TriangleAttribution,
@@ -481,4 +481,112 @@ fn an_arc_on_the_neighbour_below_the_model_tolerance_is_not_seated() {
             Some(circle_step())
         });
     assert!(plans.seats.is_empty());
+}
+
+/// A failure the optimization RECORDED at `v`: the point is still where
+/// Stage 4 received it.
+fn recorded(r: &Region) -> (Mesh, Vec<(u32, crate::YangError)>) {
+    let mut mesh = r.mesh.clone();
+    mesh.verts[1] = p(r.entry[1][0], r.entry[1][1], r.entry[1][2]);
+    (
+        mesh,
+        vec![(1, crate::YangError::MalformedTopology("recorded".into()))],
+    )
+}
+
+#[test]
+fn a_recorded_failure_takes_the_same_plan_as_a_point_that_left_its_face() {
+    // One clause for both collections (`:652-660`): the region between the
+    // two converged bounds, replaced by their midpoint on the region's own
+    // curve — here a plane and a cylinder, a pair the recorded failures'
+    // own planner used to refuse.
+    let r = region(on_circle(60.0), p(0.05, 0.9, 0.0), crossing());
+    let (mesh, failures) = recorded(&r);
+    let plans = s451_plan_repairs(
+        &mesh,
+        &r.attribution,
+        &operand_a(),
+        &operand_b(),
+        &r.entry,
+        &failures,
+        &|_| Some(circle_step()),
+    )
+    .unwrap_or_else(|()| panic!("the region has two converged bounds"));
+    assert!(plans.seats.is_empty());
+    assert_eq!(plans.repairs.len(), 1);
+    let left = plan(&r);
+    let (x, y) = (plans.repairs[0].proj.as_array(), left[0].proj.as_array());
+    assert_eq!(x, y, "the same midpoint, stepped the same way");
+    assert_eq!(plans.repairs[0].retag, left[0].retag);
+    assert_eq!(plans.repairs[0].survivor, 1);
+}
+
+#[test]
+fn a_recorded_failure_whose_midpoint_leaves_its_face_is_fig_12() {
+    let r = region(on_circle(70.0), p(0.0, 0.9, 0.0), on_circle(110.0));
+    let (mesh, failures) = recorded(&r);
+    let plans = s451_plan_repairs(
+        &mesh,
+        &r.attribution,
+        &operand_a_folded(),
+        &operand_b(),
+        &r.entry,
+        &failures,
+        &|_| Some(circle_step()),
+    )
+    .unwrap_or_else(|()| panic!("the curve continues on the neighbouring face"));
+    assert!(plans.repairs.is_empty());
+    assert_eq!(plans.seats.len(), 1);
+    let seat = &plans.seats[0];
+    assert_eq!((seat.x, seat.s2, seat.s1), (InputId::A, 0, 1));
+    let q = seat.p.as_array();
+    assert!((q[0]).abs() < 1e-12 && (q[1] - 1.0).abs() < 1e-12 && (q[2] + 0.02).abs() < 1e-12);
+}
+
+#[test]
+fn a_recorded_failure_on_a_boundary_point_goes_to_refinement() {
+    // "The first strategy only applies to the interior points but not to
+    // the boundary points that glide along the boundary curves" (`:635-638`).
+    // v lies in two faces of A: the floor on one side, the slope on the
+    // other.
+    let r = region(on_circle(60.0), p(0.05, 0.9, 0.0), crossing());
+    let (mesh, failures) = recorded(&r);
+    let mut attribution = r.attribution.clone();
+    attribution[1] = Some(TriangleAttribution {
+        input: InputId::A,
+        face: 1,
+    });
+    assert!(s451_plan_repairs(
+        &mesh,
+        &attribution,
+        &operand_a_folded(),
+        &operand_b(),
+        &r.entry,
+        &failures,
+        &|_| Some(circle_step()),
+    )
+    .is_err());
+}
+
+#[test]
+fn one_region_that_declines_sends_every_recorded_failure_to_refinement() {
+    // `:664-666`: a region with one converged bound has no first strategy,
+    // and the caller returns the first recorded error unchanged.
+    let c = crossing().as_array();
+    let r = region(
+        on_circle(60.0),
+        p(0.05, 0.9, 0.0),
+        p(0.9 * c[0], 0.9 * c[1], 0.0),
+    );
+    let (mesh, failures) = recorded(&r);
+    assert!(s451_plan_repairs(
+        &mesh,
+        &r.attribution,
+        &operand_a(),
+        &operand_b(),
+        &r.entry,
+        &failures,
+        &|_| Some(circle_step()),
+    )
+    .is_err());
 }

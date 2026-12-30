@@ -432,6 +432,12 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   long corpus or sweep from a COPY of the binary, and build baselines in a
   scratch worktree with its own `CARGO_TARGET_DIR` and
   `CARGO_BUILD_BUILD_DIR` (never `git stash` under a running tier).
+- **The corpus run writes its report under the checkout's own `target/`.**
+  In a scratch worktree whose `CARGO_TARGET_DIR` is elsewhere that
+  directory does not exist: `full_corpus_categorized` panics at the very
+  end and `results.json` is NOT rewritten, so a byte-compare then reads
+  the checked-out file and says "identical". `mkdir <worktree>/target`
+  before the run, and check the log for "UI results.json written".
 - **A stopped run hides its failures from an end-of-stage census.** The
   boundary-point certificate runs last in Stage 4; a run that stops
   earlier is never read by it (R0070's 17 out-of-face points were in no

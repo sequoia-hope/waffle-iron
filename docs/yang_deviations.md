@@ -189,7 +189,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N87 | **RESOLVED 2026-11-13** (both transits deleted; an out-of-domain boundary or corner junction is detected and answered by the §4.5.2 loop) | The crease and corner transits applied §4.5.1 to the boundary / corner points the paper sends to §4.5.2 (`:635-657`) |
 | N88 | OPEN (2026-10-16, matrix U-4; amended 2026-11-13) | Stage-1 mechanisms that read other patches: the chart-crossing re-run and the P0008 chord split (the cylinder-pair and thin-band folds deleted 2026-11-13) |
 | N89 | OPEN (2026-10-16, matrix U-5; item 3 RESOLVED 2026-10-24, REOPENED 2026-10-27, RE-RESOLVED 2026-10-27 with sweep-level pins; item 4 RESOLVED 2026-10-27; item 5 → N103 PROPOSED 2026-10-27; item 1 censused 2026-11-25: it stays — its operand-self twins are a Stage-1 defect, F5b; item 7 threshold RULED by the owner 2026-11-25: same point within roundoff, `TAU_WORK·(1+scale)`; mechanism open; 2026-11-26: the classes are three paper statements; the line pinch RULED and the classes merged order-free before the update — item 1's first population has left the sub-τ collapse, whose Stage-4 site now takes nothing on corpus or sweep) | Six smaller unledgered divergences (sub-TAU_WORK edge collapse, T6 floor, ~~Parabola/Hyperbola reversal gap~~ RESOLVED 2026-10-27, ~~Stage-0 ellipse wall~~ RESOLVED 2026-10-27, ~~coincident-cylinder Stage 0~~ → N103 PROPOSED 2026-10-27, overtake arms, Fig-11(b) threshold, BVH broad phase) |
-| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED; the seating reads its window from the mesh — a crossing on a crease vertex, a strip that reaches the crease at a vertex, a first row thinner than the arc — and declines only a continued point outside S1's triangles) | §4.5.1 for INTERIOR points: the recorded failures keep their own planner, cone + plane and torus only; two readings unsigned |
+| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED; the seating reads its window from the mesh — a crossing on a crease vertex, a strip that reaches the crease at a vertex, a first row thinner than the arc — and declines only a continued point outside S1's triangles; one planner for both collections of failures, on every surface pair) | §4.5.1 for INTERIOR points: the recorded failures are planned as one batch; two readings unsigned |
 | N91 | OPEN (2026-10-16, matrix M-3; 2026-10-27 F4 Steps 2–4: §4.3 tangency-point Newton, Stage-1 `cyl_cyl_tangent_points` retirement, `GaussMap` admission + Bajaj small-loop tracing + §4.3.4 midpoint refinement + §4.4.1 / Fig. 11(c) local chart CDT, exact Fig. 10(c) barycenter seeding, and `:502-506` L curve-redundancy removal landed) | Tangent points, small loops and sub-band contacts: all §4.2.2/§4.3 tangency & interior small-loop mechanisms (`stage4_tangency.rs`, `gauss_map.rs`, `stage4_small_loop.rs`, `C0116`) landed; non-cylinder 0D tangent mesh insertion (`N82`), post-collapse single-survivor census (`N81`), and external 0D solid kiss policy (`C0107`–`C0109`) remain open |
 | N92 | **RESOLVED** (2026-10-27, roadmap F4 Step 3; folded into N91 from parked branch `agy/f4-n92-gaussmap` `1519f6ed`) | Closed-form conservative `GaussMap` (`crates/yang-rs/src/gauss_map.rs`, all 5 analytic surfaces) is wired in its §4.2.2 (`:440-446` R, Fig. 10(b) `:489-491` L) role as the admission test for `< 2d_ε` non-crossing small-loop / tangency candidate areas (`stage4_small_loop.rs`, `stage4_tangency.rs`) with zero trim-boundary exemption (`C0116` admitted unconditionally; orthogonal proximity pruned); Bézier Theorem 4.1 remains out of scope under D14 |
 | N93 | OPEN (2026-10-16, matrix M-6; 2026-10-27: Stage-1 `d(T)` (`BRep::tri_dt`) + loud `DtError` certificate check LIVE; inner Theorem A.2 `ω + d < d_ε` subdivision open under F5 item 3 / N5 / N61) | Stage 1 computes and checks `d(T)` per triangle (`BRep::tri_dt`), while inner `≤ d_ε` certification awaits Theorem A.2 sub-patch subdivision |
@@ -9079,6 +9079,32 @@ in 10 cases and declines two on another surface pair (C0065, P0045 — both
 CORRECT through §4.5.2), and its "step leaves its face" branch, which
 would go to `s451_plan_seat`, is taken by no corpus run. The two readings
 above are unsigned. State: OPEN.
+
+*Amendment 2026-12-30 (third) — one planner (spec §20).*
+
+`s451_plan_region` is the first strategy for one erroneous region; the
+failures the relocation recorded and the points that converged outside
+their face are both planned by it, on whatever surface pair the region
+lies on. `s451_plan_repairs` keeps its place (before the sweep) and its
+batch rule; its region is now the walk on the intersection polyline
+(`IsectGraph::cp_span`), and its cone + plane arm, torus arm and
+three-surface solve are deleted. That solve relocated a boundary vertex
+onto three surfaces under the first strategy, which `:635-638` excludes
+(matrix `4.5.1-09`, which this resolves): a point in two faces of one
+operand now declines.
+
+**Measured.** Print-only, both planners in one build: the same survivor
+and point on all 42 regions the old planner planned, the same declines,
+and a Fig. 12 plan on C0065's two regions (refused before as another
+surface pair). The torus arm planned nothing over the corpus. Switched:
+corpus 360C / 0W / 9E / 5EE / 0T with `results.json` byte-identical; the
+rotation sweep's 1,865 lines identical. Pins
+`tests_unit/s451_domain_region.rs` (`a_recorded_failure_*`,
+`one_region_that_declines_sends_every_recorded_failure_to_refinement`).
+
+**Still open.** The recorded failures are planned as one batch: a region
+that declines discards the others' plans (matrix `4.5-07`). The two
+readings above are unsigned. State: OPEN.
 
 ### N91 — Tangent points, small loops and sub-band contacts are not resolved (matrix M-3)
 

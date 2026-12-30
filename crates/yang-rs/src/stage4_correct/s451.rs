@@ -455,88 +455,44 @@ pub(crate) fn s451_post_sweep_census(
     }
 }
 
-/// One planned §4.5.1 DRIFT-region repair (spec
-/// `specs/yang_451_optimize_across_boundaries.md` §9–10): the region's
-/// members collapse onto `survivor`, which moves to `proj` (the closed-form
-/// projection of the bounds' midpoint onto the region's shared cone∩plane
-/// section) with retag param `t`.
+/// One planned §4.5.1 midpoint repair (spec
+/// `specs/yang_451_optimize_across_boundaries.md` §9–10, §16): the region's
+/// members collapse onto `survivor`, which moves to `proj` — the bounds'
+/// midpoint stepped onto the region's own curve.
 pub(crate) struct S451PlannedRepair {
     pub(crate) survivor: u32,
     pub(crate) victims: Vec<u32>,
     pub(crate) proj: Point3,
-    /// Conic repairs carry the curve param for the `relocations` retag; the
-    /// torus-region arm carries `None` — the torus block records no retag
-    /// (its bookkeeping is `moved` only), and the repair mirrors its arm.
+    /// The curve parameter for the `relocations` retag, where the region's
+    /// step has one (a conic section); `None` on an implicit pair.
     pub(crate) retag: Option<f64>,
 }
 
-/// §4.5.1 inc-2b — the DRIFT-region repair, planned read-only.
+/// §4.5.1's first strategy for the failures the optimization RECORDED
+/// (`:652-660`, `:676-689`): each failed point's erroneous region — the
+/// points between the two nearest successfully optimized points of its
+/// intersection curve — is planned by [`s451_plan_region`], the one planner
+/// of the strategy, on whatever surface pair the region lies on. A region
+/// whose midpoint step stays in its faces is a [`S451PlannedRepair`]; one
+/// whose step leaves them is Fig. 12, a [`S451SeatPlan`].
 ///
-/// The variant was SELECTED by the inc-2a preview (spec §9): on the measured
-/// population every bounded region is a DRIFT region (both bounds carry the
-/// SAME far-operand surface) whose midpoint projection certificates on both
-/// surfaces — the cross-boundary half of §4.5.1 (truncation, neighbour-patch
-/// continuation, q1/q2) has NO measured customer and stays unbuilt until one
-/// appears.
-///
-/// Per distinct recorded failure, walk its own-curve chain both ways to the
-/// nearest `good` vertex (converged ∧ not recorded ∧ not an I9-style
-/// crosser). A region repairs only when ALL of:
-/// - clause 1: every position reading is INTERIOR (the Fig-13 exclusion);
-/// - two DISTINCT converged bounds exist (the paper's clause 2);
-/// - the bounds share a cone+plane pair and the midpoint's projection onto
-///   that section lies within the shared certificate band of BOTH surfaces;
-/// - the projection stays at the region's own scale (`|proj − mid| ≤
-///   |p0 − p1|` — a sanity STOP that turns a far-side conic landing into a
-///   loud decline, never an acceptance band);
-/// - §4-I8's containment holds for every collapse (`carried(victim) ⊆
-///   carried(survivor at proj)`);
-/// - the retag param is computable (Ellipse / Hyperbola — the measured
-///   kinds).
-///
-/// Any condition failing for any recorded failure ⇒ `Err(())` and the caller
-/// returns the FIRST recorded error unchanged (P10: no partial acceptance,
-/// no band widening — the certificate and the collapse rule are the shared
-/// ones).
+/// A `good` point is converged, not itself a recorded failure, and did not
+/// cross a domain endpoint. Any region that does not meet the clause ⇒
+/// `Err(())`, and the caller returns the FIRST recorded error unchanged: the
+/// failure goes to §4.5.2 (`:664-666`), never to a partial acceptance.
 ///
 /// Planning is READ-ONLY and complete before the first mutation, so region
 /// walks never see a half-collapsed mesh; bounds may be shared between
 /// adjacent regions (they are converged, never victims).
-/// §4.5.1 inc-4a (spec §14): the DISTINCT surfaces carried by the inc0 edges
-/// incident to any vertex in `verts` — the full constraint set a repair's
-/// relocation must satisfy. A collapse rewires victims' edges onto the
-/// survivor, so the survivor inherits every member's constraints; a repaired
-/// position off ANY of them is the R0028 v64 mint (a q-point solved on 2 of
-/// its 3 surfaces), never acceptable.
-pub(crate) fn s451_constraint_surfaces(
-    inc0: &std::collections::BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
-    verts: &[u32],
-) -> Vec<Surface> {
-    let mut out: Vec<Surface> = Vec::new();
-    for (&(s, e), entries) in inc0 {
-        if !(verts.contains(&s) || verts.contains(&e)) {
-            continue;
-        }
-        for &(_input, surf) in entries {
-            if !out.contains(&surf) {
-                out.push(surf);
-            }
-        }
-    }
-    out
-}
-
-#[allow(clippy::too_many_arguments)] // the READ-ONLY planner takes the stage's shared context
 pub(crate) fn s451_plan_repairs(
     mesh: &Mesh,
     attribution: &[Option<TriangleAttribution>],
     a: &BRep,
     b: &BRep,
-    curves0: &std::collections::BTreeMap<(u32, u32), Curve>,
-    inc0: &std::collections::BTreeMap<(u32, u32), Vec<(InputId, Surface)>>,
     entry: &[[f64; 3]],
     failures: &[(u32, YangError)],
-) -> Result<Vec<S451PlannedRepair>, ()> {
+    step_of: &dyn Fn(u32) -> Option<SectionStep>,
+) -> Result<S451DomainPlans, ()> {
     let patches = build_patch_map(mesh, attribution);
     let adj = build_live_adjacency(mesh);
     let failed: std::collections::BTreeSet<u32> = failures.iter().map(|&(v, _)| v).collect();
@@ -545,426 +501,172 @@ pub(crate) fn s451_plan_repairs(
             && vertex_converged(mesh, &patches, a, b, w)
             && !vertex_crossed_domain_endpoint(mesh, attribution, a, b, &adj, entry, w)
     };
-    let mut consumed: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-    let mut plans: Vec<S451PlannedRepair> = Vec::new();
-    let mut creases: Option<[crate::stage4_boundary_curve::CreaseIndex; 2]> = None;
     let trace = std::env::var_os("YANG_451_PROBE").is_some()
         || std::env::var("YANG_451").as_deref() == Ok("census");
-    macro_rules! say {
-        ($($t:tt)*) => {
-            if trace {
-                eprintln!($($t)*);
-            }
-        };
-    }
-
+    let graph = IsectGraph::new(mesh, attribution);
+    let mut creases = CreaseCache::new(a, b);
+    let mut consumed: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    let mut plans = S451DomainPlans::default();
     for &(v, _) in failures {
         if consumed.contains(&v) {
             continue;
         }
-        // Clause 1 at the failure itself: an INTERIOR point (`:635-657`, the
-        // Fig. 13 exclusion) — no operand carries it on two surfaces. A count
-        // of 0 is no boundary reading: an unrelocated arrangement vertex sits
-        // off its own plane by rounding (P0005 v443: 1.1e-11 against a
-        // 3.0e-12 certificate band), and the repair certifies its own result.
-        let pos = mesh.verts[v as usize].as_array();
-        let (ca, cb) = carrier_counts(&patches, a, b, v, pos);
-        if ca.max(cb) > 1 {
-            say!("YANG_451_REPAIR v{v} DECLINE clause1 carrier=(A{ca},B{cb})");
-            return Err(());
-        }
-        // The failure's own conic (LineSegment cannot key a chain).
-        let mut own_curves: Vec<Curve> = Vec::new();
-        for (&(s, e), &c) in curves0.iter() {
-            if (s == v || e == v) && c != Curve::LineSegment && !own_curves.contains(&c) {
-                own_curves.push(c);
-            }
-        }
-        if own_curves.is_empty() {
-            // §4.5.1 inc-3 TORUS-REGION arm (spec §12–13): the failure's pair
-            // traces no `Curve` conic (torus-carried), so region and bounds
-            // come from the intersection-curve graph and the re-optimization
-            // is the torus block's own implicit-pair Newton — accepted by the
-            // SAME three-part reading its gate uses: shared certificate,
-            // region scale, and the owner-face hull
-            // (`planar_partner_hull_contains`, the extracted gate reading).
-            // k = 1 only: both bounds must be DIRECT curve neighbours of the
-            // failure — no measured k>1 torus customer.
-            let on_curve = |w: u32| vertex_on_curve(&patches, w);
-            let Some((walk_bounds, _common)) =
-                selector_clause2_walk(mesh, attribution, a, b, &adj, v, &on_curve, &good)
-            else {
-                say!("YANG_451_REPAIR v{v} DECLINE torus arm: clause 2 fails");
-                return Err(());
-            };
-            let [w0, w1] = walk_bounds[..] else {
-                say!(
-                    "YANG_451_REPAIR v{v} DECLINE torus arm: {} bounds (need 2)",
-                    walk_bounds.len()
-                );
-                return Err(());
-            };
-            let direct = |w: u32| adj.get(&v).is_some_and(|nb| nb.contains(&w)) && on_curve(w);
-            if !(direct(w0) && direct(w1)) {
-                say!("YANG_451_REPAIR v{v} DECLINE torus arm: region k > 1");
-                return Err(());
-            }
-            let p0 = mesh.verts[w0 as usize].as_array();
-            let p1 = mesh.verts[w1 as usize].as_array();
-            let mid = [
-                (p0[0] + p1[0]) * 0.5,
-                (p0[1] + p1[1]) * 0.5,
-                (p0[2] + p1[2]) * 0.5,
-            ];
-            // §4.5.1 inc-4b (spec §14): the solve set is the failure's FULL
-            // inc0 constraint set, not a pair completed from carrier order.
-            // 3 distinct surfaces = the paper's q-point on C_b (`:665-668`,
-            // "solve the intersection points q1 and q2 on C_b using Newton's
-            // method") computed as 3 implicits — the same primitive the
-            // sweep's own triple block uses. The walk still supplies the
-            // bounds; `common` is no longer the solve authority.
-            let constraints = s451_constraint_surfaces(inc0, &[v]);
-            let midp = Point3::new(mid[0], mid[1], mid[2]);
-            let proj = match constraints[..] {
-                [s0, s1] => relocate_onto_implicit_pair(midp, s0, s1),
-                [s0, s1, s2] => relocate_onto_implicit_triple(midp, s0, s1, s2),
-                _ => {
-                    say!(
-                        "YANG_451_REPAIR v{v} DECLINE torus arm: {} constraint surfaces \
-                         (need 2 or 3)",
-                        constraints.len()
-                    );
-                    return Err(());
-                }
-            };
-            let Some(proj) = proj else {
-                say!(
-                    "YANG_451_REPAIR v{v} DECLINE torus arm: Newton diverged on {} surfaces",
-                    constraints.len()
-                );
-                return Err(());
-            };
-            let pa2 = proj.as_array();
-            // inc-4a: certificate on EVERY constraint surface — a projection
-            // off any carried surface is the v64 mint, a loud decline.
-            for &s in &constraints {
-                let ok = surface_distance_and_normal(s, pa2)
-                    .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(pa2, s));
-                if !ok {
-                    say!("YANG_451_REPAIR v{v} DECLINE torus arm: certificate fails on {s:?}");
-                    return Err(());
-                }
-            }
-            let chord = dist3(p0, p1);
-            if dist3(pa2, mid) > chord {
-                say!(
-                    "YANG_451_REPAIR v{v} DECLINE torus arm: projection left the region \
-                     scale (|proj-mid|={:.3e} > |bounds|={:.3e})",
-                    dist3(pa2, mid),
-                    chord
-                );
-                return Err(());
-            }
-            let Some(d_eps) = stage4_chord_band(a, b) else {
-                say!("YANG_451_REPAIR v{v} DECLINE torus arm: no chord band");
-                return Err(());
-            };
-            for &s in &constraints {
-                if planar_partner_hull_contains(a, b, s, pa2, d_eps) == Some(false) {
-                    say!(
-                        "YANG_451_REPAIR v{v} DECLINE torus arm: owner-face hull refuses \
-                         on {s:?}"
-                    );
-                    return Err(());
-                }
-            }
-            say!(
-                "YANG_451_REPAIR torus region k=1 survivor=v{v} bounds=(v{w0},v{w1}) \
-                 n_surfs={} proj=({:.9},{:.9},{:.9})",
-                constraints.len(),
-                pa2[0],
-                pa2[1],
-                pa2[2]
-            );
-            consumed.insert(v);
-            plans.push(S451PlannedRepair {
-                survivor: v,
-                victims: Vec::new(),
-                proj,
-                retag: None,
-            });
-            continue;
-        }
-        let [curve] = own_curves[..] else {
-            say!(
-                "YANG_451_REPAIR v{v} DECLINE own-curve count {} != 1",
-                own_curves.len()
-            );
-            return Err(());
-        };
-        let nbrs_on = |w: u32| -> Vec<u32> {
-            curves0
-                .iter()
-                .filter(|(&(s, e), c)| (s == w || e == w) && **c == curve)
-                .map(|(&(s, e), _)| if s == w { e } else { s })
-                .collect()
-        };
-        let mut members: Vec<u32> = vec![v];
-        let mut bounds: Vec<u32> = Vec::new();
-        for start in nbrs_on(v) {
-            let (mut prev, mut cur) = (v, start);
-            loop {
-                if good(cur) {
-                    bounds.push(cur);
-                    break;
-                }
-                if members.len() > 128 {
-                    say!("YANG_451_REPAIR v{v} DECLINE region cap");
-                    return Err(());
-                }
-                if !members.contains(&cur) {
-                    members.push(cur);
-                }
-                let next: Vec<u32> = nbrs_on(cur).into_iter().filter(|&x| x != prev).collect();
-                match next.len() {
-                    1 => {
-                        prev = cur;
-                        cur = next[0];
-                    }
-                    n => {
-                        say!(
-                            "YANG_451_REPAIR v{v} DECLINE chain via v{start}: {} continuations",
-                            n
-                        );
-                        return Err(());
-                    }
-                }
-            }
-        }
-        let [w0, w1] = bounds[..] else {
-            say!("YANG_451_REPAIR v{v} DECLINE bounds {} != 2", bounds.len());
-            return Err(());
-        };
-        if w0 == w1 {
-            say!("YANG_451_REPAIR v{v} DECLINE bounds coincide (v{w0})");
-            return Err(());
-        }
+        let (mut members, bounds, capped) = graph.cp_span(v, &good);
         members.sort_unstable();
         members.dedup();
-        let survivor = members[0];
-        // The shared cone+plane pair, read from the bounds' carried surfaces.
-        let p0 = mesh.verts[w0 as usize].as_array();
-        let p1 = mesh.verts[w1 as usize].as_array();
-        let (sa0, sb0) = carrier_surface_sets(&patches, a, b, w0, p0);
-        let (sa1, sb1) = carrier_surface_sets(&patches, a, b, w1, p1);
-        let shared: Vec<Surface> = sa0
-            .iter()
-            .chain(sb0.iter())
-            .filter(|s| sa1.contains(s) || sb1.contains(s))
-            .copied()
-            .collect();
-        let cone = shared
-            .iter()
-            .copied()
-            .find(|s| matches!(s, Surface::Cone { .. }));
-        let plane = shared
-            .iter()
-            .copied()
-            .find(|s| matches!(s, Surface::Plane { .. }));
-        let (
-            Some(
-                sc @ Surface::Cone {
-                    apex,
-                    axis_dir,
-                    half_angle,
-                },
-            ),
-            Some(sp @ Surface::Plane { normal, d }),
-        ) = (cone, plane)
-        else {
-            say!(
-                "YANG_451_REPAIR v{v} DECLINE shared pair not cone+plane ({} shared)",
-                shared.len()
-            );
-            return Err(());
-        };
-        let mid = [
-            (p0[0] + p1[0]) * 0.5,
-            (p0[1] + p1[1]) * 0.5,
-            (p0[2] + p1[2]) * 0.5,
-        ];
-        let proj = match project_onto_cone_section(
-            Point3::new(mid[0], mid[1], mid[2]),
-            apex,
-            axis_dir,
-            half_angle,
-            normal,
-            d,
-        ) {
-            Ok(p) => p,
-            Err(reason) => {
-                say!("YANG_451_REPAIR v{v} DECLINE projection failed: {reason:?}");
-                return Err(());
-            }
-        };
-        // The midpoint's step must stay in the plane's face (`:680-683`). One
-        // that leaves it is Fig. 12 proper: truncate at C_b and continue on
-        // S1 (`cone_section_continue_across_crease`), then q1 / q2 on C_b —
-        // and q1 / q2 is not built (N90), so it declines loudly.
-        let crease_idx = creases.get_or_insert_with(|| {
-            [
-                crate::stage4_boundary_curve::CreaseIndex::build(a),
-                crate::stage4_boundary_curve::CreaseIndex::build(b),
-            ]
-        });
-        let leaves =
-            members
-                .iter()
-                .filter_map(|m| patches.get(m))
-                .flatten()
-                .any(|&(input, face)| {
-                    let slot = match input {
-                        InputId::A => 0,
-                        InputId::B => 1,
-                    };
-                    crease_idx[slot].faces.get(face as usize).is_some_and(|cr| {
-                        cone_section_step_leaves_face(
-                            Point3::new(mid[0], mid[1], mid[2]),
-                            proj,
-                            (normal, d),
-                            cr,
-                        )
-                    })
-                });
-        if leaves {
-            say!(
-                "YANG_451_REPAIR v{v} DECLINE the midpoint's step leaves its face: \
-                 continuation on S1 needs q1/q2 on C_b (N90)"
-            );
-            return Err(());
-        }
-        let pa = proj.as_array();
-        // Shared certificate on BOTH surfaces — the same reading the selector
-        // and §4-I9 use; no new band.
-        for s in [sc, sp] {
-            let ok = surface_distance_and_normal(s, pa)
-                .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(pa, s));
-            if !ok {
-                say!("YANG_451_REPAIR v{v} DECLINE certificate fails on {s:?}");
-                return Err(());
-            }
-        }
-        // §4.5.1 inc-4a (spec §14): the survivor inherits every member's inc0
-        // edges under the collapse, so the projection must ALSO certificate on
-        // every surface the whole region carries — a third surface here is a
-        // boundary-crossing region (the R0028 v64 shape) and declines loudly.
-        for s in s451_constraint_surfaces(inc0, &members) {
-            let ok = surface_distance_and_normal(s, pa)
-                .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(pa, s));
-            if !ok {
-                say!("YANG_451_REPAIR v{v} DECLINE region constraint surface fails at proj: {s:?}");
-                return Err(());
-            }
-        }
-        // Region-scale sanity: a projection landing on a FAR part of the same
-        // infinite conic is a wrong answer — STOP, never accept.
-        let chord = dist3(p0, p1);
-        if dist3(pa, mid) > chord {
-            say!(
-                "YANG_451_REPAIR v{v} DECLINE projection left the region scale \
-                 (|proj-mid|={:.3e} > |bounds|={:.3e})",
-                dist3(pa, mid),
-                chord
-            );
-            return Err(());
-        }
-        // Retag param on the region's own conic (the measured kinds).
-        let t = match curve {
-            Curve::Ellipse {
-                center,
-                normal: en,
-                major_axis,
-                major_radius,
-                minor_radius,
-            } => ellipse_param(proj, center, en, major_axis, major_radius, minor_radius),
-            Curve::Hyperbola {
-                center,
-                normal: hn,
-                major_axis,
-                semi_conjugate,
-                ..
-            } => {
-                // t = asinh(v_coord / b) in the stored frame — the same
-                // round-trip the cone-hyperbola arm records.
-                let n = normalize3(hn.as_array());
-                let maj = normalize3(major_axis.as_array());
-                let conj = [
-                    n[1] * maj[2] - n[2] * maj[1],
-                    n[2] * maj[0] - n[0] * maj[2],
-                    n[0] * maj[1] - n[1] * maj[0],
-                ];
-                let ctr = center.as_array();
-                let vc = (pa[0] - ctr[0]) * conj[0]
-                    + (pa[1] - ctr[1]) * conj[1]
-                    + (pa[2] - ctr[2]) * conj[2];
-                (vc / semi_conjugate).asinh()
-            }
-            // t = the conjugate-axis coordinate `(proj − vertex)·(normal ×
-            // axis)` — the same round-trip the cone-parabola arm records.
-            Curve::Parabola {
-                vertex,
-                normal: pn,
-                axis_dir,
-                ..
-            } => crate::geom::parabola_param(proj, vertex, pn, axis_dir),
-            other => {
-                say!("YANG_451_REPAIR v{v} DECLINE unretaggable curve kind {other:?}");
-                return Err(());
-            }
-        };
-        // §4-I8 containment per collapse, against the survivor's FINAL
-        // position: every victim's carried set must be a subset of what the
-        // repaired survivor carries.
-        let surv_carried: Vec<Surface> = {
-            let (xa, xb) = carrier_surface_sets(&patches, a, b, survivor, pa);
-            xa.into_iter().chain(xb).collect()
-        };
-        for &m in &members {
-            let mp = mesh.verts[m as usize].as_array();
-            let (ma, mb) = carrier_surface_sets(&patches, a, b, m, mp);
-            if !ma.iter().chain(mb.iter()).all(|s| surv_carried.contains(s)) {
-                say!("YANG_451_REPAIR v{v} DECLINE §4-I8 containment fails for member v{m}");
-                return Err(());
-            }
-        }
-        say!(
-            "YANG_451_REPAIR region k={} survivor=v{survivor} bounds=(v{w0},v{w1}) \
-             proj=({:.9},{:.9},{:.9}) t={t:.6} cone_tan={:.6} chord={chord:.4e}",
-            members.len(),
-            pa[0],
-            pa[1],
-            pa[2],
-            half_angle.tan()
-        );
-        let victims: Vec<u32> = members.iter().copied().filter(|&m| m != survivor).collect();
         consumed.extend(members.iter().copied());
-        plans.push(S451PlannedRepair {
-            survivor,
-            victims,
-            proj,
-            retag: Some(t),
-        });
-    }
-    // Every recorded failure must belong to a planned region — a failure the
-    // walk could not reach (e.g. a torus-carried vertex with no conic edges)
-    // means the repair set is incomplete and the stage must STOP.
-    for &(v, _) in failures {
-        if !consumed.contains(&v) {
-            say!("YANG_451_REPAIR v{v} DECLINE not reachable by any planned region");
-            return Err(());
+        match s451_plan_region(
+            mesh,
+            &patches,
+            a,
+            b,
+            entry,
+            &mut creases,
+            &members,
+            &bounds,
+            capped,
+            step_of(v),
+        ) {
+            Ok(S451Planned::Midpoint(p)) => {
+                if trace {
+                    eprintln!(
+                        "YANG_451_REPAIR region k={} survivor=v{} bounds={:?} \
+                         proj=({:.9},{:.9},{:.9}) t={:?}",
+                        members.len(),
+                        p.survivor,
+                        bounds,
+                        p.proj.x(),
+                        p.proj.y(),
+                        p.proj.z(),
+                        p.retag
+                    );
+                }
+                plans.repairs.push(p);
+            }
+            Ok(S451Planned::Seat(seat)) => {
+                if trace {
+                    eprintln!(
+                        "YANG_451_REPAIR region k={} FIG12 survivor=v{} bounds=({},{}) \
+                         x={:?} s2={} s1={} |q1q2|={:.3e} |p_b p|={:.3e}",
+                        members.len(),
+                        seat.survivor,
+                        seat.v0,
+                        seat.v1,
+                        seat.x,
+                        seat.s2,
+                        seat.s1,
+                        dist3(seat.q1.as_array(), seat.q2.as_array()),
+                        dist3(seat.p_b.as_array(), seat.p.as_array()),
+                    );
+                }
+                plans.seats.push(seat);
+            }
+            Err(why) => {
+                if trace {
+                    eprintln!("YANG_451_REPAIR v{v} k={} DECLINE {why}", members.len());
+                }
+                return Err(());
+            }
         }
     }
     Ok(plans)
+}
+
+/// Fig. 12's seating on the mesh state it is handed (`:680-689`; spec §17.5,
+/// §18): the region's points become the one continued point p on S1 and the
+/// crossings q1, q2 are seated on C_b by re-meshing the window round the
+/// region. `Err` says which check of the seating, or which triangle the move
+/// degenerates, refused it — the state is then NOT to be kept, so the caller
+/// hands in a copy.
+#[allow(clippy::too_many_arguments)] // the stage's mesh state, piece by piece
+pub(crate) fn s451_seat_on(
+    mesh: &mut Mesh,
+    attribution: &mut Vec<Option<TriangleAttribution>>,
+    side_labels: &mut Vec<TriangleSideLabel>,
+    tri_bounds: &mut Vec<f64>,
+    tangential_verts: &mut std::collections::BTreeSet<u32>,
+    a: &BRep,
+    b: &BRep,
+    full_arrangement: bool,
+    seat: &S451SeatPlan,
+) -> Result<Seated, String> {
+    let x_brep = match seat.x {
+        InputId::A => a,
+        InputId::B => b,
+    };
+    for &victim in &seat.victims {
+        collapse_vertex_scoped_with_bounds(
+            mesh,
+            attribution,
+            side_labels,
+            tri_bounds,
+            victim,
+            seat.survivor,
+            full_arrangement,
+            Some(tangential_verts),
+        );
+    }
+    let bound = |face: u32, corners: [Point3; 3]| -> f64 {
+        x_brep.faces().get(face as usize).map_or(f64::NAN, |f| {
+            crate::brep::recompute_tri_bound_from_world(f.surface, corners)
+        })
+    };
+    let s = seat_across_boundary(
+        mesh,
+        attribution,
+        side_labels,
+        tri_bounds,
+        &bound,
+        &SeatInput {
+            x: seat.x,
+            s2: seat.s2,
+            s1: seat.s1,
+            m: seat.survivor,
+            v0: seat.v0,
+            v1: seat.v1,
+            q1: seat.q1,
+            p: seat.p,
+            q2: seat.q2,
+        },
+    )?;
+    // The points the seating placed. A crease vertex that took a crossing
+    // did not move: its other triangles are as the relocation left them and
+    // the §4.4.1 update's to rebuild.
+    let placed: std::collections::HashSet<u32> =
+        std::iter::once(seat.survivor).chain(s.added()).collect();
+    validate_relocated_triangles(mesh, &TriangleAttributionMap::empty(), &placed)
+        .map_err(|e| format!("a triangle on a seated point is degenerate: {e}"))?;
+    Ok(s)
+}
+
+/// The stage's records of a seating the mesh took: q1 and q2 take their
+/// parameter coordinates by incidence, p leaves S2, and the step the paper
+/// takes ends on C_b and goes on from there (`:682-685`) — the end-of-stage
+/// certificates read p_b → p.
+pub(crate) fn s451_seat_record(
+    mesh: &mut Mesh,
+    vertex_params: &mut crate::param_surface::carried::VertexParamMap,
+    entry: &mut [[f64; 3]],
+    moved: &mut std::collections::HashSet<u32>,
+    relocations: &mut Vec<(u32, f64)>,
+    seat: &S451SeatPlan,
+    s: &Seated,
+) {
+    vertex_params.push_bare(s.added().count());
+    vertex_params.drop_face(
+        seat.survivor,
+        crate::param_surface::carried::FaceRef {
+            input: seat.x,
+            face: seat.s2,
+        },
+    );
+    crate::param_surface::carried::move_vertex(mesh, vertex_params, seat.survivor, seat.p);
+    if let Some(e) = entry.get_mut(seat.survivor as usize) {
+        *e = seat.p_b.as_array();
+    }
+    moved.insert(seat.survivor);
+    moved.extend(s.added());
+    relocations.retain(|&(w, _)| w != seat.survivor && !seat.victims.contains(&w));
 }
 
 pub(crate) fn dist3(p: [f64; 3], q: [f64; 3]) -> f64 {
@@ -1444,7 +1146,183 @@ fn s451_plan_seat(
 /// an [`S451SeatPlan`]; the caller seats the three points in the mesh
 /// ([`seat_across_boundary`]) and leaves the region as it is when the mesh
 /// does not take them.
+/// What one region's plan is: the bounds' midpoint on the region's curve, or
+/// Fig. 12's three points.
+pub(crate) enum S451Planned {
+    Midpoint(S451PlannedRepair),
+    Seat(S451SeatPlan),
+}
+
+/// On `s` at the shared certificate band.
+fn on_surface(s: Surface, p: [f64; 3]) -> bool {
+    surface_distance_and_normal(s, p)
+        .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(p, s))
+}
+
+/// §4.5.1's first strategy for ONE erroneous region (`:652-660`, `:676-689`):
+/// its points `members`, the successfully optimized points `bounds` that end
+/// it, and the §4.3.2 step of its curve. The clause and the readings are
+/// [`s451_plan_domain_repairs`]'s; who collected the failure — a point that
+/// did not converge, or one that converged outside its face — does not
+/// enter.
 #[allow(clippy::too_many_arguments)] // the READ-ONLY planner takes the stage's shared context
+pub(crate) fn s451_plan_region(
+    mesh: &Mesh,
+    patches: &std::collections::BTreeMap<u32, std::collections::BTreeSet<(InputId, u32)>>,
+    a: &BRep,
+    b: &BRep,
+    entry: &[[f64; 3]],
+    creases: &mut CreaseCache,
+    members: &[u32],
+    bounds: &std::collections::BTreeSet<u32>,
+    capped: bool,
+    step: Option<SectionStep>,
+) -> Result<S451Planned, String> {
+    let n = entry.len().min(mesh.verts.len());
+    let on = on_surface;
+    if capped {
+        return Err("region capped".into());
+    }
+    let bl: Vec<u32> = bounds.iter().copied().collect();
+    let [w0, w1] = bl[..] else {
+        return Err(format!("{} bounds (need 2)", bl.len()));
+    };
+    for &m in members {
+        let (ca, cb) = carrier_counts(patches, a, b, m, mesh.verts[m as usize].as_array());
+        if ca.max(cb) > 1 {
+            return Err(format!("v{m} is a boundary point (A{ca},B{cb})"));
+        }
+    }
+    // One surface of each operand over every face the region's
+    // points lie in: a third surface is a boundary curve or a
+    // corner inside the region.
+    let surface_of = |(input, face): (InputId, u32)| {
+        let faces = match input {
+            InputId::A => a.faces(),
+            InputId::B => b.faces(),
+        };
+        faces.get(face as usize).map(|f| (input, f.surface))
+    };
+    let mut carried: Vec<(InputId, Surface)> = Vec::new();
+    for f in members.iter().filter_map(|m| patches.get(m)).flatten() {
+        let Some(s) = surface_of(*f) else {
+            return Err("a face of the region is not in its operand".into());
+        };
+        if !carried.contains(&s) {
+            carried.push(s);
+        }
+    }
+    let [(i0, s0), (i1, s1)] = carried[..] else {
+        return Err(format!(
+            "the region lies on {} surfaces (need one of each operand)",
+            carried.len()
+        ));
+    };
+    if i0 == i1 {
+        return Err("the region lies on two surfaces of one operand".into());
+    }
+    let p0 = mesh.verts[w0 as usize].as_array();
+    let p1 = mesh.verts[w1 as usize].as_array();
+    if !(on(s0, p0) && on(s1, p0) && on(s0, p1) && on(s1, p1)) {
+        return Err("a bound is not on the region's surface pair".into());
+    }
+    let Some(step) = step else {
+        return Err("no single curve record".into());
+    };
+    let mid = [
+        (p0[0] + p1[0]) * 0.5,
+        (p0[1] + p1[1]) * 0.5,
+        (p0[2] + p1[2]) * 0.5,
+    ];
+    let Some((proj, retag)) = step.step(Point3::new(mid[0], mid[1], mid[2]), [s0, s1]) else {
+        return Err("the midpoint's step does not converge".into());
+    };
+    let pa = proj.as_array();
+    let faces: std::collections::BTreeSet<(InputId, u32)> = members
+        .iter()
+        .filter_map(|m| patches.get(m))
+        .flatten()
+        .copied()
+        .collect();
+    let left: Vec<_> = faces
+        .iter()
+        .filter_map(|&(input, face)| {
+            creases
+                .fire(input, face, mid, pa)
+                .map(|(c, f)| ((input, face), c, f))
+        })
+        .collect();
+    if !left.is_empty() {
+        // Fig. 12 proper: truncate at C_b, continue on S1, solve
+        // q1 and q2 (`:680-689`).
+        let (x, s2, s1f, [p_b, q1, p, q2]) = s451_plan_seat(
+            creases,
+            &faces,
+            &left,
+            [(i0, s0), (i1, s1)],
+            [(w0, p0), (w1, p1)],
+            mid,
+            pa,
+            &on,
+        )
+        .map_err(|why| format!("the midpoint's step leaves its face: {why}"))?;
+        let Some(&survivor) = members.iter().find(|&&m| (m as usize) < n) else {
+            return Err("no member of the region has an entry position".into());
+        };
+        return Ok(S451Planned::Seat(S451SeatPlan {
+            survivor,
+            victims: members.iter().copied().filter(|&m| m != survivor).collect(),
+            x,
+            s2,
+            s1: s1f,
+            v0: w0,
+            v1: w1,
+            p_b,
+            q1,
+            p,
+            q2,
+        }));
+    }
+    if !(on(s0, pa) && on(s1, pa)) {
+        return Err("certificate fails at the new point".into());
+    }
+    let chord = dist3(p0, p1);
+    if dist3(pa, mid) > chord {
+        return Err(format!(
+            "projection left the region scale (|proj-mid|={:.3e} > |bounds|={chord:.3e})",
+            dist3(pa, mid)
+        ));
+    }
+    // The new point takes the identity of a member whose own mesh
+    // position reaches it inside the region's faces — the reading
+    // the certificate takes of it at the end of the stage.
+    let Some(&survivor) = members.iter().find(|&&m| {
+        (m as usize) < n
+            && !faces
+                .iter()
+                .any(|&(input, face)| creases.crossed(input, face, entry[m as usize], pa))
+    }) else {
+        return Err("no member reaches the new point inside the region's faces".into());
+    };
+    let surv_carried: Vec<Surface> = {
+        let (xa, xb) = carrier_surface_sets(patches, a, b, survivor, pa);
+        xa.into_iter().chain(xb).collect()
+    };
+    for &m in members {
+        let mp = mesh.verts[m as usize].as_array();
+        let (ma, mb) = carrier_surface_sets(patches, a, b, m, mp);
+        if !ma.iter().chain(mb.iter()).all(|s| surv_carried.contains(s)) {
+            return Err(format!("§4-I8 containment fails for member v{m}"));
+        }
+    }
+    Ok(S451Planned::Midpoint(S451PlannedRepair {
+        survivor,
+        victims: members.iter().copied().filter(|&m| m != survivor).collect(),
+        proj,
+        retag,
+    }))
+}
+
 pub(crate) fn s451_plan_domain_repairs(
     mesh: &Mesh,
     attribution: &[Option<TriangleAttribution>],
@@ -1484,15 +1362,7 @@ pub(crate) fn s451_plan_domain_repairs(
             && vertex_converged(mesh, &patches, a, b, w)
             && !vertex_crossed_domain_endpoint(mesh, attribution, a, b, &adj, entry, w)
     };
-    let on = |s: Surface, p: [f64; 3]| -> bool {
-        surface_distance_and_normal(s, p)
-            .is_some_and(|(x, _)| x.abs() <= junction_certificate_band(p, s))
-    };
     let mut consumed: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-    enum Planned {
-        Midpoint(S451PlannedRepair),
-        Seat(S451SeatPlan),
-    }
     let mut plans = S451DomainPlans::default();
     for &v in &fired {
         if consumed.contains(&v) {
@@ -1503,152 +1373,19 @@ pub(crate) fn s451_plan_domain_repairs(
         members.dedup();
         // One region is planned once, whatever the verdict.
         consumed.extend(members.iter().copied());
-        let mut plan = || -> Result<Planned, String> {
-            if capped {
-                return Err("region capped".into());
-            }
-            let bl: Vec<u32> = bounds.iter().copied().collect();
-            let [w0, w1] = bl[..] else {
-                return Err(format!("{} bounds (need 2)", bl.len()));
-            };
-            for &m in &members {
-                let (ca, cb) = carrier_counts(&patches, a, b, m, mesh.verts[m as usize].as_array());
-                if ca.max(cb) > 1 {
-                    return Err(format!("v{m} is a boundary point (A{ca},B{cb})"));
-                }
-            }
-            // One surface of each operand over every face the region's
-            // points lie in: a third surface is a boundary curve or a
-            // corner inside the region.
-            let surface_of = |(input, face): (InputId, u32)| {
-                let faces = match input {
-                    InputId::A => a.faces(),
-                    InputId::B => b.faces(),
-                };
-                faces.get(face as usize).map(|f| (input, f.surface))
-            };
-            let mut carried: Vec<(InputId, Surface)> = Vec::new();
-            for f in members.iter().filter_map(|m| patches.get(m)).flatten() {
-                let Some(s) = surface_of(*f) else {
-                    return Err("a face of the region is not in its operand".into());
-                };
-                if !carried.contains(&s) {
-                    carried.push(s);
-                }
-            }
-            let [(i0, s0), (i1, s1)] = carried[..] else {
-                return Err(format!(
-                    "the region lies on {} surfaces (need one of each operand)",
-                    carried.len()
-                ));
-            };
-            if i0 == i1 {
-                return Err("the region lies on two surfaces of one operand".into());
-            }
-            let p0 = mesh.verts[w0 as usize].as_array();
-            let p1 = mesh.verts[w1 as usize].as_array();
-            if !(on(s0, p0) && on(s1, p0) && on(s0, p1) && on(s1, p1)) {
-                return Err("a bound is not on the region's surface pair".into());
-            }
-            let Some(step) = step_of(v) else {
-                return Err("no single curve record".into());
-            };
-            let mid = [
-                (p0[0] + p1[0]) * 0.5,
-                (p0[1] + p1[1]) * 0.5,
-                (p0[2] + p1[2]) * 0.5,
-            ];
-            let Some((proj, retag)) = step.step(Point3::new(mid[0], mid[1], mid[2]), [s0, s1])
-            else {
-                return Err("the midpoint's step does not converge".into());
-            };
-            let pa = proj.as_array();
-            let faces: std::collections::BTreeSet<(InputId, u32)> = members
-                .iter()
-                .filter_map(|m| patches.get(m))
-                .flatten()
-                .copied()
-                .collect();
-            let left: Vec<_> = faces
-                .iter()
-                .filter_map(|&(input, face)| {
-                    creases
-                        .fire(input, face, mid, pa)
-                        .map(|(c, f)| ((input, face), c, f))
-                })
-                .collect();
-            if !left.is_empty() {
-                // Fig. 12 proper: truncate at C_b, continue on S1, solve
-                // q1 and q2 (`:680-689`).
-                let (x, s2, s1f, [p_b, q1, p, q2]) = s451_plan_seat(
-                    &mut creases,
-                    &faces,
-                    &left,
-                    [(i0, s0), (i1, s1)],
-                    [(w0, p0), (w1, p1)],
-                    mid,
-                    pa,
-                    &on,
-                )
-                .map_err(|why| format!("the midpoint's step leaves its face: {why}"))?;
-                let Some(&survivor) = members.iter().find(|&&m| (m as usize) < n) else {
-                    return Err("no member of the region has an entry position".into());
-                };
-                return Ok(Planned::Seat(S451SeatPlan {
-                    survivor,
-                    victims: members.iter().copied().filter(|&m| m != survivor).collect(),
-                    x,
-                    s2,
-                    s1: s1f,
-                    v0: w0,
-                    v1: w1,
-                    p_b,
-                    q1,
-                    p,
-                    q2,
-                }));
-            }
-            if !(on(s0, pa) && on(s1, pa)) {
-                return Err("certificate fails at the new point".into());
-            }
-            let chord = dist3(p0, p1);
-            if dist3(pa, mid) > chord {
-                return Err(format!(
-                    "projection left the region scale (|proj-mid|={:.3e} > |bounds|={chord:.3e})",
-                    dist3(pa, mid)
-                ));
-            }
-            // The new point takes the identity of a member whose own mesh
-            // position reaches it inside the region's faces — the reading
-            // the certificate takes of it at the end of the stage.
-            let Some(&survivor) = members.iter().find(|&&m| {
-                (m as usize) < n
-                    && !faces
-                        .iter()
-                        .any(|&(input, face)| creases.crossed(input, face, entry[m as usize], pa))
-            }) else {
-                return Err("no member reaches the new point inside the region's faces".into());
-            };
-            let surv_carried: Vec<Surface> = {
-                let (xa, xb) = carrier_surface_sets(&patches, a, b, survivor, pa);
-                xa.into_iter().chain(xb).collect()
-            };
-            for &m in &members {
-                let mp = mesh.verts[m as usize].as_array();
-                let (ma, mb) = carrier_surface_sets(&patches, a, b, m, mp);
-                if !ma.iter().chain(mb.iter()).all(|s| surv_carried.contains(s)) {
-                    return Err(format!("§4-I8 containment fails for member v{m}"));
-                }
-            }
-            Ok(Planned::Midpoint(S451PlannedRepair {
-                survivor,
-                victims: members.iter().copied().filter(|&m| m != survivor).collect(),
-                proj,
-                retag,
-            }))
-        };
-        match plan() {
-            Ok(Planned::Seat(seat)) => {
+        match s451_plan_region(
+            mesh,
+            &patches,
+            a,
+            b,
+            entry,
+            &mut creases,
+            &members,
+            &bounds,
+            capped,
+            step_of(v),
+        ) {
+            Ok(S451Planned::Seat(seat)) => {
                 if trace {
                     eprintln!(
                         "YANG_451_DOMAIN region k={} FIG12 survivor=v{} bounds=({},{}) \
@@ -1666,7 +1403,7 @@ pub(crate) fn s451_plan_domain_repairs(
                 }
                 plans.seats.push(seat);
             }
-            Ok(Planned::Midpoint(p)) => {
+            Ok(S451Planned::Midpoint(p)) => {
                 if trace {
                     eprintln!(
                         "YANG_451_DOMAIN region k={} survivor=v{} bounds={:?} \

@@ -4594,22 +4594,121 @@ fn stage4_relocate_and_correct_inner(
     }
     if !s45_failures.is_empty() {
         if s451_repair {
-            // §4.5.1 inc-2b: plan every region READ-ONLY, then apply. Any
-            // decline returns the FIRST recorded error unchanged (P10 — no
-            // partial acceptance), so a case whose failures the repair cannot
-            // own keeps today's exact STOP.
+            // §4.5.1's first strategy on the recorded failures: plan every
+            // region READ-ONLY, then apply. Any decline — of the planner or
+            // of the mesh — returns the FIRST recorded error unchanged (no
+            // partial acceptance): that failure is §4.5.2's (`:664-666`).
+            let s451_trace = std::env::var_os("YANG_451_PROBE").is_some() || s451_mode == "census";
+            let step_of = |v: u32| -> Option<SectionStep> {
+                let mut steps: Vec<SectionStep> = Vec::new();
+                if let Some(&(center, normal, radius, _)) = vert_circle.get(&v) {
+                    steps.push(SectionStep::Circle {
+                        center,
+                        normal,
+                        radius,
+                    });
+                }
+                if let Some(er) = vert_ellipse.get(&v) {
+                    steps.push(SectionStep::Ellipse(*er));
+                }
+                if let Some(c) = vert_cone_ellipse.get(&v) {
+                    steps.push(SectionStep::Cone(ConeSection::Ellipse(*c)));
+                }
+                if let Some(c) = vert_parabola.get(&v) {
+                    steps.push(SectionStep::Cone(ConeSection::Parabola(*c)));
+                }
+                if let Some(c) = vert_cone_hyperbola.get(&v) {
+                    steps.push(SectionStep::Cone(ConeSection::Hyperbola(*c)));
+                }
+                if let Some(lr) = vert_line.get(&v) {
+                    steps.push(SectionStep::Line(*lr));
+                }
+                match steps[..] {
+                    // No conic record: a torus-carried or procedural curve, the
+                    // implicit pair of the region's two surfaces.
+                    [] => Some(SectionStep::Pair),
+                    [one] => Some(one),
+                    _ => None,
+                }
+            };
             match s451_plan_repairs(
                 mesh,
                 &attribution.attributions,
                 brep_a,
                 brep_b,
-                &curves0,
-                &inc0,
                 &s4_entry_pos,
                 &s45_failures,
-            ) {
-                Ok(plans) => {
-                    for plan in &plans {
+                &step_of,
+            )
+            .and_then(|plans| {
+                // Fig. 12 regions first, all of them on ONE copy: a region
+                // the mesh does not take leaves the failures as recorded.
+                if plans.seats.is_empty() {
+                    return Ok((plans, None));
+                }
+                let mut mesh2 = mesh.clone();
+                let mut attr2 = attribution.attributions.clone();
+                let mut labels2 = side_labels.labels.clone();
+                let mut bounds2 = tri_bounds.bounds.clone();
+                let mut tangential2 = tangential_verts.clone();
+                let mut seated = Vec::with_capacity(plans.seats.len());
+                for seat in &plans.seats {
+                    match s451_seat_on(
+                        &mut mesh2,
+                        &mut attr2,
+                        &mut labels2,
+                        &mut bounds2,
+                        &mut tangential2,
+                        brep_a,
+                        brep_b,
+                        full_arrangement,
+                        seat,
+                    ) {
+                        Ok(s) => seated.push(s),
+                        Err(why) => {
+                            if s451_trace {
+                                eprintln!("YANG_451_SEAT v{} DECLINE {why}", seat.survivor);
+                            }
+                            crate::repair_census::log("s451_seat_declined", 1);
+                            return Err(());
+                        }
+                    }
+                }
+                Ok((
+                    plans,
+                    Some((mesh2, attr2, labels2, bounds2, tangential2, seated)),
+                ))
+            }) {
+                Ok((plans, seated)) => {
+                    if let Some((mesh2, attr2, labels2, bounds2, tangential2, seated)) = seated {
+                        *mesh = mesh2;
+                        attribution.attributions = attr2;
+                        side_labels.labels = labels2;
+                        tri_bounds.bounds = bounds2;
+                        *tangential_verts = tangential2;
+                        for (seat, s) in plans.seats.iter().zip(&seated) {
+                            if s451_trace {
+                                eprintln!(
+                                    "YANG_451_SEAT v{} SEATED a1=v{} a2=v{} victims={}",
+                                    seat.survivor,
+                                    s.a1,
+                                    s.a2,
+                                    seat.victims.len()
+                                );
+                            }
+                            crate::repair_census::log("s451_seat", 1);
+                            s451_seat_record(
+                                mesh,
+                                vertex_params,
+                                &mut s4_entry_pos,
+                                &mut moved,
+                                &mut relocations,
+                                seat,
+                                s,
+                            );
+                        }
+                    }
+                    for plan in &plans.repairs {
                         for &victim in &plan.victims {
                             collapse_vertex_scoped_with_bounds(
                                 mesh,
@@ -4634,13 +4733,11 @@ fn stage4_relocate_and_correct_inner(
                             relocations.push((plan.survivor, t));
                         }
                     }
-                    if std::env::var_os("YANG_451_PROBE").is_some() || s451_mode == "census" {
-                        eprintln!(
-                            "YANG_451_REPAIR applied {} region repair(s); stage continues",
-                            plans.len()
-                        );
+                    let n = plans.repairs.len() + plans.seats.len();
+                    if s451_trace {
+                        eprintln!("YANG_451_REPAIR applied {n} region repair(s); stage continues");
                     }
-                    s451_repaired_any = !plans.is_empty();
+                    s451_repaired_any = n > 0;
                     s45_failures.clear();
                 }
                 Err(()) => {
@@ -4910,61 +5007,22 @@ fn stage4_relocate_and_correct_inner(
         // certificate sends it to §4.5.2 (`:664-666`).
         for seat in &plans.seats {
             let trace = std::env::var_os("YANG_451_PROBE").is_some();
-            let x_brep = match seat.x {
-                InputId::A => brep_a,
-                InputId::B => brep_b,
-            };
             let mut mesh2 = mesh.clone();
             let mut attr2 = attribution.attributions.clone();
             let mut labels2 = side_labels.labels.clone();
             let mut bounds2 = tri_bounds.bounds.clone();
             let mut tangential2 = tangential_verts.clone();
-            for &victim in &seat.victims {
-                collapse_vertex_scoped_with_bounds(
-                    &mut mesh2,
-                    &mut attr2,
-                    &mut labels2,
-                    &mut bounds2,
-                    victim,
-                    seat.survivor,
-                    full_arrangement,
-                    Some(&mut tangential2),
-                );
-            }
-            let bound = |face: u32, corners: [Point3; 3]| -> f64 {
-                x_brep.faces().get(face as usize).map_or(f64::NAN, |f| {
-                    crate::brep::recompute_tri_bound_from_world(f.surface, corners)
-                })
-            };
-            let seated = seat_across_boundary(
+            let s = match s451_seat_on(
                 &mut mesh2,
                 &mut attr2,
                 &mut labels2,
                 &mut bounds2,
-                &bound,
-                &SeatInput {
-                    x: seat.x,
-                    s2: seat.s2,
-                    s1: seat.s1,
-                    m: seat.survivor,
-                    v0: seat.v0,
-                    v1: seat.v1,
-                    q1: seat.q1,
-                    p: seat.p,
-                    q2: seat.q2,
-                },
-            )
-            .and_then(|s| {
-                // The points the seating placed. A crease vertex that took
-                // a crossing did not move: its other triangles are as the
-                // relocation left them and the §4.4.1 update's to rebuild.
-                let placed: std::collections::HashSet<u32> =
-                    std::iter::once(seat.survivor).chain(s.added()).collect();
-                validate_relocated_triangles(&mesh2, attribution, &placed)
-                    .map(|()| s)
-                    .map_err(|e| format!("a triangle on a seated point is degenerate: {e}"))
-            });
-            let s = match seated {
+                &mut tangential2,
+                brep_a,
+                brep_b,
+                full_arrangement,
+                seat,
+            ) {
                 Ok(s) => s,
                 Err(why) => {
                     if trace {
@@ -4989,24 +5047,15 @@ fn stage4_relocate_and_correct_inner(
             side_labels.labels = labels2;
             tri_bounds.bounds = bounds2;
             *tangential_verts = tangential2;
-            // q1 and q2 take their coordinates by incidence; p leaves S2.
-            vertex_params.push_bare(s.added().count());
-            vertex_params.drop_face(
-                seat.survivor,
-                crate::param_surface::carried::FaceRef {
-                    input: seat.x,
-                    face: seat.s2,
-                },
+            s451_seat_record(
+                mesh,
+                vertex_params,
+                &mut s4_entry_pos,
+                &mut moved,
+                &mut relocations,
+                seat,
+                &s,
             );
-            crate::param_surface::carried::move_vertex(mesh, vertex_params, seat.survivor, seat.p);
-            // The step the paper takes ends on C_b and goes on from there
-            // (`:682-685`): the end-of-stage certificates read p_b → p.
-            if let Some(e) = s4_entry_pos.get_mut(seat.survivor as usize) {
-                *e = seat.p_b.as_array();
-            }
-            moved.insert(seat.survivor);
-            moved.extend(s.added());
-            relocations.retain(|&(w, _)| w != seat.survivor && !seat.victims.contains(&w));
             collapsed_any = true;
         }
     }
