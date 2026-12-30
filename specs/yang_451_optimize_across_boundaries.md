@@ -861,7 +861,8 @@ crease it crosses read by the certificate's own predicate
 6. **Q-d answered: an arc below the model tolerance is not seated.**
    `|q1 q2|` or `|p_b p|` at or below `TAU_MODEL·(1 + scale)` declines: the
    three points are one point of the curve by §4.3.3 (`:535-536`), not an
-   arc on S1. The band is N56's, unsigned like it. No region measured is
+   arc on S1. The band is N56's (signed as d_p; its `(1 + scale)` factor is
+   not), and applying it here is a reading of its own. No region measured is
    near it (smallest dip 2.4e-7 at scale 1e-4, band 1.0e-7); pinned on a
    crease 1e-9 inside the curve's crest.
 

@@ -8978,7 +8978,9 @@ declined:
 2. *An arc on S1 below the model tolerance is not seated.* `|q1 q2|` or
    `|p_b p|` at or below `TAU_MODEL·(1 + scale)` declines: by §4.3.3
    (`:535-536`) the three points are one point of the curve. The band is
-   N56's and is unsigned like it. No measured region is near it.
+   N56's (its reading as d_p signed 2026-11-30, its `(1 + scale)` factor
+   not); applying it to an arc on S1 is the new reading. No measured
+   region is near it.
 
 **Measured** (baseline and wired from two release binaries of one tree).
 
