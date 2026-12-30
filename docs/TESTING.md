@@ -812,8 +812,17 @@ ASSAY_CASE=F0031 cargo test --release -p test-harness --test assay_occt_parity s
 # that are not AGREE (no kernel replay, no verdict changes), print the summary
 cargo test --release -p test-harness --test assay_occt_parity evidence -- --ignored --exact --nocapture
 
-# print an existing report's summary again (no OCCT, no kernel)
+# after a change to the judgement, the refinement or the adjudication table:
+# judge an existing report's rows again (no kernel replay; one OCCT run for
+# each row that takes the refined reading), rewrite the report
+ASSAY_JOBS=8 cargo test --release -p test-harness --test assay_occt_parity rejudge -- --ignored --exact --nocapture
+
+# print an existing report's summary again and apply the adjudication table
+# as it is now (no OCCT, no kernel; rewrites the report's adjudication block)
 cargo test --release -p test-harness --test assay_occt_parity summary -- --ignored --exact --nocapture
+
+# table entries, as JSON, for the rows that have no matching one
+cargo test --release -p test-harness --test assay_occt_parity adjudication_entries -- --ignored --exact --nocapture
 ```
 
 Knobs: `OCCT_PARITY_SUITES` (comma list of `pair-matrix`, `corpus`, `seeds`;
@@ -822,6 +831,9 @@ default all, and `seeds` is empty without `OCCT_PARITY_SEED_DIRS`),
 path; set it for a partial run so the full report is not replaced),
 `OCCT_PARITY_KEEP=1` (keep the STEP files of AGREE rows),
 `OCCT_PARITY_OCCT_TIMEOUT_SECS` (wall limit of one OCCT run, default 600),
+`OCCT_PARITY_REFINE_DENSITY` (the refined reading's cubic pieces per
+exported chord, default 4), `OCCT_PARITY_ADJUDICATIONS` (the adjudication
+table, default `crates/test-harness/corpora/occt_parity_adjudications.json`),
 `PAIR_MATRIX_SEEDS` (default 3).
 
 How a run goes. Each case is replayed once, in a CPU-budgeted subprocess as
@@ -844,6 +856,7 @@ by hand. `./scripts/kernel_1_0_score.sh` reads the report.
 | verdict | meaning |
 |---|---|
 | `AGREE` | every comparison inside the band |
+| `AGREE_REFINED` | not AGREE as exported; every comparison inside the band once the sampled curves of the three files are read as the curves they sample (the refined reading, below) |
 | `DISAGREE` | the two results differ: body count, volume, area, area per surface type, or the distinct surfaces per type |
 | `OCCT_FAILED` | OCCT gave no usable result: an error alert, a result its own checker rejects, a timeout |
 | `EXPORT_MISMATCH` | OCCT read an operand (or, when nothing else is wrong, the kernel's result) as another shape than the kernel measures — a STEP export or reading finding, not a boolean one |
@@ -851,6 +864,25 @@ by hand. `./scripts/kernel_1_0_score.sh` reads the report.
 
 The run does not fail on a row that is not AGREE: gate 1.4 asks that each
 be adjudicated in writing, and a disagreement is a finding to read.
+
+**Adjudication.** `docs/occt_parity_adjudication.md` holds the written
+verdict and evidence of every row that does not agree;
+`crates/test-harness/corpora/occt_parity_adjudications.json` is the table
+the run counts. An entry names a row (`case`, `step`), a verdict
+(`KERNEL_WRONG`, `OCCT_WRONG`, `OCCT_INVALID_RESULT`, `EXPORT`,
+`COMPARISON`, or `OPEN` for a row looked at and not decided), a note, and
+what the row measured when the verdict was written (`measured`: the row's
+verdict, which comparisons differ, and the deciding volume and area
+differences). An entry counts only while its row still measures that: the
+verdict and the comparisons must be the same and each difference within
+1 % of the recorded one (two differences that are both inside the band
+are the same, whatever their digits). Otherwise the entry is *stale* and the row counts
+as not adjudicated, as a row with no entry or an `OPEN` one does. An entry
+whose row now agrees is *obsolete*, one whose row the report does not hold
+is *absent*; both are listed, to be removed. The summary line
+`OCCT_PARITY adjudication:` and the scoreboard print the counts; the
+report carries them as `adjudication`. `adjudication_entries` prints an
+`OPEN` entry, measured values filled in, for every row that needs one.
 
 Reading a result:
 
@@ -865,12 +897,42 @@ Reading a result:
   Such a row carries the note `kernel has no exact …` and is judged by
   OCCT's measure of the kernel's result as read against OCCT's measure of
   its own result. The report counts those rows.
-- **A sampled curve limits what the reading can show.** `step_export`
-  writes the intersection curve of two quadrics as a polyline B-spline at
-  render chord density, so OCCT's reading of such a result differs from the
-  kernel's exact shape by the chord error. A `DISAGREE` whose row shows
-  `sampled curves a/b/result` with a non-zero count and no exact kernel
-  volume is first of all that; it stays a DISAGREE until read.
+- **A sampled curve limits what the reading can show, and the refined
+  reading removes the limit.** `step_export` writes the intersection curve
+  of two quadrics as a polyline B-spline at render chord density, so OCCT's
+  reading of such a file differs from the kernel's exact shape by the chord
+  error. A row that does not agree as exported and carries a sampled curve
+  is judged a second time (`assay::step_refine`): in a copy of each of its
+  three files every sampled curve becomes a C¹ cubic B-spline through the
+  exported points, tangent at each point to the intersection of the two
+  surfaces the edge's faces lie on (`n₁ × n₂`), with further points placed
+  on that intersection by Newton's method, so that each chord becomes
+  `OCCT_PARITY_REFINE_DENSITY` cubic pieces. Points, surfaces and topology
+  are the export's own; only the curve between two exact points changes,
+  from a chord (error `θ²/8` of the radius for a turn of `θ`) to a cubic
+  (`θ⁴/128` at one piece per chord, sixteen times less per doubling). OCCT
+  then runs the boolean and the measures again on the copies, and the same
+  `judge` with the same band decides: `AGREE_REFINED` when nothing differs.
+  The row keeps both readings, and the change of each of OCCT's measures
+  from one to the other — the sampling error of that row, measured
+  (`refined.sampling`): the row's band is that error plus 1e-6. A row that
+  still differs keeps its verdict and its refined findings, and is a row to
+  adjudicate. A sample the refinement finds off its two surfaces (beyond
+  `1e-9·(1 + |p|)` of the file's millimetres) is reported as an export
+  finding and its curve is left as written; a curve whose faces do not name
+  two distinct surfaces is left as written and counted. A file that
+  carries a sampled curve gets its refined copy beside it
+  (`step<NNN>_ours.refined.step`); a file without one is read as it is.
+- **A face the reader splits is not a different census.** `step_export`
+  writes a periodic band (a cylinder, cone, sphere or torus face closed
+  around its axis) as one face with two bounds and no seam edge, which is
+  legal STEP; OCCT's reader cuts it along the surface's seam into two
+  faces (a torus, periodic both ways, into up to four). When OCCT reads a
+  file with the same plane faces, at least as many and at most twice as
+  many faces of each curved type (four times on a torus), and no more
+  distinct surfaces of a type than the kernel wrote faces of it, the count
+  is a note (`reader_split_only`), not an `EXPORT_MISMATCH`. Volume and
+  area as read are held to the band either way.
 - **Faces are not compared by count.** Two kernels split one surface into
   different faces. What is judged is the number of distinct surfaces per
   type (faces on one plane, or one cylinder, count once) and the area per
@@ -900,7 +962,11 @@ Reading a result:
     result implies it (`V(A ∪ B) = V(A) + V(B) − V(A ∩ B)`,
     `V(A − B) = V(A) − V(A ∩ B)`). When two results differ by percents, the
     lattice says which one the operands side with; it cannot settle a
-    difference smaller than a lattice cell.
+    difference smaller than a lattice cell, and it is no better than the
+    classifier, which is wrong on some shapes as read (`P0050`, step 1:
+    a column of points outside operand A classed inside it). The scripts
+    of `sidecars/occt/adjudication/` ask the same question by ray parity
+    on OCCT's point-to-face distance (`sidecars/occt/README.md`).
   - *The volume difference as a layer* — `|ΔV| / A`, a length to hold
     against OCCT's tolerances and a chord's sagitta.
 - **Lengths.** `step_export` writes millimetres; the wrapper reports metres.
