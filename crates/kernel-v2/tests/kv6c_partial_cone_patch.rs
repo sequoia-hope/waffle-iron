@@ -491,9 +491,10 @@ fn on_axis_partial_oblique_stays_axis_intersects_typed() {
 }
 
 #[test]
-fn holed_oblique_profile_stays_holes_unsupported_typed() {
-    // A holed outer polygon with an oblique edge: the hole rejection precedes
-    // edge classification, so it stays typed even after the oblique wall lands.
+fn holed_oblique_profile_revolves_with_its_cone_patch() {
+    // A holed outer polygon with an oblique edge: the outer loop builds its
+    // partial cone patch exactly as it does alone, and the hole sweeps a
+    // tunnel through it (`tests/revolve_holed_profile.rs`).
     let holed = Profile::new(
         AXIS_O,
         Vector3::new(1.0, 0.0, 0.0),
@@ -513,11 +514,21 @@ fn holed_oblique_profile_stays_holes_unsupported_typed() {
     )
     .expect("holed oblique profile");
     let mut arena = BrepArena::new();
-    let err =
-        revolve(&mut arena, &holed, AXIS_O, AXIS_D, PI).expect_err("holed profile stays typed");
-    assert_eq!(
-        err,
-        kernel_v2::KernelV2Error::RevolveProfileHolesUnsupported
+    let r = revolve(&mut arena, &holed, AXIS_O, AXIS_D, PI).expect("holed oblique profile");
+    let report = validate_solid(&arena, r.solid).expect("validates");
+    assert_eq!((report.shells, report.genus, report.rings), (1, 1, 2));
+    let cone_walls = r
+        .walls
+        .iter()
+        .filter(|&&w| matches!(arena.face(w).unwrap().surface, Some(Surface::Cone { .. })))
+        .count();
+    assert_eq!(cone_walls, 1, "the outer loop's one oblique edge");
+    // Pappus about the x-axis: outer trapezoid ∫y dA = ∫₀¹ ((3−x)² − 1)/2 dx
+    // = 8/3; hole 0.35·0.3·1.55.
+    let expected = PI * (8.0 / 3.0 - 0.35 * 0.3 * 1.55);
+    let v = geom::signed_volume(&arena, r.solid).expect("signed volume");
+    assert!(
+        (v - expected).abs() <= 1e-9 * expected,
+        "holed oblique volume {v} vs Pappus {expected}"
     );
-    assert_eq!(arena, BrepArena::new(), "arena untouched after Err");
 }

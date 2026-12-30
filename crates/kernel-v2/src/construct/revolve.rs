@@ -9,7 +9,9 @@ use super::*;
 pub struct RevolveResult {
     /// The new solid.
     pub solid: SolidId,
-    /// Its single shell.
+    /// Its peripheral shell — the only shell, except for a full-turn revolve
+    /// of a holed profile, where each hole also sweeps a closed void shell
+    /// (the solid's later shells, in hole order).
     pub shell: ShellId,
     /// The profile face at sweep angle 0. For a partial revolve its outward
     /// normal opposes the sweep velocity; for the 360° branch it is the
@@ -25,7 +27,8 @@ pub struct RevolveResult {
     /// Lateral faces, one per profile edge, in loop walk order: cylinder
     /// patches for axis-parallel edges, planar annular sectors for
     /// axis-perpendicular edges (partial); the outer + inner full cylinders
-    /// (360°).
+    /// (360°). A holed profile's hole faces follow the outer loop's, hole by
+    /// hole, one per hole edge.
     pub walls: Vec<FaceId>,
 }
 
@@ -82,7 +85,17 @@ enum EdgeClass {
     },
 }
 
-/// Validated revolve geometry, computed before any arena mutation.
+/// Validated revolve geometry of ONE profile loop, computed before any
+/// arena mutation. The outer loop and every hole loop of a profile get a
+/// frame each, all on the same axes (`a`, `w`, `m`, `a0`).
+///
+/// The loop is in WORKING ORDER: the material lies on the LEFT of every edge
+/// in the `(t, s)` half-plane (`t` along `â`, `s` along `ŵ`). For the outer
+/// loop that is the counter-clockwise walk (Newell normal `+m̂`); for a hole
+/// it is the clockwise one (Newell `−m̂`). Every rule below — an edge's
+/// class, a wall's `reversed` sense, a rim's traversal axis, the half-edge
+/// layouts of both builders — reads only that left-hand side, which is why
+/// one assembler serves the outer loop and the holes alike.
 struct RevolveFrame {
     /// Unit axis direction.
     a: UnitVector3,
@@ -94,7 +107,8 @@ struct RevolveFrame {
     m: UnitVector3,
     /// Axis origin.
     a0: Point3,
-    /// Working-order outer loop, embedded (Newell normal `+m`).
+    /// The loop in working order, embedded (Newell normal `+m` for the
+    /// outer loop, `−m` for a hole).
     ring0: Vec<Point3>,
     /// Per-vertex axial coordinate `(p − a0) · â`.
     t: Vec<f64>,
@@ -146,6 +160,23 @@ pub fn revolve(
         );
     }
 
+    // A holed polygon: the outer loop builds the solid it builds alone, and
+    // each hole is then swept through it ([`revolve_holed`]).
+    if let ProfileRegion::Polygon { outer, holes } = profile.region() {
+        if !holes.is_empty() {
+            return revolve_holed(
+                arena,
+                profile,
+                outer,
+                holes,
+                axis_origin,
+                axis_direction,
+                angle_rad,
+                full_turn,
+            );
+        }
+    }
+
     let frame = match validate_revolve_geometry(profile, axis_origin, axis_direction) {
         // KV6 on-axis slices 1–3 (specs `kv6_on_axis_revolve_rectangle.md`,
         // `kv6_on_axis_revolve_oblique.md`, `kv6_on_axis_revolve_partial_
@@ -167,14 +198,158 @@ pub fn revolve(
     }
 }
 
-/// All revolve input validation: axis in plane, polygon region without
-/// holes, profile strictly on one side of the axis, every edge axis-aligned.
-/// Pure — no arena access.
-fn validate_revolve_geometry(
+/// Revolve a polygon profile that carries holes.
+///
+/// The outer loop builds exactly the solid it builds alone — the washer or
+/// wedge of the off-axis branches, or an on-axis lathe shape — and each hole
+/// loop is then swept through it:
+///
+/// - **Partial turn.** A hole is a tunnel from the start cap to the end cap:
+///   its two copies become rings of the caps and its edges sweep the tunnel's
+///   walls ([`emit_partial_band`]). One shell; its genus rises by one per
+///   hole.
+/// - **Full turn.** The caps are gone, so a hole never reaches the solid's
+///   boundary: it sweeps a closed toroidal VOID inside the material — one
+///   more shell of genus 1 per hole ([`emit_full_revolve_shell`]), its faces
+///   looking into the void.
+///
+/// A hole edge sweeps the surface an outer edge in its place would: an
+/// axis-parallel edge a cylinder, an axis-perpendicular edge a plane, an
+/// oblique edge a cone, each with the `reversed` sense of the side its
+/// material is on.
+///
+/// Everything that can refuse is decided before the first mutation: the
+/// axis, the outer loop crossing it, a hole on it
+/// ([`KernelV2Error::RevolveAxisIntersectsHole`]), a full-turn hole with two
+/// consecutive annular edges, and — through the outer loop's own builder —
+/// every refusal a hole-free profile has. Holes cannot touch each other or
+/// the outer loop: [`Profile::new`] proves that exactly.
+#[allow(clippy::too_many_arguments)]
+fn revolve_holed(
+    arena: &mut BrepArena,
+    profile: &Profile,
+    outer: &[Point2],
+    holes: &[Vec<Point2>],
+    axis_origin: Point3,
+    axis_direction: Vector3,
+    angle_rad: f64,
+    full_turn: bool,
+) -> Result<RevolveResult, KernelV2Error> {
+    let a = revolve_axis_direction(profile, axis_origin, axis_direction)?;
+    let embedded_outer: Vec<Point3> = outer.iter().map(|&p| profile.embed(p)).collect();
+    let axes = revolve_axes(profile, a, axis_origin, &embedded_outer);
+
+    // An outer loop that CROSSES the axis is the profile's fault, whatever
+    // its holes do; say so before any hole is read. (One that only touches
+    // it may be a lathe shape — its own builder decides, below.)
+    let mut scale = 0.0f64;
+    let mut s_min = f64::INFINITY;
+    for p in &embedded_outer {
+        let dx = [
+            p.x() - axis_origin.x(),
+            p.y() - axis_origin.y(),
+            p.z() - axis_origin.z(),
+        ];
+        s_min = s_min.min(dx[0] * axes.w.x + dx[1] * axes.w.y + dx[2] * axes.w.z);
+        scale = scale.max(dx[0].abs()).max(dx[1].abs()).max(dx[2].abs());
+    }
+    if s_min < -REVOLVE_MIN_AXIS_CLEARANCE_REL * (1.0 + scale) {
+        return Err(KernelV2Error::RevolveAxisIntersectsProfile);
+    }
+
+    // Each hole in working order. Stored loops run counter-clockwise around
+    // n̂; a hole keeps its material on the left by running CLOCKWISE around
+    // m̂ — the stored order when m̂ = −n̂, its reverse otherwise.
+    let mut hole_frames = Vec::with_capacity(holes.len());
+    for (hole, pts) in holes.iter().enumerate() {
+        let embedded: Vec<Point3> = pts.iter().map(|&p| profile.embed(p)).collect();
+        let ring0: Vec<Point3> = if axes.flip_w {
+            embedded
+        } else {
+            embedded.into_iter().rev().collect()
+        };
+        let frame = loop_frame(&axes, axis_origin, ring0)
+            .ok_or(KernelV2Error::RevolveAxisIntersectsHole { hole })?;
+        if full_turn {
+            full_turn_wall_sequence(&frame)?;
+        }
+        hole_frames.push(frame);
+    }
+
+    // The outer loop alone, through the hole-free path (which validates,
+    // builds and finalizes it, or refuses before touching the arena).
+    let solid_profile = profile.without_holes();
+    let built = revolve(
+        arena,
+        &solid_profile,
+        axis_origin,
+        axis_direction,
+        angle_rad,
+    )?;
+    let solid = built.solid;
+    let mut walls = built.walls;
+
+    if full_turn {
+        for frame in &hole_frames {
+            let shell = ShellId(arena.shells.len() as u32);
+            let void = emit_full_revolve_shell(arena, frame, shell)?;
+            walls.extend(void.faces.iter().copied());
+            arena.shells.push(Some(Shell {
+                solid,
+                faces: void.faces,
+                genus: 1,
+            }));
+            arena.solid_mut(solid)?.shells.push(shell);
+        }
+    } else {
+        // Every partial-turn builder caps its solid with the profile's two
+        // copies; a hole has nothing to open onto otherwise.
+        let (Some(start), Some(end)) = (built.start_cap, built.end_cap) else {
+            return Err(KernelV2Error::NotImplemented(
+                "partial revolve of a holed profile whose outer loop builds no cap faces",
+            ));
+        };
+        for frame in &hole_frames {
+            let band = emit_partial_band(arena, frame, angle_rad, built.shell, Some((start, end)))?;
+            let shell = arena.shell_mut(built.shell)?;
+            shell.faces.extend(band.walls.iter().copied());
+            shell.genus += 1;
+            walls.extend(band.walls);
+        }
+    }
+
+    finalize_solid(arena, solid)?;
+    Ok(RevolveResult {
+        solid,
+        shell: built.shell,
+        start_cap: built.start_cap,
+        end_cap: built.end_cap,
+        walls,
+    })
+}
+
+/// The revolve axes of one profile: everything about the frame that does
+/// not depend on which loop is being swept.
+struct RevolveAxes {
+    /// Unit axis direction.
+    a: UnitVector3,
+    /// Unit in-plane radial direction, signed toward the OUTER loop.
+    w: UnitVector3,
+    /// `â × ŵ` — the sweep-velocity direction at θ = 0 (`±` the profile
+    /// normal).
+    m: UnitVector3,
+    /// `ŵ` was negated to face the outer loop, so `m̂ = −n̂`: the stored
+    /// (counter-clockwise around `n̂`) loops run clockwise around `m̂`.
+    flip_w: bool,
+}
+
+/// The unit axis direction, validated: finite, nonzero, in the profile plane,
+/// its origin on the plane. Pure.
+fn revolve_axis_direction(
     profile: &Profile,
     axis_origin: Point3,
     axis_direction: Vector3,
-) -> Result<RevolveFrame, KernelV2Error> {
+) -> Result<UnitVector3, KernelV2Error> {
     // Axis direction: finite, nonzero, in the profile plane.
     let d = [axis_direction.x(), axis_direction.y(), axis_direction.z()];
     let d_sq = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -212,25 +387,20 @@ fn validate_revolve_geometry(
     if plane_dist.abs() > REVOLVE_AXIS_IN_PLANE_TOLERANCE * (1.0 + mag) {
         return Err(KernelV2Error::RevolveAxisNotInPlane);
     }
+    Ok(a)
+}
 
-    // Region: polygon, no holes (typed walls for the rest).
-    let outer = match profile.region() {
-        ProfileRegion::Circle { .. } => {
-            return Err(KernelV2Error::RevolveCircleProfileUnsupported);
-        }
-        ProfileRegion::Polygon { holes, .. } if !holes.is_empty() => {
-            return Err(KernelV2Error::RevolveProfileHolesUnsupported);
-        }
-        ProfileRegion::ArcPolygon { .. } => {
-            return Err(KernelV2Error::ArcPolygonProfileUnsupported);
-        }
-        ProfileRegion::Polygon { outer, .. } => outer,
-    };
-
-    // Radial direction: ŵ = ±normalize(n̂ × â), signed so the profile's
-    // radial coordinates come out positive. m̂ = â × ŵ = ±n̂ is then the
-    // sweep-velocity direction; the working loop is reordered so its
-    // Newell normal is +m̂ (the extrude `reverse` flag, revolve edition).
+/// The radial and sweep directions for a validated axis `a`, from the
+/// embedded OUTER loop: `ŵ = ±normalize(n̂ × â)`, signed so the outer loop's
+/// radial coordinates come out positive; `m̂ = â × ŵ = ±n̂` is then the
+/// sweep-velocity direction. Pure.
+fn revolve_axes(
+    profile: &Profile,
+    a: UnitVector3,
+    axis_origin: Point3,
+    embedded_outer: &[Point3],
+) -> RevolveAxes {
+    let n = profile.unit_normal();
     let wx = [
         n.y * a.z - n.z * a.y,
         n.z * a.x - n.x * a.z,
@@ -244,13 +414,12 @@ fn validate_revolve_geometry(
         z: wx[2] / w_len,
     };
 
-    let embedded: Vec<Point3> = outer.iter().map(|&p| profile.embed(p)).collect();
     let radial = |p: &Point3, w: &UnitVector3| {
         (p.x() - axis_origin.x()) * w.x
             + (p.y() - axis_origin.y()) * w.y
             + (p.z() - axis_origin.z()) * w.z
     };
-    let s_sum: f64 = embedded.iter().map(|p| radial(p, &w)).sum();
+    let s_sum: f64 = embedded_outer.iter().map(|p| radial(p, &w)).sum();
     let flip_w = s_sum < 0.0;
     if flip_w {
         w = UnitVector3 {
@@ -265,14 +434,57 @@ fn validate_revolve_geometry(
         y: a.z * w.x - a.x * w.z,
         z: a.x * w.y - a.y * w.x,
     };
+    RevolveAxes { a, w, m, flip_w }
+}
+
+/// Revolve input validation for a polygon profile's OUTER loop: axis in
+/// plane, the loop strictly on one side of the axis, every edge classified.
+/// Hole loops are not read here — `revolve` hands a holed profile to
+/// [`revolve_holed`], which frames each hole with [`loop_frame`]. Pure — no
+/// arena access.
+fn validate_revolve_geometry(
+    profile: &Profile,
+    axis_origin: Point3,
+    axis_direction: Vector3,
+) -> Result<RevolveFrame, KernelV2Error> {
+    let a = revolve_axis_direction(profile, axis_origin, axis_direction)?;
+
+    // Region: a polygon (typed walls for the rest).
+    let outer = match profile.region() {
+        ProfileRegion::Circle { .. } => {
+            return Err(KernelV2Error::RevolveCircleProfileUnsupported);
+        }
+        ProfileRegion::ArcPolygon { .. } => {
+            return Err(KernelV2Error::ArcPolygonProfileUnsupported);
+        }
+        ProfileRegion::Polygon { outer, .. } => outer,
+    };
+
+    // Radial direction: ŵ = ±normalize(n̂ × â), signed so the profile's
+    // radial coordinates come out positive. m̂ = â × ŵ = ±n̂ is then the
+    // sweep-velocity direction; the working loop is reordered so its
+    // Newell normal is +m̂ (the extrude `reverse` flag, revolve edition).
+    let embedded: Vec<Point3> = outer.iter().map(|&p| profile.embed(p)).collect();
+    let axes = revolve_axes(profile, a, axis_origin, &embedded);
 
     // Working order: stored loops are CCW around n̂; the construction wants
     // Newell ≡ +m̂. m̂ = +n̂ exactly when ŵ was not flipped.
-    let ring0: Vec<Point3> = if flip_w {
+    let ring0: Vec<Point3> = if axes.flip_w {
         embedded.into_iter().rev().collect()
     } else {
         embedded
     };
+
+    // Mixed signs = crossing; near-zero = touching. Both invalid input.
+    loop_frame(&axes, axis_origin, ring0).ok_or(KernelV2Error::RevolveAxisIntersectsProfile)
+}
+
+/// Frame one loop, given in working order (material on the left of every
+/// edge): per-vertex axis coordinates, the strict one-side clearance, and
+/// every edge's class. `None` when a vertex is on the axis or across it.
+/// Pure.
+fn loop_frame(axes: &RevolveAxes, axis_origin: Point3, ring0: Vec<Point3>) -> Option<RevolveFrame> {
+    let (a, w) = (axes.a, axes.w);
 
     // Per-vertex axis coordinates + strict one-side clearance.
     let mut t = Vec::with_capacity(ring0.len());
@@ -290,13 +502,11 @@ fn validate_revolve_geometry(
     }
     let clearance = REVOLVE_MIN_AXIS_CLEARANCE_REL * (1.0 + scale);
     if s.iter().any(|&si| si <= clearance) {
-        // Mixed signs = crossing; near-zero = touching. Both invalid input.
         // (Straight in-plane edges between positive-radius vertices cannot
         // dip below their endpoint minimum, so the vertex check is
         // sufficient for the polygon.)
-        return Err(KernelV2Error::RevolveAxisIntersectsProfile);
+        return None;
     }
-
     // Edge classification (working order; edge i joins i → i+1).
     let k = ring0.len();
     let mut edges = Vec::with_capacity(k);
@@ -343,10 +553,10 @@ fn validate_revolve_geometry(
         }
     }
 
-    Ok(RevolveFrame {
+    Some(RevolveFrame {
         a,
         w,
-        m,
+        m: axes.m,
         a0: axis_origin,
         ring0,
         t,
@@ -399,14 +609,42 @@ impl RevolveFrame {
     }
 }
 
-/// Partial-angle branch: caps + one wall per profile edge, sweep arcs
-/// between the θ=0 and θ=α vertex rings. Topology (k = edge count):
-/// V = 2k, E = 3k (k cap segments ×2 + k arcs), F = k + 2, χ = 2.
-fn build_partial_revolve(
+/// The faces one loop's partial sweep leaves in the arena
+/// ([`emit_partial_band`]).
+struct PartialBand {
+    /// The profile-plane face at θ = 0 the band's start loop lies on.
+    start: FaceId,
+    /// The profile-plane face at θ = α the band's end loop lies on.
+    end: FaceId,
+    /// One wall per loop edge, in working order.
+    walls: Vec<FaceId>,
+}
+
+/// Sweep ONE loop through a partial angle: its vertex rings at θ = 0 and
+/// θ = α, a sweep arc per vertex, one wall face per edge, and the loop's two
+/// copies in the profile planes. Per loop of `k` edges: V = 2k, E = 3k
+/// (k segments ×2 + k arcs), k wall faces.
+///
+/// `caps` says what the two profile-plane loops bound:
+///
+/// - `None` — the OUTER loop: two new cap faces (start, then end, then the
+///   walls), each bounded by its copy of the loop. With the walls that is a
+///   closed surface, χ = 2.
+/// - `Some((start, end))` — a HOLE loop: the copies become inner loops of
+///   the caps that exist, and the walls line a tunnel from one cap to the
+///   other (k faces, 2 rings: χ falls by 2, the genus rises by 1).
+///
+/// The layout is the same either way, because it reads only the frame's
+/// working order (material on the left of every edge): the wall of an edge
+/// running `(dt, ds)` is traversed edge-then-sweep, so its loop normal is
+/// `ds·â − dt·ŵ` — the edge's right-hand side, away from the material.
+fn emit_partial_band(
     arena: &mut BrepArena,
     fr: &RevolveFrame,
     angle: f64,
-) -> Result<RevolveResult, KernelV2Error> {
+    shell: ShellId,
+    caps: Option<(FaceId, FaceId)>,
+) -> Result<PartialBand, KernelV2Error> {
     let k = fr.ring0.len();
     let neg = |u: UnitVector3| UnitVector3 {
         x: -u.x,
@@ -448,12 +686,15 @@ fn build_partial_revolve(
     let loop_start = LoopId(lb);
     let loop_end = LoopId(lb + 1);
     let loop_wall = |i: usize| LoopId(lb + 2 + (i % k) as u32);
+    // New caps take the next two face ids and the walls follow; a hole's
+    // band hangs its two profile-plane loops on the caps that exist, so its
+    // walls start at the next face id.
     let fb = arena.faces.len() as u32;
-    let f_start = FaceId(fb);
-    let f_end = FaceId(fb + 1);
-    let f_wall = |i: usize| FaceId(fb + 2 + (i % k) as u32);
-    let shell = ShellId(arena.shells.len() as u32);
-    let solid = SolidId(arena.solids.len() as u32);
+    let (f_start, f_end, wall_base) = match caps {
+        None => (FaceId(fb), FaceId(fb + 1), fb + 2),
+        Some((f_start, f_end)) => (f_start, f_end, fb),
+    };
+    let f_wall = |i: usize| FaceId(wall_base + (i % k) as u32);
 
     for i in 0..k {
         let arc_curve = |normal: UnitVector3| Curve::Arc {
@@ -517,15 +758,20 @@ fn build_partial_revolve(
     }
 
     // ---- loops, faces ------------------------------------------------------
+    let cap_loop_kind = if caps.is_some() {
+        LoopKind::Inner
+    } else {
+        LoopKind::Outer
+    };
     arena.loops.push(Some(Loop {
         face: f_start,
         boundary: LoopBoundary::Edges(sc(0)),
-        kind: LoopKind::Outer,
+        kind: cap_loop_kind,
     }));
     arena.loops.push(Some(Loop {
         face: f_end,
         boundary: LoopBoundary::Edges(ec(0)),
-        kind: LoopKind::Outer,
+        kind: cap_loop_kind,
     }));
     for i in 0..k {
         arena.loops.push(Some(Loop {
@@ -535,31 +781,39 @@ fn build_partial_revolve(
         }));
     }
 
-    // Start cap: outward normal −m̂ (opposes the sweep velocity); end cap:
-    // +m̂ rotated by the sweep angle = cos α·m̂ − sin α·ŵ.
-    arena.faces.push(Some(Face {
-        surface: Some(Surface::Plane(Plane {
-            point: fr.ring0[0],
-            normal: neg(fr.m),
-        })),
-        outer_loop: loop_start,
-        inner_loops: Vec::new(),
-        shell,
-    }));
-    let (ca, sa) = (snap_trig(angle.cos()), snap_trig(angle.sin()));
-    arena.faces.push(Some(Face {
-        surface: Some(Surface::Plane(Plane {
-            point: fr.rotate(0, angle),
-            normal: UnitVector3 {
-                x: ca * fr.m.x - sa * fr.w.x,
-                y: ca * fr.m.y - sa * fr.w.y,
-                z: ca * fr.m.z - sa * fr.w.z,
-            },
-        })),
-        outer_loop: loop_end,
-        inner_loops: Vec::new(),
-        shell,
-    }));
+    if caps.is_some() {
+        // A hole: each copy of the loop is a RING of its cap. A hole's
+        // working order is the reverse of an outer loop's, so the copies
+        // wind against their caps' outer loops, as rings must.
+        arena.face_mut(f_start)?.inner_loops.push(loop_start);
+        arena.face_mut(f_end)?.inner_loops.push(loop_end);
+    } else {
+        // Start cap: outward normal −m̂ (opposes the sweep velocity); end
+        // cap: +m̂ rotated by the sweep angle = cos α·m̂ − sin α·ŵ.
+        arena.faces.push(Some(Face {
+            surface: Some(Surface::Plane(Plane {
+                point: fr.ring0[0],
+                normal: neg(fr.m),
+            })),
+            outer_loop: loop_start,
+            inner_loops: Vec::new(),
+            shell,
+        }));
+        let (ca, sa) = (snap_trig(angle.cos()), snap_trig(angle.sin()));
+        arena.faces.push(Some(Face {
+            surface: Some(Surface::Plane(Plane {
+                point: fr.rotate(0, angle),
+                normal: UnitVector3 {
+                    x: ca * fr.m.x - sa * fr.w.x,
+                    y: ca * fr.m.y - sa * fr.w.y,
+                    z: ca * fr.m.z - sa * fr.w.z,
+                },
+            })),
+            outer_loop: loop_end,
+            inner_loops: Vec::new(),
+            shell,
+        }));
+    }
     let mut walls = Vec::with_capacity(k);
     for (i, cls) in fr.edges.iter().enumerate() {
         let surface = match *cls {
@@ -598,8 +852,27 @@ fn build_partial_revolve(
         walls.push(f_wall(i));
     }
 
-    let mut shell_faces = vec![f_start, f_end];
-    shell_faces.extend(walls.iter().copied());
+    Ok(PartialBand {
+        start: f_start,
+        end: f_end,
+        walls,
+    })
+}
+
+/// Partial-angle branch: caps + one wall per profile edge, sweep arcs
+/// between the θ=0 and θ=α vertex rings. Topology (k = edge count):
+/// V = 2k, E = 3k (k cap segments ×2 + k arcs), F = k + 2, χ = 2.
+fn build_partial_revolve(
+    arena: &mut BrepArena,
+    fr: &RevolveFrame,
+    angle: f64,
+) -> Result<RevolveResult, KernelV2Error> {
+    let shell = ShellId(arena.shells.len() as u32);
+    let solid = SolidId(arena.solids.len() as u32);
+    let band = emit_partial_band(arena, fr, angle, shell, None)?;
+
+    let mut shell_faces = vec![band.start, band.end];
+    shell_faces.extend(band.walls.iter().copied());
     arena.shells.push(Some(Shell {
         solid,
         faces: shell_faces,
@@ -611,9 +884,9 @@ fn build_partial_revolve(
     Ok(RevolveResult {
         solid,
         shell,
-        start_cap: Some(f_start),
-        end_cap: Some(f_end),
-        walls,
+        start_cap: Some(band.start),
+        end_cap: Some(band.end),
+        walls: band.walls,
     })
 }
 
@@ -621,6 +894,38 @@ mod closed;
 mod on_axis;
 pub(crate) use closed::*;
 pub(crate) use on_axis::*;
+
+/// The faces one loop's full turn leaves in the arena
+/// ([`emit_full_revolve_shell`]).
+struct FullShell {
+    /// Every face, one per loop edge, in working order.
+    faces: Vec<FaceId>,
+    /// The first annulus facing `−â`, if the loop has one.
+    start_cap: Option<FaceId>,
+    /// The first annulus facing `+â`, if the loop has one.
+    end_cap: Option<FaceId>,
+    /// Every face that is not one of the two caps.
+    walls: Vec<FaceId>,
+}
+
+/// A full turn builds every vertex pairing of wall (Parallel cylinder /
+/// Oblique cone) and annulus (Perpendicular) edges EXCEPT two consecutive
+/// annuli — a subdivided radial edge through a collinear vertex, whose two
+/// faces would be coplanar neighbours. Checked before any mutation, for the
+/// outer loop and for every hole.
+fn full_turn_wall_sequence(fr: &RevolveFrame) -> Result<(), KernelV2Error> {
+    let k = fr.ring0.len();
+    let is_wall =
+        |c: EdgeClass| matches!(c, EdgeClass::Parallel { .. } | EdgeClass::Oblique { .. });
+    for i in 0..k {
+        if !is_wall(fr.edges[i]) && !is_wall(fr.edges[(i + 1) % k]) {
+            return Err(KernelV2Error::NotImplemented(
+                "PR-KV6a full-turn revolve with consecutive annular (axis-perpendicular) edges",
+            ));
+        }
+    }
+    Ok(())
+}
 
 /// Full-turn branch: the washer. Perpendicular profile edges become
 /// seamless annuli (outer circle loop + circle ring); parallel edges
@@ -641,26 +946,25 @@ pub(crate) use on_axis::*;
 /// annulus). Two consecutive ANNULI (a subdivided radial edge through a
 /// collinear vertex — coplanar adjacent faces) stay typed
 /// [`KernelV2Error::NotImplemented`].
-fn build_full_revolve(
+///
+/// One loop sweeps one CLOSED surface of genus 1: the outer loop the solid's
+/// peripheral shell, a hole loop a void shell inside it, whose faces look
+/// into the void because the hole's working order keeps the material on the
+/// left ([`RevolveFrame`]). The caller owns the `Shell` record; `shell` is
+/// the id it will have.
+///
+/// Caller guarantees [`full_turn_wall_sequence`] passed.
+fn emit_full_revolve_shell(
     arena: &mut BrepArena,
     fr: &RevolveFrame,
-) -> Result<RevolveResult, KernelV2Error> {
+    shell: ShellId,
+) -> Result<FullShell, KernelV2Error> {
     let k = fr.ring0.len();
     let neg = |u: UnitVector3| UnitVector3 {
         x: -u.x,
         y: -u.y,
         z: -u.z,
     };
-    let is_wall =
-        |c: EdgeClass| matches!(c, EdgeClass::Parallel { .. } | EdgeClass::Oblique { .. });
-    for i in 0..k {
-        if !is_wall(fr.edges[i]) && !is_wall(fr.edges[(i + 1) % k]) {
-            return Err(KernelV2Error::NotImplemented(
-                "PR-KV6a full-turn revolve with consecutive annular (axis-perpendicular) edges",
-            ));
-        }
-    }
-
     // ---- vertices: the θ=0 ring only (every rim circle is anchored there) --
     let vb = arena.vertices.len() as u32;
     for p in &fr.ring0 {
@@ -684,8 +988,6 @@ fn build_full_revolve(
 
     let lb = arena.loops.len() as u32;
     let fb = arena.faces.len() as u32;
-    let shell = ShellId(arena.shells.len() as u32);
-    let solid = SolidId(arena.solids.len() as u32);
 
     // Loop/face layout: one outer loop per edge face; annuli get one ring
     // loop each (allocated after the k outer loops).
@@ -714,13 +1016,14 @@ fn build_full_revolve(
             next_ring += 1;
         }
     }
-    let ring_loop_of = |edge: usize, ring_loops: &[(usize, LoopId)]| -> LoopId {
-        ring_loops
-            .iter()
-            .find(|(e, _)| *e == edge)
-            .map(|(_, l)| *l)
-            .expect("perpendicular edge has a ring loop")
-    };
+    let ring_loop_of =
+        |edge: usize, ring_loops: &[(usize, LoopId)]| -> Result<LoopId, KernelV2Error> {
+            ring_loops
+                .iter()
+                .find(|(e, _)| *e == edge)
+                .map(|(_, l)| *l)
+                .ok_or(KernelV2Error::InvalidId { kind: "loop" })
+        };
 
     // ---- emit half-edges (4 dense slots per edge; perpendicular edges use
     //      slots 0/2 and leave 1/3 as dead `None` slots so the id arithmetic
@@ -787,7 +1090,7 @@ fn build_full_revolve(
                 // the same vertex.
                 let normal = if outward_plus_axis { fr.a } else { neg(fr.a) };
                 let vo = if fr.s[i] >= fr.s[j] { i } else { j };
-                let ring_l = ring_loop_of(i, &ring_loops);
+                let ring_l = ring_loop_of(i, &ring_loops)?;
                 for (slot, vi) in [(0u32, i), (2u32, j)] {
                     let is_outer = vi == vo;
                     let nu = if is_outer { normal } else { neg(normal) };
@@ -899,9 +1202,27 @@ fn build_full_revolve(
             EdgeClass::Parallel { .. } | EdgeClass::Oblique { .. } => walls.push(face_of(i)),
         }
     }
+    Ok(FullShell {
+        faces: (0..k).map(face_of).collect(),
+        start_cap,
+        end_cap,
+        walls,
+    })
+}
+
+/// Full-turn branch for a hole-free profile: the one shell of
+/// [`emit_full_revolve_shell`], genus 1.
+fn build_full_revolve(
+    arena: &mut BrepArena,
+    fr: &RevolveFrame,
+) -> Result<RevolveResult, KernelV2Error> {
+    full_turn_wall_sequence(fr)?;
+    let shell = ShellId(arena.shells.len() as u32);
+    let solid = SolidId(arena.solids.len() as u32);
+    let emitted = emit_full_revolve_shell(arena, fr, shell)?;
     arena.shells.push(Some(Shell {
         solid,
-        faces: (0..k).map(face_of).collect(),
+        faces: emitted.faces,
         genus: 1,
     }));
     arena.solids.push(Some(Solid::constructed(vec![shell])));
@@ -910,8 +1231,8 @@ fn build_full_revolve(
     Ok(RevolveResult {
         solid,
         shell,
-        start_cap,
-        end_cap,
-        walls,
+        start_cap: emitted.start_cap,
+        end_cap: emitted.end_cap,
+        walls: emitted.walls,
     })
 }

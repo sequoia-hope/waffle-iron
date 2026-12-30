@@ -176,10 +176,13 @@ pub enum KernelV2Error {
     /// surface vocabulary (roadmap KV6d).
     RevolveCircleProfileUnsupported,
 
-    /// Revolving a holed polygon needs nested lateral shells per hole —
-    /// deferred beyond KV6a (the assay corpus has no holed revolve
-    /// profiles).
-    RevolveProfileHolesUnsupported,
+    /// Hole loop `hole` of the profile touches or crosses the revolve axis
+    /// (a vertex within `construct::REVOLVE_MIN_AXIS_CLEARANCE_REL` of it, or
+    /// beyond it). A hole lies strictly inside the outer loop, so this is a
+    /// hole within rounding of an outer loop that itself reaches the axis:
+    /// swept, its wall would pinch on the axis. INVALID INPUT, like
+    /// [`Self::RevolveAxisIntersectsProfile`] — never `NotSupported`.
+    RevolveAxisIntersectsHole { hole: usize },
 
     // ----- constructor argument validation (pipe, spec b2_pipe_sweep) -----
     /// `PipePath::new` was given no segments.

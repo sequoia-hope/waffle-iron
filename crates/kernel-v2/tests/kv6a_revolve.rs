@@ -11,8 +11,8 @@
 //! defaults to it. Since KV6c (cones), KV6a-tilted (§8 below,
 //! non-alternating full-turn profiles), and KV6d closed torus
 //! (`tests/kv6d_closed_torus.rs`) the remaining typed walls are: ON-AXIS
-//! full-turn circle profiles (sphere — KV6d increment 2), holed profiles,
-//! consecutive annular edges, and axis touching or crossing the profile
+//! full-turn circle profiles (sphere — KV6d increment 2), consecutive
+//! annular edges, and axis touching or crossing the profile
 //! (an ERROR, not NotSupported — F0073/F0074 pin `expect_rebuild_error`).
 //!
 //! ## Output vocabulary
@@ -579,15 +579,14 @@ fn partial_oblique_edge_builds_cone_patch() {
 }
 
 #[test]
-fn circle_profiles_and_holes_rejected_typed() {
-    let mut arena = BrepArena::new();
-
+fn circle_and_holed_profiles_are_not_walls() {
     // FULL-turn circle profiles build the CLOSED torus (off-axis, spec
     // `kv6d_closed_torus_revolve.md`) or the CLOSED sphere (on-axis, spec
     // `kv6d_sphere_revolve.md`, `tests/kv6d_sphere_revolve.rs`) since
     // KV6d — no circle-profile full-turn wall remains.
 
-    // Holed polygon.
+    // A holed polygon: the hole sweeps a tunnel between the caps
+    // (`tests/revolve_holed_profile.rs` holds the full contract).
     let holed = Profile::new(
         Point3::new(0.0, 0.0, 0.0),
         Vector3::new(1.0, 0.0, 0.0),
@@ -606,10 +605,13 @@ fn circle_profiles_and_holes_rejected_typed() {
         ]],
     )
     .expect("holed profile");
-    let err = revolve(&mut arena, &holed, AXIS_O, AXIS_D, PI).expect_err("holed profile");
-    assert_eq!(err, KernelV2Error::RevolveProfileHolesUnsupported);
-
-    assert_eq!(arena, BrepArena::new(), "arena untouched");
+    let mut arena = BrepArena::new();
+    let r = revolve(&mut arena, &holed, AXIS_O, AXIS_D, PI).expect("holed profile revolves");
+    let report = validate_solid(&arena, r.solid).expect("holed revolve validates");
+    assert_eq!((report.shells, report.genus, report.rings), (1, 1, 2));
+    // Pappus: π·(1.5·3 − 1.5·0.5) = 3.75π.
+    let v = geom::signed_volume(&arena, r.solid).expect("signed volume");
+    assert_rel_eq(v, 3.75 * PI, 1e-12, "holed half-turn volume");
 }
 
 // =========================================================================

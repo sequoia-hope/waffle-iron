@@ -60,14 +60,16 @@ They are ROADMAP ITEMS, not bugs:
   its corpus customer; it fails first as kernel-v2
   `TessellationFailed { FaceId(9), "outer loop has fewer than 3 vertices" }`
   (a cap segment face).
-- **Holed revolve profiles** and **arc/spline profiles without a chord
-  polygon** — typed `NotSupported` at profile staging (no corpus case).
+- **Arc/spline profiles without a chord polygon** — typed `NotSupported` at
+  profile staging (no corpus case).
 - **Fillet / chamfer / shell** — deferred indefinitely (see below).
 
 Everything else is supported: STEP export (`kernel_v2::step_export`, analytic
 AP214, multi-body and placed assemblies), revolve (cones, tori, spheres,
-on-axis lathe shapes, the apex cone as a boolean operand), cylinder×cylinder
-and other degree-4 SSI, gear/arc profiles. What remains for those families is
+on-axis lathe shapes, holed profiles — a tunnel on a partial turn, a void
+shell on a full one — and the apex cone as a boolean operand),
+cylinder×cylinder and other degree-4 SSI, gear/arc profiles. What remains for
+those families is
 the loud ERROR tail (typed yang Stage-3/4/5 STOPs on specific geometry —
 `docs/yang_tail_triage.md`), which is kernel capability work, not a
 `NotSupported` marker. A stale `#[ignore = "…"]` or `test.skip` quarantine

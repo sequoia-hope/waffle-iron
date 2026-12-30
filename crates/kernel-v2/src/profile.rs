@@ -449,6 +449,33 @@ impl Profile {
         })
     }
 
+    /// This profile's outer boundary alone: the same frame and outer loop,
+    /// every hole dropped. Needs no re-validation — each check a `Profile`
+    /// passed (finite, simple, loops apart, holes inside) still holds of the
+    /// outer loop on its own.
+    pub(crate) fn without_holes(&self) -> Profile {
+        let region = match &self.region {
+            ProfileRegion::Polygon { outer, .. } => ProfileRegion::Polygon {
+                outer: outer.clone(),
+                holes: Vec::new(),
+            },
+            ProfileRegion::Circle { center, radius } => ProfileRegion::Circle {
+                center: *center,
+                radius: *radius,
+            },
+            ProfileRegion::ArcPolygon { outer, .. } => ProfileRegion::ArcPolygon {
+                outer: outer.clone(),
+                holes: Vec::new(),
+            },
+        };
+        Profile {
+            origin: self.origin,
+            u: self.u,
+            v: self.v,
+            region,
+        }
+    }
+
     /// Plane origin.
     pub fn origin(&self) -> Point3 {
         self.origin
