@@ -47,6 +47,8 @@ pub mod runner;
 pub mod scoring;
 /// The twelve `smoke_*` scenarios of `tests/assay_kv2.rs`, as builders.
 pub mod smoke_scenarios;
+/// Kernel 1.0 gate 1.4 — the sampled curves of a STEP export, measured and refined.
+pub mod step_refine;
 pub mod strategies;
 pub mod strategies_v2;
 /// Independent topology oracle — genus of the composed operand solids.
