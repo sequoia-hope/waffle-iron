@@ -212,10 +212,12 @@ pub struct VertexDistance {
 /// sidecar's `--evidence`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct VertexDistances {
-    /// The kernel's vertices against OCCT's result. The kernel's vertices
-    /// are exact points of its result — the sample points of a sampled
-    /// intersection curve included, since OCCT reads each chord as an edge —
-    /// so this reads at the precision of the geometry.
+    /// The vertices of the kernel's result as read against OCCT's result.
+    /// The kernel's own vertices are exact points of its result (the sample
+    /// points of a sampled intersection curve included), so this reads at
+    /// the precision of the geometry — except where the STEP reader split a
+    /// face at its surface's seam: the vertex it adds where the seam meets a
+    /// sampled curve lies on a chord.
     pub ours_to_result: VertexDistance,
     /// OCCT's vertices against the kernel's result as read. A polyline edge
     /// trims its faces along chords, so on a sampled curve this reads the

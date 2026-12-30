@@ -70,7 +70,10 @@
 //!   geometry, whether the kernel's corners and curves lie on OCCT's
 //!   result. "OCCT → kernel" is limited by the chords of a sampled curve; a
 //!   distance far beyond their sagitta is a place where OCCT's result has
-//!   boundary and the kernel's has none.
+//!   boundary and the kernel's has none. One reading artefact: where the
+//!   STEP reader splits a face of the kernel's at its surface's seam (the
+//!   row then notes more faces read than exported), the vertex it adds
+//!   lies on a chord, and "kernel → OCCT" reads that sagitta as well.
 //! - **The operands' overlap** ([`OverlapEvidence`]): V(A ∩ B) estimated on
 //!   a lattice by OCCT's point classifier — no boolean involved — beside
 //!   the overlap each result implies ([`implied_overlap`]). A third
@@ -1024,19 +1027,41 @@ impl Coverage {
     }
 }
 
+/// What one deciding finding compares, in a few words: the per-type area
+/// findings fold into one, an export finding names its shape.
+fn finding_subject(f: &Finding) -> String {
+    let head = f.text.split(':').next().unwrap_or(&f.text).trim();
+    match f.kind {
+        FindingKind::OperandExport | FindingKind::ResultExport => {
+            let shape = head.trim_end_matches(" volume").trim_end_matches(" area");
+            format!("export of {shape}")
+        }
+        FindingKind::Disagreement if head.starts_with("result ") => {
+            if head.contains("volume") {
+                "volume".to_string()
+            } else if head.starts_with("result area") {
+                "area".to_string()
+            } else {
+                "area per surface type".to_string()
+            }
+        }
+        _ => head.to_string(),
+    }
+}
+
 /// What differs on the rows that are not `AGREE`: each row's findings that
-/// decide a verdict, reduced to what they compare (the text before the
-/// first `:`), and how many rows show exactly that set. A row whose only
-/// differences are a volume and an area reads differently from one whose
-/// body count differs; this is the table that tells them apart.
+/// decide a verdict, reduced to what they compare, and how many rows show
+/// exactly that set. A row whose only differences are a volume and an area
+/// reads differently from one whose body count differs; this is the table
+/// that tells them apart.
 pub fn finding_signatures(rows: &[ParityRow]) -> Vec<(String, usize)> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for r in rows.iter().filter(|r| r.verdict != Verdict::Agree) {
-        let mut what: Vec<&str> = r
+        let mut what: Vec<String> = r
             .findings
             .iter()
             .filter(|f| f.kind != FindingKind::Note)
-            .map(|f| f.text.split(':').next().unwrap_or(&f.text).trim())
+            .map(finding_subject)
             .collect();
         what.sort_unstable();
         what.dedup();
@@ -1544,12 +1569,29 @@ mod tests {
             res.solids = solids;
             r
         };
-        let rows = vec![row(report()), row(off(1)), row(off(1)), row(off(2))];
+        // A result whose planes OCCT measures larger, and an operand OCCT
+        // reads with another volume.
+        let mut areas = report();
+        let res = areas.result.as_mut().unwrap();
+        res.area = Some(CUBE_AREA * 1.01);
+        res.area_by_type.as_mut().unwrap().plane = CUBE_AREA * 1.01;
+        let mut operand = report();
+        operand.a.measures.as_mut().unwrap().volume = Some(CUBE * 1.01);
+        let rows = vec![
+            row(report()),
+            row(off(1)),
+            row(off(1)),
+            row(off(2)),
+            row(areas),
+            row(operand),
+        ];
         assert_eq!(
             finding_signatures(&rows),
             vec![
-                ("DISAGREE: result volume".to_string(), 2),
-                ("DISAGREE: bodies; result volume".to_string(), 1),
+                ("DISAGREE: volume".to_string(), 2),
+                ("DISAGREE: area; area per surface type".to_string(), 1),
+                ("DISAGREE: bodies; volume".to_string(), 1),
+                ("EXPORT_MISMATCH: export of operand A".to_string(), 1),
             ]
         );
     }

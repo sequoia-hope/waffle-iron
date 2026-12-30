@@ -811,6 +811,9 @@ ASSAY_CASE=F0031 cargo test --release -p test-harness --test assay_occt_parity s
 # after a sidecar change: run the evidence again on an existing report's rows
 # that are not AGREE (no kernel replay, no verdict changes), print the summary
 cargo test --release -p test-harness --test assay_occt_parity evidence -- --ignored --exact --nocapture
+
+# print an existing report's summary again (no OCCT, no kernel)
+cargo test --release -p test-harness --test assay_occt_parity summary -- --ignored --exact --nocapture
 ```
 
 Knobs: `OCCT_PARITY_SUITES` (comma list of `pair-matrix`, `corpus`, `seeds`;
@@ -886,7 +889,10 @@ Reading a result:
     `kernel → OCCT` at 1e-10 m says the kernel's corners and curves lie on
     OCCT's result. `OCCT → kernel as read` is limited by the chords of a
     sampled curve (their sagitta); a distance far beyond that is a place
-    where OCCT's result has boundary and the kernel's has none.
+    where OCCT's result has boundary and the kernel's has none. Where the
+    STEP reader split a face of the kernel's at a seam (the row says
+    `faces per type exported … vs read …`) it added a vertex on a chord, and
+    `kernel → OCCT` reads the sagitta too.
   - *V(A ∩ B) three ways* — estimated by OCCT's point classifier on a
     20³-point lattice over the operands (no boolean involved), and as each
     result implies it (`V(A ∪ B) = V(A) + V(B) − V(A ∩ B)`,

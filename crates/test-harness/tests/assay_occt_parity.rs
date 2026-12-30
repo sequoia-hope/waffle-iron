@@ -39,7 +39,8 @@
 //!   `assay_pair_matrix` and `assay_kv2`.
 //!
 //! `evidence` runs the evidence again on the rows of an existing report
-//! that are not AGREE (no kernel replay).
+//! that are not AGREE (no kernel replay); `summary` prints an existing
+//! report's summary.
 //!
 //! Without the sidecar binary every test prints a `SKIP` line and passes.
 
@@ -568,6 +569,20 @@ fn evidence() {
         report.totals.open(),
         path.display()
     );
+}
+
+/// Print the summary of an existing report again (no OCCT, no kernel).
+#[test]
+#[ignore = "kernel 1.0 gate 1.4 measurement — needs an existing report"]
+fn summary() {
+    let path = report_path();
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
+    let report: ParityReport =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path:?} is not a report: {e}"));
+    for s in &report.suites {
+        println!("OCCT_PARITY suite {}: {}", s.name, s.counts.line());
+    }
+    print_summary(&report.rows, &report.occt_version);
 }
 
 // ── The full run ────────────────────────────────────────────────────────────

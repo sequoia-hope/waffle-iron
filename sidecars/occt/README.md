@@ -85,9 +85,13 @@ results differ. Neither is a verdict.
   the distance of an interior point reads 0). The kernel's vertices are
   exact points of its result — the sample points of a sampled intersection
   curve included, because the STEP reader makes one edge of each chord — so
-  `ours_to_result` reads at the precision of the geometry. `result_to_ours`
-  is limited by the export: a polyline edge trims its faces along chords, so
-  an OCCT vertex on the true curve can lie a chord's sagitta outside them.
+  `ours_to_result` reads at the precision of the geometry. Two limits, both
+  of the reading: `result_to_ours` sees the export's chords (a polyline edge
+  trims its faces along them, so an OCCT vertex on the true curve can lie a
+  chord's sagitta outside), and where the STEP reader splits a face of the
+  kernel's at its surface's seam it adds a vertex where the seam meets a
+  chord — `ours_to_result` then reads that sagitta too (the shape as read
+  then has more faces than were exported).
 - `overlap_lattice` — the volume the operands share, estimated without a
   boolean: a lattice of `per_axis`³ cell-centre points over the intersection
   of the operands' bounding boxes, each classified against both operands by
