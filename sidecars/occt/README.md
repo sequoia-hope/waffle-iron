@@ -105,6 +105,46 @@ results differ. Neither is a verdict.
   boolean. Its resolution is one cell (`OCCT_BOOLEAN_LATTICE`, default 20
   per axis): it settles a gross difference, not a fine one.
 
+## Adjudication tools
+
+`adjudication/` holds the scripts behind the verdicts of
+`docs/occt_parity_adjudication.md`: each asks OCCT, as a black box, a
+question the parity run does not ask, on the three STEP files of one boolean
+step (`target/occt-parity/work/<case>/step<NNN>_{a,b,ours}.step`).
+
+```
+sidecars/occt/adjudication/run.sh <script.tcl> <union|cut|intersect> <a.step> <b.step> <ours.step>
+```
+
+`run.sh` runs a Draw script inside the sidecar's host; a script reads its
+knobs from `ADJ_*` variables and names them in its header.
+
+| script | question |
+|---|---|
+| `rays.tcl` | (sourced by the next three) is a point inside a shape — by ray parity on OCCT's point-to-face distance, three rays, no point classifier |
+| `ray_parity.tcl` | given points: their class in A, B, the kernel's result as read and OCCT's result, and which result agrees with what the operands make of each |
+| `ray_sample.tcl` | the same over random points of the operands' box |
+| `difference_probe.tcl` | the same in balls around the vertices of one result that lie far from the other's boundary — where the two results differ |
+| `skeleton.tcl` | do the two results have the same edges; each result's volume and area by OCCT's two integrators |
+| `faces.tcl` | every face of both results: area, edge count, surface |
+| `plane_area.tcl` | each plane face's area from its boundary alone, beside OCCT's surface integrator |
+| `tolerance_band.tcl` | the area OCCT's own tolerances leave undetermined, per surface type, beside the difference of the two results |
+| `membership.tcl` | OCCT's other two booleans of the same operands, and random points by OCCT's point classifier |
+
+Three Python scripts read the STEP files themselves and involve no OCCT:
+`revolve_cylinder_overlap.py` (the overlap of a revolved solid and a
+cylinder, by arithmetic on the operands), `cylinder_minus_box.py` (the
+volume of a cylinder less a box, by quadrature) and `void_shells.py` (is
+each void of a `BREP_WITH_VOIDS` inside its outer shell). `stepk.py` is
+their reader.
+
+Why ray parity. OCCT's point classifier (`bclassify`) is wrong on some
+shapes as read: on corpus case `P0050`, boolean step 1, it reports operand A
+as containing a column of points that runs out of A's bounding box. A point
+count taken with it (`membership.tcl`, and the lattice of the parity run's
+evidence) is evidence only where it is consistent with the rest; the ray
+scripts do not use it.
+
 ## Why it goes through Draw
 
 `occt_boolean.cpp` does not call `BRepAlgoAPI_*` directly. On the machine it
