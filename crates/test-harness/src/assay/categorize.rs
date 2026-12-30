@@ -167,7 +167,19 @@ pub fn categorize_with_builder(
     waffle_json: &str,
     meta: &AssayMeta,
 ) -> (CaseOutcome, Option<ModelBuilder>) {
-    let mut builder = ModelBuilder::kernel_v2();
+    categorize_in(id, waffle_json, meta, ModelBuilder::kernel_v2())
+}
+
+/// [`categorize_with_builder`] on a caller-supplied (empty) builder, so the
+/// SAME replay that earns the verdict can run on an observing kernel
+/// ([`crate::recording_kernel::RecordingKernel`], the OCCT parity oracle's
+/// source of boolean operands) instead of being replayed a second time.
+pub fn categorize_in(
+    id: &str,
+    waffle_json: &str,
+    meta: &AssayMeta,
+    mut builder: ModelBuilder,
+) -> (CaseOutcome, Option<ModelBuilder>) {
     if let Err(e) = builder.load(waffle_json) {
         return (load_failed(id, &e.to_string()), None);
     }

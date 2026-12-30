@@ -83,6 +83,20 @@ impl ModelBuilder {
         }
     }
 
+    /// Create a new ModelBuilder on a caller-supplied kernel — a wrapper
+    /// around the production kernel such as
+    /// [`crate::recording_kernel::RecordingKernel`], which observes the calls
+    /// a document makes without changing them.
+    pub fn with_kernel(kernel: Box<dyn KernelBundle>) -> Self {
+        Self {
+            state: EngineState::new(),
+            kernel,
+            named_features: HashMap::new(),
+            history: Vec::new(),
+            auto_check: false,
+        }
+    }
+
     /// Enable auto-checking: after every operation, verify no engine errors.
     pub fn with_auto_check(mut self) -> Self {
         self.auto_check = true;

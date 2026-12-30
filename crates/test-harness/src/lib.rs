@@ -25,6 +25,7 @@ pub mod helpers;
 pub mod kv2_adapter;
 pub mod occt_sidecar;
 pub mod oracle;
+pub mod recording_kernel;
 pub mod report;
 pub mod sketch_corpus;
 pub mod sketch_rank;
