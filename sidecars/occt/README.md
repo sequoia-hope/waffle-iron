@@ -121,7 +121,8 @@ documented commands:
 | volume, area | `vprops` / `sprops` with an epsilon and `-full` | global properties (`BRepGProp`), adaptive integration |
 | counts | `nbshapes` | sub-shape counts |
 | surface of a face | `explode`, `mksurface`, `dump` | the face's underlying `Geom_Surface`: class and geometry |
-| faces merged per surface | `unifysamedom` | `ShapeUpgrade_UnifySameDomain` |
+| faces merged per surface | `unifysamedom`, on a copy | `ShapeUpgrade_UnifySameDomain` |
+| deep copy of a shape | `tcopy` | `BRepBuilderAPI_Copy` |
 | largest tolerance | `tolerance` | the shape's tolerances |
 | vertex to boundary distance | `distmini`, `dval` | `BRepExtrema_DistShapeShape` |
 | bounding box | `bounding` | `BRepBndLib` |
@@ -140,6 +141,15 @@ Consequences worth knowing:
   cases, so a changed report format fails them.
 - `DrawPlugin` is the four-line plugin map `pload` needs; the stock one
   ships in the `occt-draw` package, which is not required.
+- **The boolean's operands are touched by nothing but the boolean.**
+  `unifysamedom` leaves its input changed: a `bfuse` run on an operand it
+  has seen can come out different, and invalid (corpus case `R0050`,
+  boolean step 1: valid with it untouched, `BRepCheck_NotClosed` and a fifth
+  of the volume missing after). So each operand is read once, the boolean
+  takes it as read, and every measure and every piece of evidence is taken
+  on a deep copy (`tcopy`); `unifysamedom` gets a copy of its own.
+  `crates/test-harness/tests/fixtures/occt/` holds that step's operands and
+  a unit test pins the outcome.
 
 With the four `-dev` packages installed, the same contract (command line and
 JSON) can be met by a program that calls the modeling API directly; nothing

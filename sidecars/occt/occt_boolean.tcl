@@ -28,7 +28,11 @@
 #                 and its geometry (origin, axis, radii)
 #   unifysamedom  ShapeUpgrade_UnifySameDomain — merges faces that lie on one
 #                 surface, so the face census does not depend on where a
-#                 kernel happens to split a surface into faces
+#                 kernel happens to split a surface into faces. It changes
+#                 its input, so it only ever sees a deep copy
+#   tcopy         a deep copy of a shape (BRepBuilderAPI_Copy). The boolean
+#                 runs on the operands as read; every measure of an operand
+#                 is taken on a copy
 #   tolerance     the largest tolerance on the shape
 #   distmini + dval   minimum distance between a vertex and a shell
 #                 (BRepExtrema_DistShapeShape)
@@ -316,10 +320,13 @@ proc measure {name} {
     dict for {k n} $others { lappend parts "[jstr $k]:$n" }
     lappend fields "\"other_surface_classes\":{[join $parts ,]}"
 
-    # Faces merged per underlying surface.
+    # Faces merged per underlying surface — on a deep copy: `unifysamedom`
+    # leaves its input changed (a boolean run on a shape it has seen can come
+    # out different, and invalid), and nothing else here may see that.
     set unified null
     set umsg ""
-    if {[catch {g unifysamedom occt_unified $name} umsg] == 0
+    if {[catch {g tcopy $name occt_unify_in}] == 0
+        && [catch {g unifysamedom occt_unified occt_unify_in} umsg] == 0
         && ![catch {g nbshapes occt_unified} unb] && $unb ne ""} {
         lassign [face_census occt_unified 0] ucounts _ _ _ _
         set unified [census_json $ucounts]
@@ -441,14 +448,30 @@ proc shape_or_read_error {file name} {
     return "{\"read_ok\":true,\"read_message\":\"\",\"measures\":[measure $name]}"
 }
 
+# An operand: read into `name`, which only the boolean ever touches, and
+# measured on a deep copy `${name}_m`. Measuring must not be able to change
+# what the boolean is given, and the boolean (which may raise its inputs'
+# tolerances) must not be able to change what the evidence reads.
+proc operand_or_read_error {file name} {
+    lassign [read_step $file $name] ok msg
+    if {$ok && [catch {g tcopy $name ${name}_m} cmsg]} {
+        set ok 0
+        set msg "tcopy failed: $cmsg"
+    }
+    if {!$ok} {
+        return "{\"read_ok\":false,\"read_message\":[jstr [string range [string trim $msg] 0 400]],\"measures\":null}"
+    }
+    return "{\"read_ok\":true,\"read_message\":\"\",\"measures\":[measure ${name}_m]}"
+}
+
 set op $::env(OCCT_BOOLEAN_OP)
 set out [open "/dev/fd/$::env(OCCT_BOOLEAN_OUT_FD)" w]
 
 set version ""
 if {![catch {g dversion} dv]} { regexp {Open CASCADE Technology (\S+)} $dv -> version }
 
-set ja [shape_or_read_error $::env(OCCT_BOOLEAN_A) occt_a]
-set jb [shape_or_read_error $::env(OCCT_BOOLEAN_B) occt_b]
+set ja [operand_or_read_error $::env(OCCT_BOOLEAN_A) occt_a]
+set jb [operand_or_read_error $::env(OCCT_BOOLEAN_B) occt_b]
 
 # The boolean. Draw's commands return their report as text and leave the
 # result variable unset when the algorithm failed; an alert is a line that
@@ -491,7 +514,7 @@ if {[info exists ::env(OCCT_BOOLEAN_EVIDENCE)]} {
     if {$attempted} {
         set per_axis 20
         if {[info exists ::env(OCCT_BOOLEAN_LATTICE)]} { set per_axis $::env(OCCT_BOOLEAN_LATTICE) }
-        set jlat [overlap_lattice occt_a occt_b $per_axis]
+        set jlat [overlap_lattice occt_a_m occt_b_m $per_axis]
     }
 }
 

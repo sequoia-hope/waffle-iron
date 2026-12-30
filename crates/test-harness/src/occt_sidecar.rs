@@ -580,6 +580,47 @@ mod tests {
         }
     }
 
+    /// The boolean takes its operands as read. `unifysamedom`, which the
+    /// census runs, leaves its input changed: run on the operand itself, it
+    /// made OCCT's union of these two solids (corpus case R0050, boolean
+    /// step 1 — ten faces with two torus faces, and a three-face torus
+    /// segment) come out `BRepCheck_NotClosed` with a fifth of its volume
+    /// missing. A bare `bfuse` of the two files gives one valid solid of
+    /// 1438.127044 m³, and that is what the sidecar must report: every
+    /// measure is taken on a deep copy.
+    #[test]
+    fn measuring_the_operands_does_not_change_the_boolean() {
+        let Some(bin) = occt_boolean_bin() else {
+            return;
+        };
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/occt");
+        let r = run_occt_boolean(
+            &bin,
+            OcctOp::Union,
+            &dir.join("r0050_step1_a.step"),
+            &dir.join("r0050_step1_b.step"),
+            None,
+            false,
+            Duration::from_secs(300),
+        )
+        .expect("the sidecar runs");
+        // The measures that used to disturb the boolean are still taken.
+        for shape in [&r.a, &r.b] {
+            let m = shape.measures.as_ref().expect("operand measured");
+            assert!(shape.read_ok && m.valid, "{}", m.check);
+            assert!(m.unified_faces_by_type.is_some());
+        }
+        assert!(r.boolean.attempted && !r.boolean.has_errors);
+        let m = r.result.expect("result");
+        assert!(m.valid, "{}", m.check);
+        assert_eq!(m.solids, 1);
+        let volume = m.volume.expect("volume");
+        assert!(
+            rel(volume, 1_438.127_044_409_882_8) < 1e-9,
+            "union volume {volume}"
+        );
+    }
+
     /// The first cube handed in as "the kernel's result" of the union: its
     /// corner at (10, 10, 10) mm is the second cube's centre, 5 mm inside the
     /// union; the union's far corner (15, 15, 15) is 5·√3 mm from the cube.
