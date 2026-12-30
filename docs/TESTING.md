@@ -772,6 +772,131 @@ Reading a result:
 - The six B-spline pairs are not buildable (no B-spline face source), as in
   the pair matrix.
 
+## Running the OCCT parity oracle (kernel 1.0 gate 1.4, an independent kernel)
+
+`crates/test-harness/tests/assay_occt_parity.rs` runs every boolean a
+CORRECT case asks the kernel for through OpenCASCADE as well, and compares
+the two results. OCCT is a black box, under the Cherchi sidecar's policy: a
+dev-only oracle whose source we do not read.
+
+Build the sidecar once (system OCCT 7.9 runtime and `libocct-draw-dev`; no
+network), and again after editing `sidecars/occt/occt_boolean.tcl`:
+
+```
+./scripts/build_occt_sidecar.sh          # → target/occt-sidecar/occt_boolean
+```
+
+`occt_boolean <union|cut|intersect> a.step b.step [--ours result.step]`
+prints one JSON object: for each operand as read, for OCCT's result and for
+the kernel's result as read — validity by OCCT's checker, volume, area,
+solid / shell / face counts, faces and area per surface type, and the
+boolean's own error status. `sidecars/occt/README.md` has the schema, and why
+the program is a host for OCCT's Draw commands rather than a direct caller
+of `BRepAlgoAPI`. The Rust wrapper is `test_harness::occt_sidecar`; without
+the binary its tests and the parity run print a `SKIP` line and pass
+(`OCCT_BOOLEAN_BIN` points at a binary elsewhere).
+
+```
+# the pair matrix, then the corpus
+ASSAY_JOBS=8 ASSAY_CASE_TIMEOUT_SECS=900 \
+  cargo test --release -p test-harness --test assay_occt_parity occt_parity -- --ignored --exact --nocapture
+
+# with a prospector seed as a third suite
+OCCT_PARITY_SEED_DIRS=target/prospect/seed-6 ASSAY_JOBS=8 ASSAY_CASE_TIMEOUT_SECS=900 \
+  cargo test --release -p test-harness --test assay_occt_parity occt_parity -- --ignored --exact --nocapture
+
+# one case: its category, then every boolean step with all its findings
+ASSAY_CASE=F0031 cargo test --release -p test-harness --test assay_occt_parity single_case -- --ignored --exact --nocapture
+
+# after a sidecar change: run the evidence again on an existing report's rows
+# that are not AGREE (no kernel replay, no verdict changes), print the summary
+cargo test --release -p test-harness --test assay_occt_parity evidence -- --ignored --exact --nocapture
+```
+
+Knobs: `OCCT_PARITY_SUITES` (comma list of `pair-matrix`, `corpus`, `seeds`;
+default all, and `seeds` is empty without `OCCT_PARITY_SEED_DIRS`),
+`OCCT_PARITY_DIR` (the corpus suite's directory), `OCCT_PARITY_OUT` (report
+path; set it for a partial run so the full report is not replaced),
+`OCCT_PARITY_KEEP=1` (keep the STEP files of AGREE rows),
+`OCCT_PARITY_OCCT_TIMEOUT_SECS` (wall limit of one OCCT run, default 600),
+`PAIR_MATRIX_SEEDS` (default 3).
+
+How a run goes. Each case is replayed once, in a CPU-budgeted subprocess as
+in the corpus run, on `test_harness::recording_kernel::RecordingKernel` — a
+`Kernel` that passes every call to kernel-v2 and, around each boolean,
+exports both operands and the result as STEP and takes the kernel's own
+measures of them. That one replay gives the case's category and its
+booleans; the suite's category line must read as the corpus score does. For
+every CORRECT case the parent then runs `occt_boolean` on each step and
+judges it (`assay::occt_parity::judge`).
+
+Output: `target/occt-parity/report.json` — one row per boolean step (case,
+step, feature, op, the kernel's measures, OCCT's, the differences, every
+finding, the verdict), the counts per suite, and the distribution of every
+relative difference taken. The summary lines start `OCCT_PARITY`; every row
+that is not AGREE is printed with its findings, and its STEP files stay
+under `target/occt-parity/work/<case>/step<NNN>_{a,b,ours}.step` to replay
+by hand. `./scripts/kernel_1_0_score.sh` reads the report.
+
+| verdict | meaning |
+|---|---|
+| `AGREE` | every comparison inside the band |
+| `DISAGREE` | the two results differ: body count, volume, area, area per surface type, or the distinct surfaces per type |
+| `OCCT_FAILED` | OCCT gave no usable result: an error alert, a result its own checker rejects, a timeout |
+| `EXPORT_MISMATCH` | OCCT read an operand (or, when nothing else is wrong, the kernel's result) as another shape than the kernel measures — a STEP export or reading finding, not a boolean one |
+| `KERNEL_ERROR` | the kernel's boolean failed inside a CORRECT case |
+
+The run does not fail on a row that is not AGREE: gate 1.4 asks that each
+be adjudicated in writing, and a disagreement is a finding to read.
+
+Reading a result:
+
+- **The band is 1e-6 relative** (`REL_BAND`), `|x − y| / max(|x|, |y|)`, on
+  every volume and area. The report prints the measured distribution of each
+  difference, analytic rows apart from rows that carry a sampled curve, so
+  the band can be set from data. It is not widened to make a row agree.
+- **Volume and area are the kernel's exact measure against OCCT's** where
+  the kernel has one. `solid_volume` and `solid_surface_area` integrate
+  exactly and refuse, typed, a face without a closed form (an oblique cone
+  section, a torus patch, a quadric-pair curve, an arc-bounded curved face).
+  Such a row carries the note `kernel has no exact …` and is judged by
+  OCCT's measure of the kernel's result as read against OCCT's measure of
+  its own result. The report counts those rows.
+- **A sampled curve limits what the reading can show.** `step_export`
+  writes the intersection curve of two quadrics as a polyline B-spline at
+  render chord density, so OCCT's reading of such a result differs from the
+  kernel's exact shape by the chord error. A `DISAGREE` whose row shows
+  `sampled curves a/b/result` with a non-zero count and no exact kernel
+  volume is first of all that; it stays a DISAGREE until read.
+- **Faces are not compared by count.** Two kernels split one surface into
+  different faces. What is judged is the number of distinct surfaces per
+  type (faces on one plane, or one cylinder, count once) and the area per
+  type, both taken by OCCT on both results. Raw face counts and OCCT's own
+  merged count are notes on the row.
+- **Start with "non-AGREE rows by what differs".** The table groups the
+  rows by the comparisons that failed. A row where only volumes and areas
+  differ, with a sampled curve, reads as above; a row with `bodies` or
+  `distinct surfaces per type` in its line is a different kind of finding.
+- **Every row that is not AGREE carries evidence** from a second OCCT run
+  (never part of the verdict; `evidence` runs it again on an existing
+  report):
+  - *Vertex distances* — the largest distance from a vertex of the kernel's
+    result to the boundary of OCCT's, and the reverse. The kernel's vertices
+    are exact points, the sample points of a sampled curve included, so
+    `kernel → OCCT` at 1e-10 m says the kernel's corners and curves lie on
+    OCCT's result. `OCCT → kernel as read` is limited by the chords of a
+    sampled curve (their sagitta); a distance far beyond that is a place
+    where OCCT's result has boundary and the kernel's has none.
+  - *V(A ∩ B) three ways* — estimated by OCCT's point classifier on a
+    20³-point lattice over the operands (no boolean involved), and as each
+    result implies it (`V(A ∪ B) = V(A) + V(B) − V(A ∩ B)`,
+    `V(A − B) = V(A) − V(A ∩ B)`). When two results differ by percents, the
+    lattice says which one the operands side with; it cannot settle a
+    difference smaller than a lattice cell.
+  - *The volume difference as a layer* — `|ΔV| / A`, a length to hold
+    against OCCT's tolerances and a chord's sagitta.
+- **Lengths.** `step_export` writes millimetres; the wrapper reports metres.
+
 ## Running the SI5 corpus gate (exact STEP ingestion over real CAD)
 
 `crates/test-harness/tests/si5_c7_corpus_gate.rs` (SI5 checkpoint C7,

@@ -141,8 +141,45 @@ else
 fi
 echo
 echo "Gate 1.4 — independent kernel (OCCT)"
-if [ -f target/occt-oracle/report.json ]; then
-  echo "   report at target/occt-oracle/report.json"
+# Rows that are not AGREE are each owed a written adjudication
+# (docs/kernel_1_0.md §1 gate 1.4); the report cannot know which have one, so
+# it counts them all as open.
+if [ -f target/occt-parity/report.json ]; then
+  python3 - target/occt-parity/report.json <<'PY'
+import json, sys
+
+r = json.load(open(sys.argv[1]))
+t = r["totals"]
+steps = sum(t.values())
+print(f"   OCCT parity (assay_occt_parity, commit {r['commit']}, OCCT {r['occt_version']}, "
+      f"band {r['band']:g} relative): {t['agree']} of {steps} boolean steps AGREE")
+print(f"   not AGREE, each to adjudicate: {t['disagree']} DISAGREE / {t['occt_failed']} OCCT_FAILED / "
+      f"{t['export_mismatch']} EXPORT_MISMATCH / {t['kernel_error']} KERNEL_ERROR "
+      f"(target: 0 unadjudicated, over the corpus and two seeds)")
+c = r["coverage"]
+print(f"   {c['disagree_rows_with_sampled_curves']} of the DISAGREE rows carry a sampled intersection curve "
+      f"({c['rows_with_sampled_curves']} rows do); the kernel has no exact volume of its own for "
+      f"{c['rows_without_kernel_result_volume']} results, no exact area for {c['rows_without_kernel_result_area']}")
+# A difference in what the result IS, not in how much of it there is.
+shape = ("bodies", "distinct surfaces per type", "the kernel's result is empty", "OCCT's result is empty")
+shape_rows = [row["case_id"] for row in r["rows"] if row["verdict"] == "DISAGREE"
+              and any(f["kind"] == "disagreement" and f["text"].startswith(shape) for f in row["findings"])]
+shape_cases = sorted(set(shape_rows))
+print(f"   DISAGREE rows that differ in body count or surface census: {len(shape_rows)}"
+      + (f" (cases: {', '.join(shape_cases[:20])}{' …' if len(shape_cases) > 20 else ''})" if shape_cases else ""))
+for s in r["suites"]:
+    c = s["counts"]
+    print(f"   suite {s['name']}: {s['correct_cases']} CORRECT of {s['cases']} cases "
+          f"({s['correct_cases_without_boolean']} without a boolean), "
+          f"{c['agree']} of {sum(c.values())} steps AGREE — {s['source']}")
+open_cases = sorted({row["case_id"] for row in r["rows"] if row["verdict"] != "AGREE"})
+if open_cases:
+    shown = ", ".join(open_cases[:40]) + (" …" if len(open_cases) > 40 else "")
+    print(f"   cases with a row to adjudicate ({len(open_cases)}): {shown}")
+PY
+elif [ -f crates/test-harness/tests/assay_occt_parity.rs ]; then
+  echo "   OCCT parity test: present (no target/occt-parity/report.json — build the sidecar with"
+  echo "   scripts/build_occt_sidecar.sh, then run assay_occt_parity; target: 0 unadjudicated disagreements)"
 else
   echo "   oracle not built (target: 0 unadjudicated disagreements)"
 fi
