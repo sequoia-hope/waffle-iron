@@ -310,11 +310,13 @@ fn face_signatures_carry_area_and_normal() {
     }
 }
 
-/// PR-KV5b flipped the circle-profile wall (circles now stage — see the
-/// KV5b tests below); spline- and arc-SEGMENT profiles remain loudly
-/// unsupported.
+/// A profile with no `vertex_ids` polygon. Spline segments are the typed
+/// wall (the exact edge is a B-spline, which this kernel does not
+/// represent); arc segments stage from their exact loop
+/// (`tests/profile_arcs_without_polygon.rs`), so a profile that names no
+/// loop at all is invalid input, not a capability wall.
 #[test]
-fn spline_and_arc_segment_profiles_are_loudly_unsupported() {
+fn spline_segment_profile_without_polygon_is_the_typed_wall() {
     let mut adapter = KernelV2Adapter::new();
     let base = ClosedProfile {
         entity_ids: vec![],
@@ -339,7 +341,10 @@ fn spline_and_arc_segment_profiles_are_loudly_unsupported() {
             &HashMap::new(),
         )
         .unwrap_err();
-    assert!(matches!(err, KernelError::NotSupported { .. }), "{err:?}");
+    assert!(
+        matches!(&err, KernelError::NotSupported { operation } if operation.contains("B-spline")),
+        "{err:?}"
+    );
 
     let mut arc = base.clone();
     arc.arc_segments = vec![waffle_types::ArcSegment {
@@ -358,7 +363,10 @@ fn spline_and_arc_segment_profiles_are_loudly_unsupported() {
             &HashMap::new(),
         )
         .unwrap_err();
-    assert!(matches!(err, KernelError::NotSupported { .. }), "{err:?}");
+    assert!(
+        matches!(&err, KernelError::Other { message } if message.contains("arc loop")),
+        "{err:?}"
+    );
 }
 
 #[test]

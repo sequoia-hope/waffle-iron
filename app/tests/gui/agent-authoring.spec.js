@@ -216,21 +216,21 @@ test.describe('Agent link authoring (Phase 1)', () => {
 		);
 		const op = ok(await relay.callTool('feature_get', { feature_id: d.feature_id })).operation;
 		expect(op.sketch.solved_profiles[0].arc_segments.length).toBeGreaterThan(0);
-		// The same sketch without the polygon: kernel-v2 walls an arc profile it cannot chord (typed NotSupported).
-		op.sketch.solved_profiles = op.sketch.solved_profiles.map((profile) => ({ ...profile, vertex_ids: [] }));
-		const bare = ok(await relay.callTool('feature_add', { operation: op }));
-
+		// Revolved, its arc would sweep a torus patch the revolve does not build: kernel-v2's typed NotSupported wall.
 		const before = await documentBytes(page);
 		await page.evaluate(() => window.__waffle.dismissAllToasts());
 		const wall = refused(
 			await relay.callTool('feature_add', {
-				operation: { type: 'Extrude', params: { sketch_id: bare.feature_id, profile_index: 0, depth: 0.005, symmetric: false, cut: false } }
+				operation: {
+					type: 'Revolve',
+					params: { sketch_id: d.feature_id, profile_index: 0, axis_origin: [0, 0.02, 0], axis_direction: [1, 0, 0], angle: 90 }
+				}
 			}),
 			'NotSupported'
 		);
 		expect(wall.details.rolled_back).toBe(true);
 		expect(wall.details.engine_error.kind.type).toBe('NotSupported');
-		expect(wall.message).toContain('arc-segment profile without an authored vertex_ids polygon');
+		expect(wall.message).toContain('a profile with arc edges');
 		expect(await documentBytes(page)).toBe(before);
 		expect(await toastCount(page, 'Agent step rolled back')).toBe(1);
 

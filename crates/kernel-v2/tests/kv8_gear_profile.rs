@@ -17,16 +17,17 @@
 //! no new sampling, no approximation introduced by the kernel. This matches
 //! the roadmap's designation of gear profiles as "non-convex CDT" work.
 //!
-//! Profiles with `arc_segments` stay WALLED: their vertex_ids carry arc
-//! sample points where an EXACT cylindrical wall is representable
-//! (post-KV5b), so polygonizing them would discard achievable exactness —
-//! that support is its own milestone.
+//! Profiles with `arc_segments` are a different case: an EXACT cylindrical
+//! wall is representable, so each arc run extrudes as cylinder patches (KV12
+//! Tier 2) — from a sampled `vertex_ids` polygon, or with no `vertex_ids` at
+//! all from the loop their `entity_ids` name
+//! (`tests/profile_arcs_without_polygon.rs`).
 
 use std::collections::HashMap;
 
 use kernel_v2::KernelV2Adapter;
 use waffle_types::gear::{generate_gear_profile, GearParams};
-use waffle_types::kernel::Kernel;
+use waffle_types::kernel::{Kernel, KernelIntrospect};
 
 /// A small corpus-like gear: 11 teeth, module 3.47 (≈ R0012's first op).
 fn gear_params() -> GearParams {
@@ -287,10 +288,14 @@ fn arc_segment_profile_with_vertex_ids_extrudes() {
     assert_eq!(ids.len(), 1, "one staged profile");
 }
 
-/// Without a `vertex_ids` polygon there is nothing to extrude — the arc-segment
-/// profile stays a loud typed wall (Tier 2 exact arc walls are a future milestone).
+/// Without a `vertex_ids` polygon the profile's loop is its `entity_ids` read
+/// as solved point ids, and it stages from that exact line/arc loop — there
+/// is no chord polygon to fall back to. This fixture's arc radius (0.7) is
+/// not the distance from its centre to the loop vertices (√0.5), so the loop
+/// is not an exact line/arc loop: invalid input that says so, where the form
+/// WITH `vertex_ids` above takes its chord polygon instead.
 #[test]
-fn arc_segment_profile_without_vertex_ids_stays_walled() {
+fn arc_segment_profile_without_vertex_ids_must_be_an_exact_loop() {
     let profile = arc_square_profile(vec![]);
     let positions = unit_square_positions();
     let mut k = KernelV2Adapter::new();
@@ -302,10 +307,53 @@ fn arc_segment_profile_without_vertex_ids_stays_walled() {
             [1.0, 0.0, 0.0],
             &positions,
         )
-        .expect_err("arc-segment profile without vertex_ids stays walled");
+        .expect_err("an arc radius its loop vertices do not sit on");
+    let message = format!("{err}");
     assert!(
-        format!("{err}").contains("not supported"),
-        "typed NotSupported, got {err}"
+        message.contains("off the segment's circle"),
+        "the refusal names the reason, got {message}"
+    );
+    assert!(
+        !message.contains("not supported"),
+        "invalid input, not a capability wall: {message}"
+    );
+}
+
+/// The same profile with the radius its vertices do sit on: it stages with no
+/// `vertex_ids` polygon and extrudes with one exact cylinder patch for the
+/// arc. The arc from (0, 0) to (1, 0) about (0.5, −0.5) bows INTO the unit
+/// square, so the section is the square less a quarter-turn circular segment
+/// of radius² ½: `1 − ¼(π/2 − 1)`.
+#[test]
+fn arc_segment_profile_without_vertex_ids_stages_its_exact_loop() {
+    let mut profile = arc_square_profile(vec![]);
+    profile.arc_segments[0].radius = 0.5_f64.sqrt();
+    let positions = unit_square_positions();
+    let mut k = KernelV2Adapter::new();
+    let ids = k
+        .make_faces_from_profiles(
+            &[profile],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            &positions,
+        )
+        .expect("an exact line/arc loop stages without a chord polygon");
+    assert_eq!(ids.len(), 1, "one staged profile");
+    let solid = k
+        .extrude_face(ids[0], [0.0, 0.0, 1.0], 2.0)
+        .expect("extrudes");
+    let cylinders = k
+        .compute_all_signatures(&solid, waffle_types::kernel::TopoKind::Face)
+        .iter()
+        .filter(|(_, s)| s.surface_type.as_deref() == Some("cylindrical"))
+        .count();
+    assert_eq!(cylinders, 1, "the arc is one exact cylinder patch");
+    let exact = (1.0 - 0.25 * (std::f64::consts::FRAC_PI_2 - 1.0)) * 2.0;
+    let volume = k.solid_volume(&solid).expect("exact volume");
+    assert!(
+        (volume - exact).abs() <= 1e-9 * exact,
+        "volume {volume} vs exact {exact}"
     );
 }
 

@@ -244,8 +244,8 @@ What it refuses, with a typed error:
 
 - **Fillet, chamfer, shell** — not implemented; `NotSupported`.
 - **Coplanar boolean inputs the Stage-0 overlay cannot resolve.**
-- **Holed revolve profiles**, and arc or spline profiles that carry no chord
-  polygon.
+- **Spline profiles that carry no chord polygon**, and **revolving a profile
+  with arc edges** — `NotSupported`.
 - **Booleans on mesh-backed imported bodies.**
 - Specific boolean geometries where a pipeline stage cannot certify its result
   stop with a typed stage error rather than emit a doubtful solid.

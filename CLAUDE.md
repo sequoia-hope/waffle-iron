@@ -60,15 +60,21 @@ They are ROADMAP ITEMS, not bugs:
   its corpus customer; it fails first as kernel-v2
   `TessellationFailed { FaceId(9), "outer loop has fewer than 3 vertices" }`
   (a cap segment face).
-- **Arc/spline profiles without a chord polygon** — typed `NotSupported` at
-  profile staging (no corpus case).
+- **Spline profiles without a chord polygon** — typed `NotSupported` at
+  profile staging: the exact edge is a B-spline and its sweep a B-spline
+  surface, which the kernel does not represent (roadmap F5b; no corpus case).
+- **Revolving a profile with arc edges** — an arc sweeps a torus or sphere
+  patch the revolve does not build: typed `NotSupported` at `revolve_face`
+  (`ArcPolygonProfileUnsupported`; `specs/b6_general_sweep.md` S4; no corpus
+  case).
 - **Fillet / chamfer / shell** — deferred indefinitely (see below).
 
 Everything else is supported: STEP export (`kernel_v2::step_export`, analytic
 AP214, multi-body and placed assemblies), revolve (cones, tori, spheres,
 on-axis lathe shapes, holed profiles — a tunnel on a partial turn, a void
 shell on a full one — and the apex cone as a boolean operand),
-cylinder×cylinder and other degree-4 SSI, gear/arc profiles. What remains for
+cylinder×cylinder and other degree-4 SSI, gear/arc profiles (an arc profile
+with no chord polygon stages from its exact line/arc loop). What remains for
 those families is
 the loud ERROR tail (typed yang Stage-3/4/5 STOPs on specific geometry —
 `docs/yang_tail_triage.md`), which is kernel capability work, not a

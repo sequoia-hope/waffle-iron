@@ -51,7 +51,7 @@ use crate::arena::{
 };
 use crate::error::KernelV2Error;
 use crate::euler::{kemr, kfmrh, mef, mev, mev_lone, mvfs};
-use crate::profile::{cross, Profile, ProfileEdge, ProfileRegion};
+use crate::profile::{cross, reverse_arc_loop, Profile, ProfileEdge, ProfileRegion};
 use crate::validate::validate_solid;
 use cad_primitives::{Point2, Point3, Vector3};
 

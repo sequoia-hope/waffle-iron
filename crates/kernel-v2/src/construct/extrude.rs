@@ -472,32 +472,6 @@ struct ArcLoopGeom {
     eg: Vec<ArcEdgeGeom>,
 }
 
-/// Reverse a working loop: reverse edge order AND swap each edge's endpoints
-/// (circle centre/radius are orientation-free). Used to put the outer loop
-/// CCW-around-`+a` and each hole loop CW-around-`+a`.
-fn reverse_arc_loop(edges: &[ProfileEdge]) -> Vec<ProfileEdge> {
-    edges
-        .iter()
-        .rev()
-        .map(|e| match *e {
-            ProfileEdge::Line { a, b } => ProfileEdge::Line { a: b, b: a },
-            ProfileEdge::Arc {
-                a,
-                b,
-                center,
-                radius,
-                ccw,
-            } => ProfileEdge::Arc {
-                a: b,
-                b: a,
-                center,
-                radius,
-                ccw: !ccw,
-            },
-        })
-        .collect()
-}
-
 /// Extrude a validated mixed line/arc [`Profile`] (`ProfileRegion::ArcPolygon`,
 /// PR-KV12 Tier 2) perpendicular to its plane: planar caps bounded by the
 /// line+arc loops, a planar side wall per line edge, and an exact

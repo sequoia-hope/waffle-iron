@@ -1021,9 +1021,9 @@ pub trait KernelProjection {
 
 | Method | Behaviour |
 |---|---|
-| `make_faces_from_profiles` | Polygons, circles, exact arcs, splines through their chord polygon, and holed regions. An arc or spline profile with no `vertex_ids` polygon is `NotSupported`. |
+| `make_faces_from_profiles` | Polygons, circles, exact arcs, splines through their chord polygon, and holed regions. An arc profile with no `vertex_ids` polygon stages from its exact line/arc loop (`entity_ids` read as solved point ids); a spline profile with no `vertex_ids` polygon is `NotSupported`. |
 | `extrude_face` | Supported. A circle profile becomes a cylinder. |
-| `revolve_face` | Full and partial turns, producing cylinders, cones, tori and spheres. A holed profile is `NotSupported`; an axis that touches or crosses the profile, or an out-of-range angle, is an error. |
+| `revolve_face` | Full and partial turns, producing cylinders, cones, tori and spheres. A holed polygon profile revolves too (a tunnel between the caps on a partial turn, a void shell on a full one). A profile with arc edges is `NotSupported`; an axis that touches or crosses the profile or one of its holes, or an out-of-range angle, is an error. |
 | `pipe` | Open tangent-continuous chains. A closed loop is `NotSupported`. |
 | `sweep` | Polygon sections. A holed or arc-bearing section, a section edge oblique to a bend's axis, and a twisted 3D ring are `NotSupported`. |
 | `boolean_*` | Solids bounded by planes, cylinders, cones, spheres and tori. Coplanar inputs that Stage 0 cannot resolve are `NotSupported`; an imported mesh-backed operand is `NotSupported`; a pipeline stage that cannot certify its result is `BooleanFailed` carrying the stage's message. |

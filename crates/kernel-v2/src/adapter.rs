@@ -20,9 +20,9 @@
 //!
 //! | Legacy trait method | Status | Mapping |
 //! |---|---|---|
-//! | `make_faces_from_profiles` | SUPPORTED (polygon + circle + exact arc + spline-via-polygon + holed regions) | `ClosedProfile` polygon → `kernel_v2::Profile::new`; `CircleProfile` → `Profile::circle` (staged); arc-annotated single loops → `Profile::arc_polygon` with EXACT cylinder side patches (KV12 Tier 2, E4 — arc runs reconstructed into minor sub-arcs), falling back LOUDLY to the Tier-1 `vertex_ids` chord polygon when reconstruction / simplicity declines or the loop is holed; spline-annotated profiles (gears) extrude via their chord polygon; inner (`is_outer=false`) loops are grouped into the strictly-larger outer that contains them → one holed `Profile` (KV14); arc/spline WITHOUT a `vertex_ids` polygon → `NotSupported` |
+//! | `make_faces_from_profiles` | SUPPORTED (polygon + circle + exact arc + spline-via-polygon + holed regions) | `ClosedProfile` polygon → `kernel_v2::Profile::new`; `CircleProfile` → `Profile::circle` (staged); arc-annotated single loops → `Profile::arc_polygon` with EXACT cylinder side patches (KV12 Tier 2, E4 — arc runs reconstructed into minor sub-arcs), falling back LOUDLY to the Tier-1 `vertex_ids` chord polygon when reconstruction / simplicity declines; an arc-segment profile with NO `vertex_ids` polygon names its loop by `entity_ids` (solved point ids) and stages from that exact line/arc loop alone — consecutive run vertices joined by the minor arc, as outer, as hole of a polygon / circle / arc outer, or standalone — and where the loop is not an exact line/arc loop the call is `KernelError::Other` saying why (INVALID INPUT; no chord fallback exists to take); spline-annotated profiles (gears) extrude via their chord polygon; inner (`is_outer=false`) loops are grouped into the strictly-larger outer that contains them → one holed `Profile` (KV14). Typed wall: a spline-segment profile WITHOUT a `vertex_ids` polygon → `NotSupported` (its exact edge is a B-spline curve, its sweep a B-spline surface; roadmap F5b) |
 //! | `extrude_face` | SUPPORTED | staged profile → `kernel_v2::extrude` (sweep vector = `direction · depth`, exactly the legacy semantics); circle profiles → cylinder solids (PR-KV5a) |
-//! | `revolve_face` | SUPPORTED (PR-KV6a incl. KV6a-tilted non-alternating profiles; cones PR-KV6c incl. increment-5 partial patches) | staged polygon profile → `kernel_v2::revolve` (degrees → radians; world-space in-plane axis). Oblique edges sweep `Surface::Cone`: frustum bands on a FULL-turn revolve (KV6c) and arc-bounded cone patches on a PARTIAL turn (KV6c increment 5, spec `kv6c_partial_revolve_cone_patch.md`). Full-turn profiles need NOT alternate wall/annulus edges (KV6a-tilted, spec `kv6a_nonalternating_full_revolve.md` — an all-oblique tilted-axis rectangle builds the capless cone-frustum ring); only consecutive ANNULAR edges keep a typed `NotImplemented`. A PARTIAL-turn circle profile sweeps a `Surface::Torus` (a bent solid tube, KV6d); a FULL-turn circle profile builds the CLOSED genus-1 torus (off-axis) or the CLOSED sphere (on-axis, KV6d increment 2, spec `kv6d_sphere_revolve.md`). A HOLED polygon profile revolves with one more lateral shell per hole loop: on a PARTIAL turn each hole is a tunnel between the two caps (two cap rings + its walls, shell genus +1); on a FULL turn each hole is a closed toroidal VOID shell of the solid (`BREP_WITH_VOIDS` in STEP). Typed refusals: a profile with ARC edges (`ArcPolygon` — an arc sweeps a torus / sphere patch the revolve does not build) → `KernelError::Other` carrying `ArcPolygonProfileUnsupported`; the axis touching/crossing the outer loop or a hole loop, and out-of-range angles → `KernelError::Other` (INVALID INPUT — the F0073/F0074 expected-rebuild-error path, never the NotSupported marker) |
+//! | `revolve_face` | SUPPORTED (PR-KV6a incl. KV6a-tilted non-alternating profiles; cones PR-KV6c incl. increment-5 partial patches) | staged polygon profile → `kernel_v2::revolve` (degrees → radians; world-space in-plane axis). Oblique edges sweep `Surface::Cone`: frustum bands on a FULL-turn revolve (KV6c) and arc-bounded cone patches on a PARTIAL turn (KV6c increment 5, spec `kv6c_partial_revolve_cone_patch.md`). Full-turn profiles need NOT alternate wall/annulus edges (KV6a-tilted, spec `kv6a_nonalternating_full_revolve.md` — an all-oblique tilted-axis rectangle builds the capless cone-frustum ring); only consecutive ANNULAR edges keep a typed `NotImplemented`. A PARTIAL-turn circle profile sweeps a `Surface::Torus` (a bent solid tube, KV6d); a FULL-turn circle profile builds the CLOSED genus-1 torus (off-axis) or the CLOSED sphere (on-axis, KV6d increment 2, spec `kv6d_sphere_revolve.md`). A HOLED polygon profile revolves with one more lateral shell per hole loop: on a PARTIAL turn each hole is a tunnel between the two caps (two cap rings + its walls, shell genus +1); on a FULL turn each hole is a closed toroidal VOID shell of the solid (`BREP_WITH_VOIDS` in STEP). Typed refusals: a profile with ARC edges (`ArcPolygon` — an arc sweeps a torus / sphere patch the revolve does not build) → `NotSupported` (`ArcPolygonProfileUnsupported`); the axis touching/crossing the outer loop or a hole loop, and out-of-range angles → `KernelError::Other` (INVALID INPUT — the F0073/F0074 expected-rebuild-error path, never the NotSupported marker) |
 //! | `pipe` | SUPPORTED (spec `b2_pipe_sweep.md`, checkpoint 1) | sketch-plane line/arc chain → `kernel_v2::pipe` (ONE directly assembled solid: shared rim circles, binormal seams; solid or hollow). Typed walls: closed loops → `NotSupported`; a non-G1 joint, a bend tighter than the tube, a bad radius → `KernelError::Other` (invalid input) |
 //! | `boolean_union` / `_subtract` / `_intersect` | SUPPORTED (non-coplanar; cylinder×box class PR-KV5b) | `kernel_v2::boolean_op` (yang-rs native pipeline); coplanar input face pairs → `NotSupported` (Yang Stage 0 / roadmap M8); curved partial-patch RESULT operands re-enter through the KV14 patch path (ellipse / hyperbola / M5 K11 surface-pair boundary edges included); the remaining shapes → `NotSupported`; cone-frustum, apex-cone (C0063) and conic-bounded cone-patch operands SUPPORTED (KV6c increment 5c, the apex-cone operand and the KV14 ellipse/hyperbola re-entry); cylinder×cylinder (KV9 special cases and the general degree-4 surface-pair curve, M5) SUPPORTED; a yang STOP on specific geometry (Stage-3 `AmbiguousCurve`, Stage-4 `LocalRefinementRequired` / `OffCurveBeyondChordBand`, Stage-5 non-2-manifold reassembly, CDT ring reject) → `BooleanFailed` carrying the typed wall text |
 //! | `boolean_*_multi` | default impl | delegates to the single-body methods |
@@ -600,14 +600,18 @@ impl Kernel for KernelV2Adapter {
             KernelV2Error::RevolveCircleProfileUnsupported => Self::not_supported(
                 "revolve_face: full-turn circle profile sweeps a CLOSED torus (kernel-v2 roadmap KV6d; PARTIAL-turn circle revolve → torus is supported)",
             ),
+            KernelV2Error::ArcPolygonProfileUnsupported => Self::not_supported(
+                "revolve_face: a profile with arc edges — an arc swept about the axis is a \
+                 torus or sphere patch, which the revolve does not build (kernel-v2)",
+            ),
+            // Invalid input: plain errors — the message must NOT carry the
+            // NotSupported marker (F0073/F0074 pin expect_rebuild_error).
             KernelV2Error::RevolveAxisIntersectsHole { hole } => KernelError::Other {
                 message: format!(
                     "kernel-v2 revolve failed: hole loop {hole} of the profile touches or \
                      crosses the revolve axis"
                 ),
             },
-            // Invalid input: plain errors — the message must NOT carry the
-            // NotSupported marker (F0073/F0074 pin expect_rebuild_error).
             other => KernelError::Other {
                 message: format!("kernel-v2 revolve failed: {other}"),
             },
@@ -1129,13 +1133,18 @@ impl Kernel for KernelV2Adapter {
                 is_outer: bool,
             },
             /// KV12 Tier 2: an exact line/arc loop reconstructed from
-            /// `arc_segments`. `chord_pts` is the Tier-1 chord polygon, kept
+            /// `arc_segments`. `chord_pts` are the loop's vertices: with an
+            /// authored `vertex_ids` polygon, the Tier-1 chord polygon — kept
             /// for hole grouping and as the loud fallback if `arc_polygon`
-            /// validation rejects the loop.
+            /// validation rejects the loop. `exact_only` marks a loop with NO
+            /// authored chord polygon behind it: `chord_pts` are then its
+            /// corner vertices alone, read for a hole's witness and nothing
+            /// else — the loop stages exactly or the call is an error.
             ArcPolygon {
                 edges: Vec<crate::ProfileEdge>,
                 chord_pts: Vec<Point2>,
                 is_outer: bool,
+                exact_only: bool,
             },
         }
 
@@ -1151,23 +1160,40 @@ impl Kernel for KernelV2Adapter {
                 });
                 continue;
             }
-            // KV12 — an arc-segment profile carries a fully sampled
-            // `vertex_ids` polygon (the same chord points the solver/viewport
-            // use). Without a polygon there is nothing to extrude — stay
-            // walled.
-            if !profile.arc_segments.is_empty() && profile.vertex_ids.is_empty() {
-                return Err(Self::not_supported(
-                    "make_faces_from_profiles: arc-segment profile without an authored \
-                     vertex_ids polygon",
-                ));
-            }
-            // PR-KV8: spline-annotated profiles (gears) extrude via their
-            // authored `vertex_ids` polygon; without one, stay walled.
+            // PR-KV8: a spline-annotated profile (gears) extrudes its
+            // authored `vertex_ids` polygon. Without one, the profile's exact
+            // edge is the B-spline itself and its sweep a B-spline surface —
+            // geometry this kernel does not represent (its curves and
+            // surfaces are analytic; roadmap F5b builds the parametric
+            // interface). A typed wall, never a polygon through the control
+            // points.
             if !profile.spline_segments.is_empty() && profile.vertex_ids.is_empty() {
                 return Err(Self::not_supported(
-                    "make_faces_from_profiles: spline-segment profile without an authored \
-                     vertex_ids polygon",
+                    "make_faces_from_profiles: spline-segment profile without a vertex_ids \
+                     polygon — its exact edge is a B-spline curve and its sweep a B-spline \
+                     surface, which kernel-v2 does not represent (analytic curves and \
+                     surfaces only; roadmap F5b)",
                 ));
+            }
+            // An arc-segment profile WITHOUT a `vertex_ids` polygon stages
+            // from its exact geometry: its loop is `entity_ids` read as
+            // solved point ids (the same fallback a polygon profile has),
+            // and its arc segments index that loop. The kernel cannot read
+            // sketch ENTITY ids, so a loop named only by those is no loop.
+            let bare_arcs = !profile.arc_segments.is_empty() && profile.vertex_ids.is_empty();
+            if bare_arcs
+                && !profile.entity_ids.is_empty()
+                && !profile
+                    .entity_ids
+                    .iter()
+                    .all(|id| positions.contains_key(id))
+            {
+                return Err(KernelError::Other {
+                    message: "make_faces_from_profiles: arc-segment profile names no vertex \
+                              loop — vertex_ids is empty and entity_ids are not solved point \
+                              ids, so its arc segments index nothing"
+                        .to_string(),
+                });
             }
 
             // Vertex key selection: prefer vertex_ids, fall back to entity_ids,
@@ -1192,7 +1218,17 @@ impl Kernel for KernelV2Adapter {
                 k
             };
 
-            if keys.len() < 3 {
+            // A loop with an arc in it closes on two vertices (a chord and
+            // its arc, or two arcs); a polygon needs three.
+            if bare_arcs && keys.len() < 2 {
+                return Err(KernelError::Other {
+                    message: format!(
+                        "Need at least 2 vertices for an arc loop, got {}",
+                        keys.len()
+                    ),
+                });
+            }
+            if !bare_arcs && keys.len() < 3 {
                 return Err(KernelError::Other {
                     message: format!("Need at least 3 vertices for a polygon, got {}", keys.len()),
                 });
@@ -1224,18 +1260,42 @@ impl Kernel for KernelV2Adapter {
                 && keys.len() == profile.vertex_ids.len()
                 && keys.iter().zip(&profile.vertex_ids).all(|(a, b)| a == b);
             if !profile.arc_segments.is_empty() && used_vertex_ids {
-                if let Some(edges) = reconstruct_arc_polygon_edges(&pts2, &profile.arc_segments) {
-                    shapes.push(Shape::ArcPolygon {
-                        edges,
-                        chord_pts: pts2,
-                        is_outer: profile.is_outer,
-                    });
-                    continue;
+                match reconstruct_arc_polygon_edges(&pts2, &profile.arc_segments) {
+                    Ok(edges) => {
+                        shapes.push(Shape::ArcPolygon {
+                            edges,
+                            chord_pts: pts2,
+                            is_outer: profile.is_outer,
+                            exact_only: false,
+                        });
+                        continue;
+                    }
+                    Err(reason) => eprintln!(
+                        "kernel-v2 KV12: arc-segment reconstruction declined ({reason}); \
+                         falling back to the Tier-1 chord polygon"
+                    ),
                 }
-                eprintln!(
-                    "kernel-v2 KV12: arc-segment reconstruction declined; \
-                     falling back to the Tier-1 chord polygon"
-                );
+            }
+            // No authored chord polygon: the same reconstruction over the
+            // loop's own vertices, and nothing to fall back to — a segment
+            // that is not an exact arc of its loop is an error, never a
+            // chord.
+            if bare_arcs {
+                let edges = reconstruct_arc_polygon_edges(&pts2, &profile.arc_segments).map_err(
+                    |reason| KernelError::Other {
+                        message: format!(
+                            "make_faces_from_profiles: arc-segment profile without a \
+                             vertex_ids polygon is not an exact line/arc loop: {reason}"
+                        ),
+                    },
+                )?;
+                shapes.push(Shape::ArcPolygon {
+                    edges,
+                    chord_pts: pts2,
+                    is_outer: profile.is_outer,
+                    exact_only: true,
+                });
+                continue;
             }
             shapes.push(Shape::Polygon {
                 pts: pts2,
@@ -1257,10 +1317,18 @@ impl Kernel for KernelV2Adapter {
             match s {
                 Shape::Circle { radius, .. } => std::f64::consts::PI * radius * radius,
                 Shape::Polygon { pts, .. } => polygon_area_abs(pts),
+                // No chord polygon to measure: the loop's own area.
+                Shape::ArcPolygon {
+                    edges,
+                    exact_only: true,
+                    ..
+                } => arc_loop_area_abs(edges),
                 Shape::ArcPolygon { chord_pts, .. } => polygon_area_abs(chord_pts),
             }
         };
-        let outer_contains = |s: &Shape, p: Point2| -> bool {
+        // `p` is the hole's witness; `hole_vertices` stand in for it where
+        // the exact arc-aware test finds its ray degenerate.
+        let outer_contains = |s: &Shape, p: Point2, hole_vertices: &[Point2]| -> bool {
             match s {
                 Shape::Circle { center, radius } => {
                     let dx = p.x() - center.x();
@@ -1268,6 +1336,19 @@ impl Kernel for KernelV2Adapter {
                     dx * dx + dy * dy < radius * radius
                 }
                 Shape::Polygon { pts, is_outer } => *is_outer && point_in_polygon_2d(p, pts),
+                // No chord polygon: the exact line/arc region itself.
+                Shape::ArcPolygon {
+                    edges,
+                    is_outer,
+                    exact_only: true,
+                    ..
+                } => {
+                    *is_outer
+                        && std::iter::once(p)
+                            .chain(hole_vertices.iter().copied())
+                            .find_map(|w| crate::profile::point_in_arc_region(w, edges))
+                            .unwrap_or(false)
+                }
                 Shape::ArcPolygon {
                     chord_pts,
                     is_outer,
@@ -1280,7 +1361,7 @@ impl Kernel for KernelV2Adapter {
             std::collections::HashMap::new();
         for i in 0..shapes.len() {
             // An inner (`is_outer == false`) polygon or arc loop is a hole;
-            // group it by its chord polygon.
+            // group it by its vertices' centroid.
             let inner_pts: Option<&Vec<Point2>> = match &shapes[i] {
                 Shape::Polygon {
                     pts,
@@ -1300,7 +1381,7 @@ impl Kernel for KernelV2Adapter {
                 let cx = pts.iter().map(|p| p.x()).sum::<f64>() / n;
                 let cy = pts.iter().map(|p| p.y()).sum::<f64>() / n;
                 let witness = Point2::new(cx, cy);
-                let hole_area = polygon_area_abs(pts);
+                let hole_area = shape_area(&shapes[i]);
                 // Candidate outers must STRICTLY enclose the hole — a real hole
                 // has strictly smaller area. This rejects the app's redundant
                 // same-loop pairing (a loop emitted as both outer and hole),
@@ -1310,7 +1391,7 @@ impl Kernel for KernelV2Adapter {
                         j != i
                             && shape_is_outer(&shapes[j])
                             && shape_area(&shapes[j]) > hole_area * (1.0 + cad_primitives::TAU_EVAL)
-                            && outer_contains(&shapes[j], witness)
+                            && outer_contains(&shapes[j], witness, pts)
                     })
                     .min_by(|&a, &b| {
                         shape_area(&shapes[a])
@@ -1343,6 +1424,24 @@ impl Kernel for KernelV2Adapter {
             }
         };
 
+        // A loop with no chord polygon behind it: it stages as exact edges or
+        // not at all, and so does any outer that carries it as a hole.
+        let exact_only = |s: &Shape| {
+            matches!(
+                s,
+                Shape::ArcPolygon {
+                    exact_only: true,
+                    ..
+                }
+            )
+        };
+        let exact_error = |e: KernelV2Error| KernelError::Other {
+            message: format!(
+                "kernel-v2 arc profile without a vertex_ids polygon rejected: {e} \
+                 (its arcs are not replaced by chords)"
+            ),
+        };
+
         // ── pass 3: stage one profile per input index (profile_index contract)
         // An outer's index → its holed face; an inner's index → that inner as a
         // standalone face (so selecting just the hole region still extrudes).
@@ -1352,7 +1451,19 @@ impl Kernel for KernelV2Adapter {
             let hole_idx: &Vec<usize> = holes_for.get(&i).unwrap_or(&no_holes);
             let kv2_profile = match s {
                 Shape::Circle { center, radius } => {
-                    if !hole_idx.is_empty() {
+                    if hole_idx.iter().any(|&h| exact_only(&shapes[h])) {
+                        // An exact arc hole needs an exact outer to sit in:
+                        // the rim as four quarter arcs.
+                        let holes = hole_idx.iter().map(|&h| shape_edges(&shapes[h])).collect();
+                        crate::Profile::arc_polygon(
+                            origin,
+                            ux,
+                            vy,
+                            circle_arc_edges(*center, *radius),
+                            holes,
+                        )
+                        .map_err(exact_error)?
+                    } else if !hole_idx.is_empty() {
                         // A circle rim with holes needs a polygon outer to carry
                         // them (a true holed circle): polygonize the rim.
                         let holes = hole_idx
@@ -1377,6 +1488,15 @@ impl Kernel for KernelV2Adapter {
                         })?
                     }
                 }
+                Shape::Polygon { pts, is_outer }
+                    if *is_outer && hole_idx.iter().any(|&h| exact_only(&shapes[h])) =>
+                {
+                    // An exact arc hole in a polygon outer: the outer's
+                    // straight edges and the hole's arcs in one exact loop set.
+                    let holes = hole_idx.iter().map(|&h| shape_edges(&shapes[h])).collect();
+                    crate::Profile::arc_polygon(origin, ux, vy, pts_to_line_edges(pts), holes)
+                        .map_err(exact_error)?
+                }
                 Shape::Polygon { pts, is_outer } => {
                     let holes = if *is_outer {
                         hole_idx
@@ -1396,6 +1516,7 @@ impl Kernel for KernelV2Adapter {
                     edges,
                     chord_pts,
                     is_outer,
+                    exact_only: own_exact_only,
                 } => {
                     let holes_here: &[usize] = if *is_outer { hole_idx } else { &[] };
                     // Tier 2 (E4 + E4b): the exact arc loop with exact arc
@@ -1408,9 +1529,14 @@ impl Kernel for KernelV2Adapter {
                         .map(|&h| shape_edges(&shapes[h]))
                         .collect();
                     let tier2 =
-                        crate::Profile::arc_polygon(origin, ux, vy, edges.clone(), hole_edge_loops)
-                            .ok();
-                    if let Some(p) = tier2 {
+                        crate::Profile::arc_polygon(origin, ux, vy, edges.clone(), hole_edge_loops);
+                    // With no chord polygon behind the loop, or behind one of
+                    // its holes, there is no Tier 1: the decline is the answer.
+                    let must_be_exact =
+                        *own_exact_only || holes_here.iter().any(|&h| exact_only(&shapes[h]));
+                    if must_be_exact {
+                        tier2.map_err(exact_error)?
+                    } else if let Ok(p) = tier2 {
                         p
                     } else {
                         eprintln!(

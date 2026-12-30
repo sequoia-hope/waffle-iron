@@ -94,12 +94,14 @@ pub(super) fn polygonize_circle(center: Point2, radius: f64) -> Vec<Point2> {
 
 // ── KV12 Tier 2 reconstruction (arc_segments + chord polygon → ArcPolygon) ──
 
-/// Append minor (`sweep < π`) sub-arcs covering chord-sample vertices
+/// Append minor (`sweep < π`) sub-arcs covering loop vertices
 /// `vstart ..= vend` (indices into `pts`, wrapping mod `n`) of one circular
-/// `arc_segment`, splitting at sample points so each sub-arc clears the
-/// arena's minor-arc requirement. Returns `false` if a sample is off the
-/// circle beyond the import band or a degenerate (zero-sweep) sub-arc would
-/// result — the caller then falls back to the Tier-1 chord polygon.
+/// `arc_segment`, splitting at loop vertices so each sub-arc clears the
+/// arena's minor-arc requirement. Consecutive run vertices are joined by the
+/// MINOR arc between them — the only arc two points, a centre and a radius
+/// determine. `Err` names why the run is not an exact arc: a vertex off the
+/// circle beyond the import band, two consecutive vertices a half turn apart
+/// (either semicircle fits), or a degenerate (zero-sweep) sub-arc.
 pub(super) fn push_minor_subarcs(
     out: &mut Vec<crate::ProfileEdge>,
     pts: &[Point2],
@@ -108,11 +110,14 @@ pub(super) fn push_minor_subarcs(
     vend: usize,
     center: Point2,
     radius: f64,
-) -> bool {
+) -> Result<(), &'static str> {
     // Split before the cumulative sweep reaches π (with margin); each
     // consecutive sample step is small, so this yields the minimum count of
     // < π sub-arcs (a semicircle → two ≈90° patches).
     const MAX_SWEEP: f64 = std::f64::consts::PI * 0.9;
+    // The band inside which a single step is a half turn: the same margin
+    // `Profile::arc_polygon` refuses a non-minor arc with.
+    const HALF_TURN_MARGIN: f64 = 1e-9;
     let band = 1e-9 * radius.max(1.0);
     let radial = |k: usize| {
         let p = pts[k % n];
@@ -122,7 +127,7 @@ pub(super) fn push_minor_subarcs(
     for k in vstart..=vend {
         let (rx, ry) = radial(k);
         if ((rx * rx + ry * ry).sqrt() - radius).abs() > band {
-            return false;
+            return Err("a loop vertex of an arc segment is off the segment's circle");
         }
     }
     let mut group_start = vstart;
@@ -132,6 +137,13 @@ pub(super) fn push_minor_subarcs(
         let (ux, uy) = radial(k);
         let (vx, vy) = radial(k + 1);
         let step = (ux * vy - uy * vx).atan2(ux * vx + uy * vy).abs();
+        if step >= std::f64::consts::PI - HALF_TURN_MARGIN {
+            return Err(
+                "two consecutive loop vertices of an arc segment are a half turn apart, so \
+                 the profile does not say which semicircle joins them (an arc of a half \
+                 turn or more needs a loop vertex inside it)",
+            );
+        }
         if acc + step > MAX_SWEEP && k > group_start {
             out.push(crate::ProfileEdge::Arc {
                 a: pts[group_start % n],
@@ -147,7 +159,7 @@ pub(super) fn push_minor_subarcs(
         k += 1;
     }
     if acc <= 0.0 || group_start % n == vend % n {
-        return false; // degenerate (zero-sweep) trailing sub-arc
+        return Err("an arc segment has zero sweep"); // degenerate trailing sub-arc
     }
     out.push(crate::ProfileEdge::Arc {
         a: pts[group_start % n],
@@ -156,22 +168,30 @@ pub(super) fn push_minor_subarcs(
         radius,
         ccw: true,
     });
-    true
+    Ok(())
 }
 
-/// Reconstruct an exact `ProfileEdge` loop (lines + minor arcs) from a
-/// chord-sample polygon `pts` and its `arc_segments` (PR-KV12 Tier 2, §3).
-/// Each `arc_segment` covers a vertex run `[start ..= end]`; the edges it
-/// spans collapse to minor sub-arcs, every other edge stays a line. Returns
-/// `None` (→ Tier-1 chord fallback) on any malformed segment (out-of-range
-/// or non-increasing indices, overlapping segments, off-circle samples).
+/// Reconstruct an exact `ProfileEdge` loop (lines + minor arcs) from a loop
+/// of vertices `pts` and its `arc_segments` (PR-KV12 Tier 2, §3). Each
+/// `arc_segment` covers a vertex run `[start ..= end]`; the edges it spans
+/// collapse to minor sub-arcs, every other edge stays a line.
+///
+/// The loop may be a chord-sample polygon (an authored `vertex_ids` loop,
+/// each arc run carrying its interior samples) or the profile's corner
+/// vertices alone (an arc run of just its two endpoints): the reading is the
+/// same, since a run's interior vertices only say where the arc is split.
+/// `Err` names the malformed segment (out-of-range or empty index run,
+/// overlapping segments, an off-circle vertex, a half-turn step, zero sweep).
 pub(super) fn reconstruct_arc_polygon_edges(
     pts: &[Point2],
     arc_segments: &[waffle_types::ArcSegment],
-) -> Option<Vec<crate::ProfileEdge>> {
+) -> Result<Vec<crate::ProfileEdge>, &'static str> {
     let n = pts.len();
-    if n < 3 || arc_segments.is_empty() {
-        return None;
+    if n < 2 {
+        return Err("the loop has fewer than two vertices");
+    }
+    if arc_segments.is_empty() {
+        return Err("the profile carries no arc segment");
     }
     // edge_arc[i] = the arc covering edge (i → i+1), if any. An arc run
     // `[s ..= e]` covers edges `s .. e`; when `e < s` the run wraps through
@@ -183,7 +203,7 @@ pub(super) fn reconstruct_arc_polygon_edges(
     for (ai, seg) in arc_segments.iter().enumerate() {
         let (s, e) = (seg.start_vertex_index, seg.end_vertex_index);
         if s >= n || e >= n || s == e {
-            return None;
+            return Err("an arc segment's vertex indices are out of range or name one vertex");
         }
         let edge_indices: Vec<usize> = if s < e {
             (s..e).collect()
@@ -192,7 +212,7 @@ pub(super) fn reconstruct_arc_polygon_edges(
         };
         for edge in edge_indices {
             if edge_arc[edge].is_some() {
-                return None; // overlapping arc segments
+                return Err("two arc segments cover the same loop edge");
             }
             edge_arc[edge] = Some(ai);
         }
@@ -215,12 +235,39 @@ pub(super) fn reconstruct_arc_polygon_edges(
                 }
                 let seg = &arc_segments[ai];
                 let center = Point2::new(seg.center_u, seg.center_v);
-                if !push_minor_subarcs(&mut edges, pts, n, i, j, center, seg.radius) {
-                    return None;
-                }
+                push_minor_subarcs(&mut edges, pts, n, i, j, center, seg.radius)?;
                 i = j;
             }
         }
     }
-    Some(edges)
+    Ok(edges)
+}
+
+// ── Exact arc loops with no chord polygon behind them ──────────────────────
+
+/// Absolute area enclosed by a closed line/arc loop
+/// (`profile::arc_loop_signed_area2`). Ranks candidate outers for a hole
+/// (`Profile::arc_polygon` is the exact gate).
+pub(super) fn arc_loop_area_abs(edges: &[crate::ProfileEdge]) -> f64 {
+    (crate::profile::arc_loop_signed_area2(edges).0 * 0.5).abs()
+}
+
+/// A full circle as four quarter arcs, counter-clockwise — the exact outer
+/// loop of a disc that carries exact arc holes.
+pub(super) fn circle_arc_edges(center: Point2, radius: f64) -> Vec<crate::ProfileEdge> {
+    let q = [
+        Point2::new(center.x() + radius, center.y()),
+        Point2::new(center.x(), center.y() + radius),
+        Point2::new(center.x() - radius, center.y()),
+        Point2::new(center.x(), center.y() - radius),
+    ];
+    (0..4)
+        .map(|i| crate::ProfileEdge::Arc {
+            a: q[i],
+            b: q[(i + 1) % 4],
+            center,
+            radius,
+            ccw: true,
+        })
+        .collect()
 }

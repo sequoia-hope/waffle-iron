@@ -144,6 +144,13 @@ pub enum KernelV2Error {
     /// split. Loud and typed — never approximated.
     ProfileArcEdgeInvalid,
 
+    /// A line/arc loop of an `ArcPolygon` profile encloses an area below
+    /// `profile::ARC_LOOP_AREA_RESOLUTION` of its own terms, so which way
+    /// round it winds is not decided by the input: a sliver thinner than the
+    /// band its arcs are held to. `loop_index` is 0 for the outer loop,
+    /// `k + 1` for hole `k`. Loud and typed — never wound by rounding.
+    ProfileArcLoopAreaUnresolved { loop_index: usize },
+
     /// `extrude` of an `ArcPolygon` profile that carries hole loops, which
     /// the KV12 Tier-2 increment E1/E2 assembler does not yet wire (holed
     /// arc caps land in increment E4). Loud and typed.

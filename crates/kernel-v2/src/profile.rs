@@ -355,19 +355,23 @@ impl Profile {
     /// Validate and build a mixed line/arc profile (PR-KV12 Tier 2): a
     /// closed loop of [`ProfileEdge`]s plus zero or more hole loops.
     ///
-    /// E1 validation (loud, typed) — frame finiteness / non-degeneracy as for
-    /// [`Profile::new`], plus per loop:
+    /// Validation (loud, typed) — frame finiteness / non-degeneracy as for
+    /// [`Profile::new`], then per loop:
     /// 1. ≥ 2 edges (`ProfileTooFewVertices` with the loop index);
     /// 2. head-to-tail chain closure (`ProfileArcEdgeInvalid`);
     /// 3. every endpoint finite; each arc's `radius` finite/positive, its
     ///    endpoints on the circle within the import band, and its sweep a
-    ///    MINOR arc `∈ (0, π)` (`ProfileArcEdgeInvalid`).
+    ///    MINOR arc `∈ (0, π)` (`ProfileArcEdgeInvalid`);
+    /// 4. the loop is a simple closed curve, exactly (`ProfileNotSimple`);
+    /// 5. its winding is decidable (`ProfileArcLoopAreaUnresolved`);
     ///
-    /// Exact self-intersection / hole-containment validation (the analog of
-    /// `Profile::new` steps 5–7, extended to arc edges) is PR-KV12 increment
-    /// E3 — a value built here is NOT yet evidence of simplicity, only of
-    /// well-formed edges. The E1/E2 assembler is exercised on profiles that
-    /// are simple by construction (direct kernel tests).
+    /// and across loops, exactly: pairwise disjoint (`ProfileLoopsIntersect`),
+    /// every hole strictly inside the outer loop
+    /// (`ProfileHoleNotInsideOuter`), no hole inside another
+    /// (`ProfileHolesNested`).
+    ///
+    /// Loop input order is arbitrary: every loop is stored counter-clockwise
+    /// in `(u, v)`, like a polygon profile's.
     pub fn arc_polygon(
         origin: Point3,
         u: Vector3,
@@ -399,6 +403,16 @@ impl Profile {
         validate_arc_loop(&outer, 0)?;
         for (k, hole) in holes.iter().enumerate() {
             validate_arc_loop(hole, k + 1)?;
+        }
+
+        // Orientation normalization: loop input order is arbitrary; every
+        // loop is stored counter-clockwise in `(u, v)`, as `Profile::new`
+        // stores a polygon's (the constructors choose winding per use site).
+        let mut outer = outer;
+        let mut holes = holes;
+        normalize_arc_loop(&mut outer, 0)?;
+        for (k, hole) in holes.iter_mut().enumerate() {
+            normalize_arc_loop(hole, k + 1)?;
         }
 
         // Distinct loops must be pairwise non-touching (exact; the arc analog
@@ -636,6 +650,122 @@ impl ProfileEdge {
     }
 }
 
+/// Relative floor under which the signed area of a line/arc loop does not
+/// say which way the loop winds ([`normalize_arc_loop`]). An arc's endpoints
+/// sit on its circle only within the import band (`1e-9 · radius`), which
+/// lets the arc's circular-segment term move by `1e-9` of itself; an area
+/// below `1e-8` of the loop's own terms is therefore not fixed by the input.
+/// (The `f64` evaluation itself is good to about `1e-14` of those terms.)
+pub const ARC_LOOP_AREA_RESOLUTION: f64 = 1e-8;
+
+/// `θ − sin θ` without the cancellation the subtraction has at small `θ`:
+/// its Taylor series `θ³/3! − θ⁵/5! + … + θ¹⁵/15!` below `|θ| = 0.5` (the
+/// next term is under `1e-17` of the first there), the subtraction above.
+fn theta_minus_sin(theta: f64) -> f64 {
+    if theta.abs() >= 0.5 {
+        return theta - theta.sin();
+    }
+    let t2 = theta * theta;
+    let tail = 1.0 / 6_227_020_800.0 - t2 / 1_307_674_368_000.0;
+    let tail = 1.0 / 39_916_800.0 - t2 * tail;
+    let tail = 1.0 / 362_880.0 - t2 * tail;
+    let tail = 1.0 / 5_040.0 - t2 * tail;
+    let tail = 1.0 / 120.0 - t2 * tail;
+    theta * t2 * (1.0 / 6.0 - t2 * tail)
+}
+
+/// The signed sweep of the minor arc `a → b` about `center`: positive when
+/// it turns counter-clockwise, magnitude in `(0, π)`. Read as
+/// `2·atan2(chord/2, centre-to-chord distance)` — accurate at both ends of
+/// the range, where `atan2(cross, dot)` loses the sweep of a short arc on a
+/// large circle to the cancellation in its cross product.
+fn minor_sweep_signed(a: Point2, b: Point2, center: Point2) -> f64 {
+    let (ux, uy) = (a.x() - center.x(), a.y() - center.y());
+    let (vx, vy) = (b.x() - center.x(), b.y() - center.y());
+    let half_chord = 0.5 * (b.x() - a.x()).hypot(b.y() - a.y());
+    let to_chord = 0.5 * (ux + vx).hypot(uy + vy);
+    let sweep = 2.0 * half_chord.atan2(to_chord);
+    if ux * vy - uy * vx < 0.0 {
+        -sweep
+    } else {
+        sweep
+    }
+}
+
+/// Twice the signed area a closed line/arc loop encloses, as traversed
+/// (positive = counter-clockwise in `(u, v)`), and a bound on the size of
+/// its terms — the sum is good to about `1e-14` of that bound. The corner
+/// polygon's shoelace — taken about the loop's first vertex, so a loop far
+/// from the origin loses nothing to cancellation — plus, per arc, its
+/// circular segment `r²(θ − sin θ)` signed by the arc's turn (`θ` the minor
+/// sweep).
+pub(crate) fn arc_loop_signed_area2(edges: &[ProfileEdge]) -> (f64, f64) {
+    let Some(first) = edges.first() else {
+        return (0.0, 0.0);
+    };
+    let o = first.start();
+    let (mut area2, mut bound) = (0.0f64, 0.0f64);
+    for e in edges {
+        let (a, b) = (e.start(), e.end());
+        let (px, py) = (a.x() - o.x(), a.y() - o.y());
+        let (qx, qy) = (b.x() - o.x(), b.y() - o.y());
+        area2 += px * qy - qx * py;
+        bound += (px * qy).abs() + (qx * py).abs();
+        if let ProfileEdge::Arc { center, radius, .. } = *e {
+            let segment = radius * radius * theta_minus_sin(minor_sweep_signed(a, b, center));
+            area2 += segment;
+            bound += segment.abs();
+        }
+    }
+    (area2, bound)
+}
+
+/// Reverse a line/arc loop: reverse the edge order AND swap each edge's
+/// endpoints (a circle's centre and radius are orientation-free; the
+/// advisory `ccw` flips with the traversal).
+pub(crate) fn reverse_arc_loop(edges: &[ProfileEdge]) -> Vec<ProfileEdge> {
+    edges
+        .iter()
+        .rev()
+        .map(|e| match *e {
+            ProfileEdge::Line { a, b } => ProfileEdge::Line { a: b, b: a },
+            ProfileEdge::Arc {
+                a,
+                b,
+                center,
+                radius,
+                ccw,
+            } => ProfileEdge::Arc {
+                a: b,
+                b: a,
+                center,
+                radius,
+                ccw: !ccw,
+            },
+        })
+        .collect()
+}
+
+/// Store a validated (simple) line/arc loop counter-clockwise. A simple loop
+/// encloses nonzero area, and its sign is the loop's winding; an area under
+/// [`ARC_LOOP_AREA_RESOLUTION`] of the loop's own terms is a sliver the
+/// input does not resolve, refused typed rather than wound by rounding.
+fn normalize_arc_loop(
+    edges: &mut Vec<ProfileEdge>,
+    loop_index: usize,
+) -> Result<(), KernelV2Error> {
+    let (area2, bound) = arc_loop_signed_area2(edges);
+    // `false` for a NaN too: an area that is not a number resolves nothing.
+    let resolved = area2.abs() > ARC_LOOP_AREA_RESOLUTION * bound;
+    if !resolved {
+        return Err(KernelV2Error::ProfileArcLoopAreaUnresolved { loop_index });
+    }
+    if area2 < 0.0 {
+        *edges = reverse_arc_loop(edges);
+    }
+    Ok(())
+}
+
 /// Well-formedness + EXACT simplicity of one [`ProfileEdge`] loop (PR-KV12
 /// Tier 2). Pass 1 (E1): chain closure + per-arc validity. Pass 2 (E3): the
 /// loop is a simple closed curve — no two edges share a point other than the
@@ -827,25 +957,68 @@ fn arc_loops_touch(a: &[ProfileEdge], b: &[ProfileEdge]) -> bool {
 }
 
 /// Is point `w` strictly inside the line/arc region bounded by `loop_edges`?
-/// Exact +x-ray crossing parity (PR-KV12 E4b). `None` signals a ray
-/// degeneracy (a boundary vertex on the ray, or an arc tangent to it) — the
-/// caller retries with another witness. Caller guarantees `w` is not on the
-/// boundary (loop disjointness is established first).
-fn point_in_arc_region(w: Point2, loop_edges: &[ProfileEdge]) -> Option<bool> {
-    // Far endpoint strictly beyond all geometry in +x → provably outside.
-    let mut max_x = w.x();
+/// Exact ray-crossing parity (PR-KV12 E4b). A ray is DEGENERATE when a
+/// boundary vertex lies on it or an arc is tangent to it; then another ray
+/// from the same point is tried — the +x ray first, the other three axis
+/// rays, then oblique ones. Every ray answers the same question, so the
+/// first decisive one is the answer. `None` only if all of them are
+/// degenerate — the caller retries with another witness. Caller guarantees
+/// `w` is not on the boundary (loop disjointness is established first).
+pub(crate) fn point_in_arc_region(w: Point2, loop_edges: &[ProfileEdge]) -> Option<bool> {
+    // The box of `w` and all the geometry (an arc is inside its circle's
+    // box): any point strictly beyond it is provably outside the region.
+    let (mut lo_x, mut hi_x, mut lo_y, mut hi_y) = (w.x(), w.x(), w.y(), w.y());
+    let mut grow = |x0: f64, x1: f64, y0: f64, y1: f64| {
+        lo_x = lo_x.min(x0);
+        hi_x = hi_x.max(x1);
+        lo_y = lo_y.min(y0);
+        hi_y = hi_y.max(y1);
+    };
     for e in loop_edges {
-        max_x = max_x.max(e.start().x()).max(e.end().x());
+        for v in [e.start(), e.end()] {
+            grow(v.x(), v.x(), v.y(), v.y());
+        }
         if let ProfileEdge::Arc { center, radius, .. } = e {
-            max_x = max_x.max(center.x() + radius);
+            grow(
+                center.x() - radius,
+                center.x() + radius,
+                center.y() - radius,
+                center.y() + radius,
+            );
         }
     }
-    let far = Point2::new(max_x + 1.0, w.y());
+    let (right, left, up, down) = (hi_x + 1.0, lo_x - 1.0, hi_y + 1.0, lo_y - 1.0);
+    let rise = up - down;
+    let axis_rays = [
+        Point2::new(right, w.y()),
+        Point2::new(left, w.y()),
+        Point2::new(w.x(), up),
+        Point2::new(w.x(), down),
+    ];
+    // Oblique rays to the box's right and left sides, for geometry whose
+    // vertices line up with `w` along both axes.
+    let oblique_rays = [3.0, 5.0, 7.0, 11.0].into_iter().flat_map(|d| {
+        [
+            Point2::new(right, w.y() + rise / d),
+            Point2::new(left, w.y() - rise / d),
+        ]
+    });
+    axis_rays
+        .into_iter()
+        .chain(oblique_rays)
+        .find_map(|far| ray_crossing_parity(w, far, loop_edges))
+}
 
-    // Degeneracy: a boundary vertex lying on the ray (same y, to the right).
+/// Crossing parity of the segment `w → far` with a line/arc loop, `far`
+/// provably outside the loop's region: `Some(true)` = `w` strictly inside.
+/// `None` if the ray is degenerate — a loop vertex on it (a crossing there
+/// is neither edge's interior), or an arc tangent to it.
+fn ray_crossing_parity(w: Point2, far: Point2, loop_edges: &[ProfileEdge]) -> Option<bool> {
     for e in loop_edges {
         let v = e.start();
-        if v.y() == w.y() && v.x() >= w.x() {
+        if exact::orient2d(w, far, v) == std::cmp::Ordering::Equal
+            && exact::on_collinear_segment(w, far, v)
+        {
             return None;
         }
     }
@@ -908,3 +1081,147 @@ fn loops_touch(a: &[Point2], b: &[Point2]) -> bool {
 /// rationale). All callers guarantee finiteness before calling (checked in
 /// `Profile::new` step 1 / loop validation), so the conversions are total.
 use crate::exact2d as exact;
+
+#[cfg(test)]
+mod arc_loop_tests {
+    use super::*;
+    use std::f64::consts::PI;
+
+    fn p(x: f64, y: f64) -> Point2 {
+        Point2::new(x, y)
+    }
+
+    fn line(a: Point2, b: Point2) -> ProfileEdge {
+        ProfileEdge::Line { a, b }
+    }
+
+    fn arc(a: Point2, b: Point2, center: Point2, radius: f64) -> ProfileEdge {
+        ProfileEdge::Arc {
+            a,
+            b,
+            center,
+            radius,
+            ccw: true,
+        }
+    }
+
+    /// A circle of radius `r` about `c` as four counter-clockwise quarter arcs.
+    fn circle(c: Point2, r: f64) -> Vec<ProfileEdge> {
+        let v = [
+            p(c.x() + r, c.y()),
+            p(c.x(), c.y() + r),
+            p(c.x() - r, c.y()),
+            p(c.x(), c.y() - r),
+        ];
+        (0..4).map(|i| arc(v[i], v[(i + 1) % 4], c, r)).collect()
+    }
+
+    #[test]
+    fn theta_minus_sin_keeps_its_digits_at_small_angles() {
+        // Far below the series switch the function IS its first term.
+        for theta in [1e-8_f64, 1e-5, -1e-5] {
+            let first = theta * theta * theta / 6.0;
+            let got = theta_minus_sin(theta);
+            assert!(
+                (got - first).abs() <= 1e-9 * first.abs(),
+                "{theta}: {got} vs {first}"
+            );
+        }
+        // Where the plain subtraction is still accurate the two forms agree.
+        for theta in [0.3_f64, 0.49, -0.49] {
+            let plain = theta - theta.sin();
+            let got = theta_minus_sin(theta);
+            assert!(
+                (got - plain).abs() <= 1e-13 * plain.abs(),
+                "{theta}: {got} vs {plain}"
+            );
+        }
+        assert_eq!(theta_minus_sin(0.0), 0.0);
+        assert_eq!(theta_minus_sin(2.0), 2.0 - 2.0_f64.sin());
+    }
+
+    #[test]
+    fn minor_sweep_is_signed_by_the_turn_and_sees_a_short_arc() {
+        let o = p(0.0, 0.0);
+        let quarter = minor_sweep_signed(p(1.0, 0.0), p(0.0, 1.0), o);
+        assert!((quarter - PI / 2.0).abs() < 1e-15, "{quarter}");
+        let back = minor_sweep_signed(p(0.0, 1.0), p(1.0, 0.0), o);
+        assert!((back + PI / 2.0).abs() < 1e-15, "{back}");
+        // 0.1 mm of a 10 km circle: the sweep is atan(1e-8).
+        let short = minor_sweep_signed(p(1e4, 0.0), p(1e4, 1e-4), o);
+        assert!((short - 1e-8).abs() < 1e-22, "{short}");
+    }
+
+    #[test]
+    fn signed_area_of_a_circle_follows_its_traversal() {
+        let (ccw, bound) = arc_loop_signed_area2(&circle(p(0.0, 0.0), 1.0));
+        assert!((ccw - 2.0 * PI).abs() < 1e-14, "{ccw}");
+        assert!(bound >= ccw);
+        let (cw, _) = arc_loop_signed_area2(&reverse_arc_loop(&circle(p(0.0, 0.0), 1.0)));
+        assert!((cw + 2.0 * PI).abs() < 1e-14, "{cw}");
+        // Taken about the loop's own first vertex: a loop a long way from
+        // the origin keeps its area.
+        let (far, _) = arc_loop_signed_area2(&circle(p(1e6, -1e6), 1.0));
+        assert!((far - 2.0 * PI).abs() < 1e-9, "{far}");
+        assert_eq!(arc_loop_signed_area2(&[]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn reversing_a_loop_twice_is_the_loop() {
+        let mut edges = circle(p(0.5, 0.25), 2.0);
+        edges[1] = line(edges[1].start(), edges[1].end());
+        let reversed = reverse_arc_loop(&edges);
+        // Still a chain, walked the other way.
+        for i in 0..reversed.len() {
+            assert_eq!(
+                reversed[i].end(),
+                reversed[(i + 1) % reversed.len()].start()
+            );
+        }
+        assert_eq!(reversed[0].start(), edges[3].end());
+        assert!(matches!(reversed[0], ProfileEdge::Arc { ccw: false, .. }));
+        assert_eq!(reverse_arc_loop(&reversed), edges);
+    }
+
+    /// A 4 × 4 square with a vertex at every edge midpoint, so each axis ray
+    /// from its centre runs into a vertex.
+    fn square_with_midpoints() -> Vec<ProfileEdge> {
+        let v = [
+            p(0.0, 0.0),
+            p(2.0, 0.0),
+            p(4.0, 0.0),
+            p(4.0, 2.0),
+            p(4.0, 4.0),
+            p(2.0, 4.0),
+            p(0.0, 4.0),
+            p(0.0, 2.0),
+        ];
+        (0..8).map(|i| line(v[i], v[(i + 1) % 8])).collect()
+    }
+
+    #[test]
+    fn a_witness_in_line_with_vertices_is_decided_by_another_ray() {
+        let region = square_with_midpoints();
+        // Every axis ray from the centre is degenerate; an oblique one is not.
+        assert_eq!(point_in_arc_region(p(2.0, 2.0), &region), Some(true));
+        // Outside, with both vertices of its row on the +x ray.
+        assert_eq!(point_in_arc_region(p(-2.0, 2.0), &region), Some(false));
+        assert_eq!(point_in_arc_region(p(6.0, 2.0), &region), Some(false));
+        // A single ray's own verdicts.
+        let far = p(5.0, 2.0);
+        assert_eq!(ray_crossing_parity(p(2.0, 2.0), far, &region), None);
+        assert_eq!(
+            ray_crossing_parity(p(2.0, 1.0), p(5.0, 1.0), &region),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn a_ray_tangent_to_an_arc_is_degenerate_and_another_decides() {
+        // Two unit discs' worth of geometry: the witness sits level with the
+        // top of the circle, so its +x ray is tangent there.
+        let region = circle(p(0.0, 0.0), 1.0);
+        assert_eq!(point_in_arc_region(p(-3.0, 1.0), &region), Some(false));
+        assert_eq!(point_in_arc_region(p(0.25, 0.5), &region), Some(true));
+    }
+}
