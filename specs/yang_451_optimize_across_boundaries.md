@@ -794,7 +794,7 @@ every triangle written has positive area on its surface's normal.
    corpus and sweep A/B. **WIRED 2026-12-30 (§18).**
 3. The window forms the primitive declines (§18.3): a crossing on a
    crease vertex, a window that is not a disc, a polygon with no
-   triangulation on its side.
+   triangulation on its side. **LANDED 2026-12-30 (§19).**
 4. Then one planner for the cone-section records and these (§16 "Next").
 
 ### 17.5 The seating as a window re-mesh (supersedes §17.2 steps 2 – 4)
@@ -909,10 +909,116 @@ P0047's seated ×2 run passes every oracle, the on-surface ones included,
 and is the same solid the ×4 run gave. S1 is a plane in P0047 and a cone
 in P0046 and R0032, so the seating holds on a curved face.
 
-**Left (increment 3).** Nine regions the mesh primitive declines, by
+**Left (increment 3).** Eight regions the mesh primitive declines, by
 reason: a crossing that stands on a crease vertex (3: use the vertex, split
 nothing — §17.5 says so and the primitive does not do it yet); a window
 that is not a disc (3); a polygon with no triangulation on its side of the
 crease (2: both on R0032's cone flanks — the ear clipper triangulates
 against one averaged normal). And P0049's region, whose bound sits on the
 crossing.
+
+## 19. The window read from the mesh: the declined forms (2026-12-30, ledger N90)
+
+§18.3 left eight regions the primitive declined, under three messages. Each
+was dumped (window triangles, border, positions) before anything changed.
+What the messages hid:
+
+| message (§18.3) | regions | what the mesh showed |
+|---|---|---|
+| a crossing stands on a crease vertex | P0007, P0037 ×2 | the crossing IS a vertex the crease already has, to 1e-14 of the edge (Stage 1 put a tessellation vertex there); both crossings in every one |
+| the window is not a disc | R0032 ×1 | the strip's fan reaches the crease at the chain's end vertex only; one S2 triangle lies between it and the triangle on the crease edge |
+| the window is not a disc | P0045 ×2 | the same pinch — and `p` is on S1's surface on the far side of the crease, where S1's face is not (a 60° edge: the midpoint's own target lay past the crease on S2, and its continuation lies past it on S1) |
+| no triangulation on its side | R0032 ×1 | `p` on S1's surface on the far side of the crease (the cap was wound backwards) |
+| no triangulation on its side | R0032 ×1 | S1's first row is a sliver; grown by its neighbour it is S1's whole width there, 1.0, and `p` is 1.4 in: past S1's far edge, where the next triangle is another face's. No crease of S1 fired on `p_b → p` (a seam of one surface is not in the crease index; the edge's kind was not read) |
+
+So two messages named a window the primitive could not form, and under
+them were two different things: windows it should form, and points that
+are not in S1's face at all. Neither had to do with a cone flank's
+normal (§18.3's guess).
+
+### 19.1 Built (`s451_seat.rs`)
+
+1. **A crossing within roundoff of a crease vertex is that vertex.**
+   (`At::Vertex`; within `COLLINEAR_SIN` of the edge's parameter range and
+   of its length.) The crease is not split there, no vertex is added, and
+   the vertex is the chain's own end: the strip's polygon on that side is
+   the border from the bound to it and may be empty. The other operand's
+   triangles on the polyline edge are split at the crease vertex, which
+   joins their sheets; a sheet triangle that already has it declines.
+   `Seated` says which of q1, q2 it added; only those and `p` are
+   `moved`, get bare parameter entries and are checked non-degenerate —
+   the crease vertex did not move, and its other triangles are the
+   relocation's, for the §4.4.1 update.
+2. **A strip that reaches the crease only at an end of the chain is
+   closed through that vertex.** From the S2 triangle on the chain's end
+   edge, round the end vertex, the S2 triangles up to the first one of
+   the strip's fan are the strip's. A walk that ends anywhere else adds
+   nothing.
+3. **S1's part grows across every edge the arc `q1, p, q2` crosses**
+   (each triangle's own plane), at most `MAX_WINDOW_GROWTH = 16`
+   triangles. It makes item 4 a reading of S1's face and not of its first
+   row; no corpus region seats by it (R0032's sliver row grows by one
+   triangle and `p` is past that too).
+4. **`p` must lie in one of S1's triangles of the window.** This is the
+   reading §18.1 left to "the cap must triangulate": said once, before
+   any polygon is built, with its own message. It declines `p` on the far
+   side of the crease and `p` past S1's far edge alike — in both the
+   continuation left S1's face and "after crossing boundaries the
+   optimization still fails" (`:664-666`), which is §4.5.2's.
+5. **A sheet triangle on both polyline edges is triangulated as the
+   polygon `v0, q1, p, q2, v1`.** The edge split cut its corner
+   `q1, p, q2` off; where the arc on S1 is straight (a plane's section of
+   a plane: P0007, P0037) that corner has no area. The polygon is ear-
+   clipped about its own normal; one with no area declines.
+
+Pins (`tests_unit/s451_seat.rs`, 15): a crossing on a crease vertex takes
+the vertex; two crossings on crease vertices add no vertex; the strip
+closed through the end vertex; the first row grown across the crossed
+edge, and declined when there is nothing to grow into; the sheet polygon
+on a straight arc; a point above the crease declined by item 4.
+
+### 19.2 Measured
+
+One release build against increment 2's (§18), single cases with the
+§4.5.1 and §4.5.2 traces, then the corpus and the sweep.
+
+| case | regions planned | seated (§18 → now) | declined by the mesh | the natural run's failures |
+|---|---|---|---|---|
+| P0037 | 2 | 0 → 2 | — | 6 → 1 (the four certificate fires and the illegal intersection go; a missed intersection elsewhere stays) |
+| P0007 | 1 | 0 → 1 | — | 4 → 2 |
+| R0032 | 6 | 3 → 4 | 2: `p` outside S1's triangles (one past the crease, one past S1's far edge) | 22 → 20 |
+| P0045 | 2 | 0 | 2: `p` outside S1's triangles (past the crease) | unchanged |
+| P0046 | 2 | 2 | — | unchanged |
+| P0047 | 1 | 1 | — | unchanged |
+| P0049 | 0 | — | — | the planner declines (§18.3) |
+
+- **Corpus 360C / 0W / 9E / 5EE / 0T; `results.json` byte-identical.** 10
+  regions seat, 4 decline, every decline with item 4's message. Each of
+  the seven cases adopts at the rung it did and gives the same solid
+  (geometry hash).
+- **Rotation sweep** (373 cases × reference + 4 motions, R0025 out):
+  1,389 OK / 97 ERR / 6 DIFF, all 1,865 lines identical to §18's build.
+  Over its builds 51 regions seat (32 before: + P0037 10, P0007 5,
+  R0032 4) and 27 decline (43 before): C0065 8, P0045 8, R0032 11.
+- A corpus-wide trace of the planners (one `single_case` run per case,
+  every rung): the recorded-failure planner `s451_plan_repairs` plans 41
+  regions in 10 cases (P0005 23, R0003 12, P0009 6, P0008 5, R0004 4,
+  P0015 3, R0049 2, C0065, P0029, P0045) and declines 6: four at an open
+  chain end (P0015 ×3, P0029 — no second bound, §4.5.2's by `:664`) and
+  two on a surface pair that is not cone + plane (C0065, P0045). Its own
+  "the midpoint's step leaves its face" decline does not occur.
+
+### 19.3 Left
+
+1. **One planner** (§17.4 item 4). The recorded-failure planner is cone +
+   plane and torus only; its two corpus declines on another pair are the
+   measured customers, both CORRECT today through §4.5.2. Its step that
+   leaves a face would go to `s451_plan_seat`; no corpus run takes that
+   branch.
+2. **`p` past S1.** The four declines are regions where the continuation
+   leaves S1 again. The paper's Fig. 12 has one boundary; these are
+   §4.5.2's (`:664-666`), and stay so.
+3. The owner's two readings (§18.1: the side of C_b read from the mesh —
+   now item 4's "in one of S1's triangles"; the arc below the model
+   tolerance).
+

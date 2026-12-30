@@ -22,8 +22,9 @@
 //! operand's two sheets follow the polyline: its edges are split at q1 and
 //! q2 and the region's point moves to p.
 //!
-//! NOT WIRED. [`seat_across_boundary`] is the mesh primitive alone; the
-//! planner still declines a midpoint whose step leaves its face.
+//! [`seat_across_boundary`] is the mesh primitive alone; the planner
+//! (`s451::s451_plan_seat`) gives it the three points and the stage applies
+//! it on a copy of the arrangement.
 
 use crate::brep::TriangleSideLabel;
 use crate::{InputId, Mesh, TriangleAttribution};
@@ -51,11 +52,24 @@ pub(crate) struct SeatInput {
     pub q2: Point3,
 }
 
-/// The two vertices a seating adds, at q1 and q2.
+/// The vertices at q1 and q2 after a seating. A crossing that stands on a
+/// vertex the crease already has keeps that vertex; any other is added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Seated {
     pub a1: u32,
     pub a2: u32,
+    /// Whether the seating added the vertex.
+    pub a1_new: bool,
+    pub a2_new: bool,
+}
+
+impl Seated {
+    /// The vertices the seating appended to the mesh, in index order.
+    pub(crate) fn added(&self) -> impl Iterator<Item = u32> {
+        [(self.a1, self.a1_new), (self.a2, self.a2_new)]
+            .into_iter()
+            .filter_map(|(v, new)| new.then_some(v))
+    }
 }
 
 type V3 = [f64; 3];
@@ -88,6 +102,11 @@ fn key(u: u32, w: u32) -> (u32, u32) {
 /// thinnest cap measured is 6e-5 of its chord (P0037); a crossing solved on
 /// a straight crease is off the crease's line by roundoff alone.
 const COLLINEAR_SIN: f64 = 1e-9;
+
+/// The most triangles the window takes beyond the fans and the first row.
+/// The measured windows take one or two; past this the region is not one
+/// Fig. 12 arc and is left to §4.5.2.
+const MAX_WINDOW_GROWTH: usize = 16;
 
 /// Triangulate the simple polygon `ring`, counter-clockwise about `n`, by
 /// clipping ears. `None` when the ring is not counter-clockwise about `n`
@@ -174,7 +193,7 @@ pub(crate) fn clip_ears(ring: &[u32], pos: &dyn Fn(u32) -> V3, n: V3) -> Option<
 /// module doc; spec §17.5).
 ///
 /// The window on X — the S2 strip between the polyline and the crease, the
-/// S2 fan round `m` on the other side, and S1's first row under the crease
+/// S2 fan round `m` on the other side, and S1's triangles under the crease
 /// from the edge that holds q1 to the edge that holds q2 — is replaced by
 /// five polygons, each triangulated on its own side of the crease:
 ///
@@ -190,6 +209,20 @@ pub(crate) fn clip_ears(ring: &[u32], pos: &dyn Fn(u32) -> V3, n: V3) -> Option<
 /// crease with no sheet of the other operand between them. Every other
 /// triangle on a polyline edge — the other operand's — is split at q1 or q2
 /// with its attribution, label and bound (the §4.3.4 refinement's split).
+///
+/// The window is read from the mesh, three ways beyond the fans and the
+/// first row:
+///
+/// - a crossing within roundoff of a crease vertex IS that vertex — the
+///   crease is not split there and the strip's polygon on that side may be
+///   empty;
+/// - a strip that reaches the crease only at an end of the chain is closed
+///   through that vertex's S2 triangles up to the crease;
+/// - S1's part grows across every edge the arc `q1, p, q2` crosses, so a
+///   first row thinner than the arc is deep does not leave `p` outside it.
+///
+/// `p` must lie in one of S1's triangles of the window; the crease's plane
+/// does not say which side of it S1 is on (a square edge has S1 in it).
 ///
 /// `bound(face, triangle)` gives a new triangle's `d(T)`. Nothing is
 /// changed unless every check passes; the `Err` names the first that fails.
@@ -258,9 +291,15 @@ pub(crate) fn seat_across_boundary(
         return Err("the region's point or a bound is a crease vertex".into());
     }
 
-    // The crease edge that holds a crossing, and the crossing's parameter on
-    // it from the edge's lower-indexed end.
-    let holds = |q: Point3| -> Result<((u32, u32), f64), String> {
+    // Where a crossing stands on the crease chain: inside an edge, at a
+    // parameter from the edge's lower-indexed end, or on a vertex the chain
+    // already has.
+    #[derive(Clone, Copy, PartialEq)]
+    enum At {
+        Edge((u32, u32), f64),
+        Vertex(u32),
+    }
+    let holds = |q: Point3| -> Result<At, String> {
         let qa = q.as_array();
         let mut best: Option<(f64, (u32, u32), f64)> = None;
         for &(u, w) in &crease {
@@ -286,80 +325,112 @@ pub(crate) fn seat_across_boundary(
             return Err("a crossing is not on a crease edge of the mesh".into());
         }
         if t <= COLLINEAR_SIN || t >= 1.0 - COLLINEAR_SIN {
-            return Err("a crossing stands on a crease vertex".into());
+            let c = if t < 0.5 { e.0 } else { e.1 };
+            if norm(sub(qa, old(c))) > COLLINEAR_SIN * len {
+                return Err("a crossing is off the end of its crease edge".into());
+            }
+            return Ok(At::Vertex(c));
         }
-        Ok((e, t))
+        Ok(At::Edge(e, t))
     };
-    let (e1, t1) = holds(q1)?;
-    let (e2, t2) = holds(q2)?;
+    let (at1, at2) = (holds(q1)?, holds(q2)?);
 
-    // x_L, the crease vertices strictly between the crossings, x_R.
-    let (x_l, c_mid, x_r): (u32, Vec<u32>, u32) = if e1 == e2 {
-        if (t1 - t2).abs() <= COLLINEAR_SIN {
+    // x_L, the crease vertices strictly between the crossings, x_R. A
+    // crossing on a vertex is its own end of the chain.
+    let (x_l, c_mid, x_r): (u32, Vec<u32>, u32) = match (at1, at2) {
+        (At::Vertex(a), At::Vertex(b)) if a == b => {
             return Err("the two crossings are one point of the crease".into());
         }
-        if t1 < t2 {
-            (e1.0, Vec::new(), e1.1)
-        } else {
-            (e1.1, Vec::new(), e1.0)
+        (At::Edge(e1, t1), At::Edge(e2, t2)) if e1 == e2 => {
+            if (t1 - t2).abs() <= COLLINEAR_SIN {
+                return Err("the two crossings are one point of the crease".into());
+            }
+            if t1 < t2 {
+                (e1.0, Vec::new(), e1.1)
+            } else {
+                (e1.1, Vec::new(), e1.0)
+            }
         }
-    } else {
-        // The shortest crease path from an end of e1 to an end of e2.
-        const MAX_BETWEEN: usize = 16;
-        let mut found: Option<Vec<u32>> = None;
-        for start in [e1.0, e1.1] {
-            let mut prev: BTreeMap<u32, u32> = BTreeMap::new();
-            let mut frontier = vec![start];
-            let mut seen: BTreeSet<u32> = [start].into_iter().collect();
-            let mut hit: Option<u32> = (start == e2.0 || start == e2.1).then_some(start);
-            let mut depth = 0;
-            while hit.is_none() && !frontier.is_empty() && depth < MAX_BETWEEN {
-                depth += 1;
-                let mut next = Vec::new();
-                for &u in &frontier {
-                    for &w in crease_adj.get(&u).into_iter().flatten() {
-                        let e = key(u, w);
-                        if e == e1 || e == e2 || !seen.insert(w) {
-                            continue;
+        _ => {
+            // The shortest crease path from the first crossing to the second,
+            // through neither crossing's own edge.
+            const MAX_BETWEEN: usize = 16;
+            let ends = |at: At| -> Vec<u32> {
+                match at {
+                    At::Edge(e, _) => vec![e.0, e.1],
+                    At::Vertex(c) => vec![c],
+                }
+            };
+            let split = |e: (u32, u32)| -> bool {
+                [at1, at2]
+                    .iter()
+                    .any(|at| matches!(at, At::Edge(x, _) if *x == e))
+            };
+            let goals = ends(at2);
+            let mut found: Option<Vec<u32>> = None;
+            for start in ends(at1) {
+                let mut prev: BTreeMap<u32, u32> = BTreeMap::new();
+                let mut frontier = vec![start];
+                let mut seen: BTreeSet<u32> = [start].into_iter().collect();
+                let mut hit: Option<u32> = goals.contains(&start).then_some(start);
+                let mut depth = 0;
+                while hit.is_none() && !frontier.is_empty() && depth < MAX_BETWEEN {
+                    depth += 1;
+                    let mut next = Vec::new();
+                    for &u in &frontier {
+                        for &w in crease_adj.get(&u).into_iter().flatten() {
+                            if split(key(u, w)) || !seen.insert(w) {
+                                continue;
+                            }
+                            prev.insert(w, u);
+                            if goals.contains(&w) {
+                                hit = Some(w);
+                            }
+                            next.push(w);
                         }
-                        prev.insert(w, u);
-                        if w == e2.0 || w == e2.1 {
-                            hit = Some(w);
-                        }
-                        next.push(w);
+                    }
+                    frontier = next;
+                }
+                if let Some(end) = hit {
+                    let mut path = vec![end];
+                    while let Some(&u) = prev.get(path.last().unwrap_or(&end)) {
+                        path.push(u);
+                    }
+                    path.reverse();
+                    if found.as_ref().is_none_or(|f| path.len() < f.len()) {
+                        found = Some(path);
                     }
                 }
-                frontier = next;
             }
-            if let Some(end) = hit {
-                let mut path = vec![end];
-                while let Some(&u) = prev.get(path.last().unwrap_or(&end)) {
-                    path.push(u);
-                }
-                path.reverse();
-                if found.as_ref().is_none_or(|f| path.len() < f.len()) {
-                    found = Some(path);
-                }
+            let mut path = found.ok_or("the crossings are not joined along the crease")?;
+            let (first, last) = (path[0], path[path.len() - 1]);
+            let other = |e: (u32, u32), v: u32| if e.0 == v { e.1 } else { e.0 };
+            let x_l = match at1 {
+                At::Edge(e, _) => other(e, first),
+                At::Vertex(c) => c,
+            };
+            let x_r = match at2 {
+                At::Edge(e, _) => other(e, last),
+                At::Vertex(c) => c,
+            };
+            if matches!(at2, At::Vertex(_)) {
+                path.pop();
             }
+            if matches!(at1, At::Vertex(_)) && !path.is_empty() {
+                path.remove(0);
+            }
+            (x_l, path, x_r)
         }
-        let path = found.ok_or("the crossings are not joined along the crease")?;
-        let (first, last) = (path[0], path[path.len() - 1]);
-        let other = |e: (u32, u32), v: u32| if e.0 == v { e.1 } else { e.0 };
-        (other(e1, first), path, other(e2, last))
     };
     if x_l == x_r {
         return Err("the crease closes on itself between the crossings".into());
     }
     let mid_set: BTreeSet<u32> = c_mid.iter().copied().collect();
-    let mut path_edges: BTreeSet<(u32, u32)> = BTreeSet::new();
-    {
-        let mut chain = vec![x_l];
-        chain.extend(c_mid.iter().copied());
-        chain.push(x_r);
-        for w in chain.windows(2) {
-            path_edges.insert(key(w[0], w[1]));
-        }
-    }
+    let chain: Vec<u32> = std::iter::once(x_l)
+        .chain(c_mid.iter().copied())
+        .chain(std::iter::once(x_r))
+        .collect();
+    let path_edges: BTreeSet<(u32, u32)> = chain.windows(2).map(|w| key(w[0], w[1])).collect();
 
     // m's S2 triangles fall in two fans, parted by the polyline's two edges:
     // the strip (it reaches the crease) and the far side.
@@ -429,6 +500,106 @@ pub(crate) fn seat_across_boundary(
         let on_path = (0..3).any(|k| path_edges.contains(&key(tri[k], tri[(k + 1) % 3])));
         if on_path || tri.iter().any(|u| mid_set.contains(u)) {
             window.insert(t, if is(t, s2) { Part::Strip } else { Part::First });
+        }
+    }
+    // A strip that reaches the crease only at an end of the chain: its fan
+    // and the S2 triangle on the chain's end edge share that vertex and no
+    // edge. The S2 triangles round the vertex between the two are the
+    // strip's as well.
+    for (c, along) in [(x_l, chain[1]), (x_r, chain[chain.len() - 2])] {
+        let Some(mut t) = edge_tris
+            .get(&key(c, along))
+            .and_then(|ts| ts.iter().copied().find(|&t| is(t, s2)))
+        else {
+            continue;
+        };
+        let mut from = along;
+        let mut gap: Vec<usize> = Vec::new();
+        let closes = loop {
+            let Some(&w) = mesh.tris[t].iter().find(|&&u| u != c && u != from) else {
+                break false;
+            };
+            let Some(o) = edge_tris
+                .get(&key(c, w))
+                .and_then(|ts| ts.iter().copied().find(|&o| o != t && is(o, s2)))
+            else {
+                break false;
+            };
+            if let Some(&part) = window.get(&o) {
+                break part == Part::Strip;
+            }
+            gap.push(o);
+            if gap.len() > MAX_WINDOW_GROWTH {
+                break false;
+            }
+            (from, t) = (w, o);
+        };
+        if closes {
+            for o in gap {
+                window.insert(o, Part::Strip);
+            }
+        }
+    }
+    // S1's part grows across every edge the arc q1, p, q2 crosses.
+    {
+        let (qa, pa, qb) = (q1.as_array(), p.as_array(), q2.as_array());
+        let mut queue: Vec<usize> = window
+            .iter()
+            .filter(|&(_, &pt)| pt == Part::First)
+            .map(|(&t, _)| t)
+            .collect();
+        let mut grown = 0;
+        while let Some(t) = queue.pop() {
+            let tri = mesh.tris[t];
+            let n = cross(sub(old(tri[1]), old(tri[0])), sub(old(tri[2]), old(tri[0])));
+            for k in 0..3 {
+                let (u, w) = (tri[k], tri[(k + 1) % 3]);
+                if crease.contains(&key(u, w)) {
+                    continue;
+                }
+                let (pu, pw) = (old(u), old(w));
+                let crossed = [(qa, pa), (pa, qb)].iter().any(|&(a, b)| {
+                    let side = |s: V3, e: V3, x: V3| dot(cross(sub(e, s), sub(x, s)), n);
+                    side(a, b, pu) * side(a, b, pw) < 0.0 && side(pu, pw, a) * side(pu, pw, b) < 0.0
+                });
+                if !crossed {
+                    continue;
+                }
+                let Some(o) = edge_tris
+                    .get(&key(u, w))
+                    .and_then(|ts| ts.iter().copied().find(|&o| o != t && is(o, s1)))
+                else {
+                    continue;
+                };
+                if window.contains_key(&o) {
+                    continue;
+                }
+                grown += 1;
+                if grown > MAX_WINDOW_GROWTH {
+                    return Err("the arc on the neighbour crosses too many of its triangles".into());
+                }
+                window.insert(o, Part::First);
+                queue.push(o);
+            }
+        }
+        // The arc ends inside S1's part. Where it does not, p is not in
+        // S1's face: it lies on S1's surface on the other side of the
+        // crease (across an acute edge the surface runs on past it), or
+        // past a seam or S1's far crease. S1's own triangles say so; the
+        // crease's plane does not (a square edge has S1 in it).
+        let holds_p = window
+            .iter()
+            .filter(|&(_, &pt)| pt == Part::First)
+            .any(|(&t, _)| {
+                let [a, b, c] = mesh.tris[t].map(old);
+                let n = cross(sub(b, a), sub(c, a));
+                [(a, b), (b, c), (c, a)].iter().all(|&(s, e)| {
+                    let (d, w) = (sub(e, s), sub(pa, s));
+                    dot(cross(d, w), n) >= -COLLINEAR_SIN * norm(d) * norm(w) * norm(n)
+                })
+            });
+        if !holds_p {
+            return Err("the continued point is outside the neighbour's triangles".into());
         }
     }
     let label_of = |part: Part| -> Result<TriangleSideLabel, String> {
@@ -544,13 +715,21 @@ pub(crate) fn seat_across_boundary(
         }
     }
 
-    // New vertices and positions.
-    let a1 = u32::try_from(nv).map_err(|_| "vertex count overflows")?;
-    let a2 = a1 + 1;
+    // The vertices at the crossings, and positions after the seating. A
+    // crossing on a crease vertex keeps that vertex where it is.
+    let fresh = u32::try_from(nv).map_err(|_| "vertex count overflows")?;
+    let (a1, a1_new) = match at1 {
+        At::Vertex(c) => (c, false),
+        At::Edge(..) => (fresh, true),
+    };
+    let (a2, a2_new) = match at2 {
+        At::Vertex(c) => (c, false),
+        At::Edge(..) => (fresh + u32::from(a1_new), true),
+    };
     let placed = |v: u32| -> V3 {
-        if v == a1 {
+        if v == a1 && a1_new {
             q1.as_array()
-        } else if v == a2 {
+        } else if v == a2 && a2_new {
             q2.as_array()
         } else if v == m {
             p.as_array()
@@ -578,12 +757,23 @@ pub(crate) fn seat_across_boundary(
     let n1 = facing(&[Part::First])?;
 
     let verts_of = |from: usize, to: usize| ring[from..to].iter().map(|&(v, _)| v);
+    // A crossing on the strip's own crease end leaves that side no polygon.
+    let closed = |mut ring: Vec<u32>| -> Vec<u32> {
+        ring.dedup();
+        if ring.len() > 1 && ring.first() == ring.last() {
+            ring.pop();
+        }
+        ring
+    };
     let mut strip_left: Vec<u32> = verts_of(0, i_l + 1).collect();
     strip_left.push(a1);
+    let strip_left = closed(strip_left);
     let mut rest: Vec<u32> = verts_of(i_l, i_r + 1).collect();
     rest.extend([a2, m, a1]);
+    let rest = closed(rest);
     let mut strip_right: Vec<u32> = verts_of(i_r, i_1 + 1).collect();
     strip_right.push(a2);
+    let strip_right = closed(strip_right);
     let mut far: Vec<u32> = verts_of(i_1, k).collect();
     far.extend([v0, a1]);
     far.extend(c_mid.iter().copied());
@@ -598,7 +788,11 @@ pub(crate) fn seat_across_boundary(
         (rest, s1, first_label, n1),
     ];
     let mut made: Vec<([u32; 3], u32, TriangleSideLabel)> = Vec::new();
-    for (ring, face, label, n) in &mut polygons {
+    for (i, (ring, face, label, n)) in polygons.iter_mut().enumerate() {
+        // The strip's two polygons (the first two) may be empty.
+        if i < 2 && ring.len() < 3 {
+            continue;
+        }
         if reversed {
             ring.reverse();
         }
@@ -612,8 +806,54 @@ pub(crate) fn seat_across_boundary(
     let mut inserts: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
     inserts.insert(key(v0, m), vec![a1]);
     inserts.insert(key(m, v1), vec![a2]);
-    mesh.verts.push(q1);
-    mesh.verts.push(q2);
+    // A crease vertex that takes a crossing joins the other operand's
+    // sheets there; a sheet triangle that already has it cannot be split
+    // at it.
+    //
+    // A sheet triangle on BOTH polyline edges is the polygon
+    // v0, q1, p, q2, v1 after the seating. Cutting its corner q1, p, q2 off
+    // leaves a triangle with no area wherever the arc on S1 is straight (a
+    // plane's section of a plane), so the polygon is triangulated as a
+    // polygon.
+    let mut corner_sheets: BTreeMap<usize, Vec<[u32; 3]>> = BTreeMap::new();
+    for (t, tri) in mesh.tris.iter().enumerate() {
+        if window.contains_key(&t) {
+            continue;
+        }
+        let on = |e: (u32, u32)| tri.contains(&e.0) && tri.contains(&e.1);
+        for (e, a) in [(key(v0, m), a1), (key(m, v1), a2)] {
+            if on(e) && tri.contains(&a) {
+                return Err(
+                    "a crossing's crease vertex is already on the other operand's sheet".into(),
+                );
+            }
+        }
+        if !(on(key(v0, m)) && on(key(m, v1))) {
+            continue;
+        }
+        let i = tri.iter().position(|&u| u == m).unwrap_or(0);
+        let (x, y) = (tri[(i + 1) % 3], tri[(i + 2) % 3]);
+        let crossing = |u: u32| if u == v0 { a1 } else { a2 };
+        let ring = [m, crossing(x), x, y, crossing(y)];
+        let o = placed(m);
+        let mut n = [0.0; 3];
+        for w in ring[1..].windows(2) {
+            let c = cross(sub(placed(w[0]), o), sub(placed(w[1]), o));
+            n = [n[0] + c[0], n[1] + c[1], n[2] + c[2]];
+        }
+        let l = norm(n);
+        let parts = (l.is_finite() && l > 0.0)
+            .then(|| clip_ears(&ring, &placed, [n[0] / l, n[1] / l, n[2] / l]))
+            .flatten()
+            .ok_or("a sheet of the other operand has no area at the seated point")?;
+        corner_sheets.insert(t, parts);
+    }
+    if a1_new {
+        mesh.verts.push(q1);
+    }
+    if a2_new {
+        mesh.verts.push(q2);
+    }
     mesh.verts[m as usize] = p;
     let old_tris = std::mem::take(&mut mesh.tris);
     let old_attr = std::mem::take(attribution);
@@ -624,7 +864,10 @@ pub(crate) fn seat_across_boundary(
             continue;
         }
         let mut parts: Vec<[u32; 3]> = Vec::new();
-        super::refine::split_triangle(*tri, &inserts, &mut parts);
+        match corner_sheets.remove(&t) {
+            Some(made) => parts = made,
+            None => super::refine::split_triangle(*tri, &inserts, &mut parts),
+        }
         for part in parts {
             mesh.tris.push(part);
             attribution.push(old_attr[t]);
@@ -643,5 +886,10 @@ pub(crate) fn seat_across_boundary(
         side_labels.push(label);
         tri_bounds.push(bound(face, corners));
     }
-    Ok(Seated { a1, a2 })
+    Ok(Seated {
+        a1,
+        a2,
+        a1_new,
+        a2_new,
+    })
 }

@@ -4955,8 +4955,11 @@ fn stage4_relocate_and_correct_inner(
                 },
             )
             .and_then(|s| {
+                // The points the seating placed. A crease vertex that took
+                // a crossing did not move: its other triangles are as the
+                // relocation left them and the §4.4.1 update's to rebuild.
                 let placed: std::collections::HashSet<u32> =
-                    [seat.survivor, s.a1, s.a2].into_iter().collect();
+                    std::iter::once(seat.survivor).chain(s.added()).collect();
                 validate_relocated_triangles(&mesh2, attribution, &placed)
                     .map(|()| s)
                     .map_err(|e| format!("a triangle on a seated point is degenerate: {e}"))
@@ -4987,7 +4990,7 @@ fn stage4_relocate_and_correct_inner(
             tri_bounds.bounds = bounds2;
             *tangential_verts = tangential2;
             // q1 and q2 take their coordinates by incidence; p leaves S2.
-            vertex_params.push_bare(2);
+            vertex_params.push_bare(s.added().count());
             vertex_params.drop_face(
                 seat.survivor,
                 crate::param_surface::carried::FaceRef {
@@ -5001,7 +5004,8 @@ fn stage4_relocate_and_correct_inner(
             if let Some(e) = s4_entry_pos.get_mut(seat.survivor as usize) {
                 *e = seat.p_b.as_array();
             }
-            moved.extend([seat.survivor, s.a1, s.a2]);
+            moved.insert(seat.survivor);
+            moved.extend(s.added());
             relocations.retain(|&(w, _)| w != seat.survivor && !seat.victims.contains(&w));
             collapsed_any = true;
         }

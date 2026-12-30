@@ -413,8 +413,20 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   the face it bounds: the neighbour across a square edge lies IN that
   plane, and across an acute edge on the face's own side of it. A test
   "the continued point crossed the divider" refused P0047's Fig. 12
-  region; the side is read from the mesh (the seated cap must be positive
-  on S1's triangles).
+  region; the side is read from the mesh (the continued point must lie in
+  one of S1's triangles under the crease).
+- **A decline's message names the check that fired, not what the mesh
+  holds** (ledger N90, 2026-12-30). "The window is not a disc" covered a
+  window the seating should have formed AND a continued point outside
+  S1's face; "no triangulation" was guessed to be a cone's normal and was
+  neither. Dump the triangles, the border and the positions of every
+  declined region before designing for its message.
+- **A seam is not a crease.** `CreaseIndex` leaves out a loop edge whose
+  neighbour has the same surface, so `CreaseCache::crossed` cannot see a
+  point leave a FACE across one. (R0032 has a continued point 1.4 into a
+  face 1.0 wide with no crease fired; whether that far edge is a seam was
+  not read.) Stage 1 also puts tessellation vertices on crossings: a
+  solved crossing can be an existing crease vertex to 1e-14.
 - **A test binary that re-executes itself must not be rebuilt mid-run.**
   The assay runs each case as a subprocess of its own executable: run a
   long corpus or sweep from a COPY of the binary, and build baselines in a

@@ -360,19 +360,275 @@ fn a_crease_vertex_between_the_crossings_stays_on_the_crease() {
     }
 }
 
+/// The curve after a seating whose crossings may stand on crease vertices:
+/// two triangles of the other operand on each of its four edges, S1 between
+/// the crossings, each face's area as it was, nothing folded.
+fn assert_curve(s: &Strip, before: (f64, f64), a1: u32, a2: u32, crease: &[u32]) {
+    assert!(s.in_step(), "per-triangle arrays in step");
+    assert_eq!(s.mesh.verts[M as usize], p(0.5, -0.05, 0.0));
+    assert_eq!(s.on_edge(V0, a1).2, 2);
+    assert_eq!(s.on_edge(a1, M), (0, 2, 2));
+    assert_eq!(s.on_edge(M, a2), (0, 2, 2));
+    assert_eq!(s.on_edge(a2, V1).2, 2);
+    for w in crease.windows(2) {
+        assert_eq!(s.on_edge(w[0], w[1]), (1, 1, 0), "crease edge {w:?}");
+    }
+    let (a2_after, ccw2) = s.face_area(S2);
+    let (a1_after, ccw1) = s.face_area(S1);
+    assert!(ccw2 && ccw1, "no triangle of X is folded");
+    assert!(
+        (a2_after - before.0).abs() < 1e-12,
+        "S2's area is conserved"
+    );
+    assert!(
+        (a1_after - before.1).abs() < 1e-12,
+        "S1's area is conserved"
+    );
+}
+
+/// A crossing within roundoff of a crease vertex is that vertex: the crease
+/// is not split there, the strip has no polygon on that side, and the curve
+/// runs along the mesh edge from the bound to the vertex.
 #[test]
-fn a_crossing_on_a_crease_vertex_is_declined_and_nothing_changes() {
+fn a_crossing_on_a_crease_vertex_takes_the_vertex() {
     let mut s = strip_rungs_outside();
-    let (mesh, att) = (s.mesh.clone(), s.att.clone());
-    let err = s
+    let before = (s.face_area(S2).0, s.face_area(S1).0);
+    let verts = s.mesh.verts.len();
+    let seated = s
         .seat(&SeatInput {
-            q1: p(0.0, 0.0, 0.0),
+            q1: p(0.0, 1e-17, 0.0),
             ..region()
         })
-        .unwrap_err();
-    assert!(err.contains("stands on a crease vertex"), "{err}");
-    assert_eq!(s.mesh, mesh);
-    assert_eq!(s.att, att);
+        .expect("seats");
+    assert_eq!((seated.a1, seated.a1_new, seated.a2_new), (CA, false, true));
+    assert_eq!(seated.added().collect::<Vec<_>>(), vec![seated.a2]);
+    assert_eq!(s.mesh.verts.len(), verts + 1);
+    assert_eq!(s.mesh.verts[CA as usize], p(0.0, 0.0, 0.0), "CA stays");
+    assert_eq!(s.mesh.verts[seated.a2 as usize], p(0.6, 0.0, 0.0));
+    assert_curve(&s, before, CA, seated.a2, &[CA, seated.a2, CB]);
+    // V0–CA was the strip's border; the far side now ends on it.
+    assert_eq!(s.on_edge(V0, CA), (1, 0, 2));
+    assert_eq!(s.on_edge(seated.a2, V1), (2, 0, 2));
+    assert!(s.x_is_closed_inside(&BORDER));
+}
+
+/// P0007's and P0037's shape: both crossings are crease vertices with one
+/// crease vertex between them. Nothing is added; the strip's fan becomes the
+/// far side and the cap.
+#[test]
+fn two_crossings_on_crease_vertices_add_no_vertex() {
+    const QA: u32 = 9;
+    const QB: u32 = 10;
+    const C: u32 = 11;
+    let mut s = strip_rungs_outside();
+    s.mesh
+        .verts
+        .extend([p(0.4, 0.0, 0.0), p(0.6, 0.0, 0.0), p(0.5, 0.0, 0.0)]);
+    s.mesh.tris.clear();
+    s.att.clear();
+    s.labels.clear();
+    s.bounds.clear();
+    s.x([CA, QA, V0], S2, NEAR);
+    s.x([QA, M, V0], S2, NEAR);
+    s.x([QA, C, M], S2, NEAR);
+    s.x([C, QB, M], S2, NEAR);
+    s.x([QB, V1, M], S2, NEAR);
+    s.x([QB, CB, V1], S2, NEAR);
+    s.x([V0, M, F], S2, FAR);
+    s.x([M, V1, F], S2, FAR);
+    s.x([QA, CA, S], S1, NEAR);
+    s.x([C, QA, S], S1, NEAR);
+    s.x([QB, C, S], S1, NEAR);
+    s.x([CB, QB, S], S1, NEAR);
+    s.sheet(V0, M, YT, YB);
+    s.sheet(M, V1, YT, YB);
+    let before = (s.face_area(S2).0, s.face_area(S1).0);
+    let verts = s.mesh.verts.len();
+    let seated = s.seat(&region()).expect("seats");
+    assert_eq!((seated.a1, seated.a2), (QA, QB));
+    assert_eq!(seated.added().count(), 0);
+    assert_eq!(s.mesh.verts.len(), verts);
+    assert_seated(&s, before, QA, QB, &[CA, QA, C, QB, CB]);
+    assert!(s.x_is_closed_inside(&BORDER));
+    // C is on the far side and the cap only.
+    for (t, tri) in s.mesh.tris.iter().enumerate() {
+        if tri.contains(&C) {
+            assert_eq!(s.labels[t], label(FAR), "triangle {tri:?} on C");
+        }
+    }
+}
+
+/// P0037's shape: the crease dips between two crossings that are crease
+/// vertices, the arc on S1 is a straight line through them, and the other
+/// operand has ONE triangle on both polyline edges. Cut at the crossings,
+/// that triangle's corner q1, p, q2 has no area; the sheet is triangulated
+/// as the polygon v0, q1, p, q2, v1 instead.
+#[test]
+fn a_sheet_triangle_on_both_polyline_edges_keeps_its_area_on_a_straight_arc() {
+    const QA: u32 = 9;
+    const QB: u32 = 10;
+    const C: u32 = 11;
+    let mut s = Strip::new(vec![
+        p(0.0, 0.0, 0.0),  // CA
+        p(1.0, 0.0, 0.0),  // CB
+        p(0.2, 0.2, 0.0),  // V0
+        p(0.5, 0.3, 0.0),  // M
+        p(0.8, 0.2, 0.0),  // V1
+        p(0.5, 1.0, 0.0),  // F
+        p(0.5, -1.0, 0.0), // S
+        p(0.5, 0.3, 1.0),  // YT
+        p(0.5, 0.3, -1.0), // YB (unused: the lower sheet is one triangle)
+        p(0.4, 0.0, 0.0),  // QA
+        p(0.6, 0.0, 0.0),  // QB
+        p(0.5, 0.1, 0.0),  // C: the crease dips into S2 here
+    ]);
+    s.x([CA, QA, V0], S2, NEAR);
+    s.x([QA, M, V0], S2, NEAR);
+    s.x([QA, C, M], S2, NEAR);
+    s.x([C, QB, M], S2, NEAR);
+    s.x([QB, V1, M], S2, NEAR);
+    s.x([QB, CB, V1], S2, NEAR);
+    s.x([V0, M, F], S2, FAR);
+    s.x([M, V1, F], S2, FAR);
+    s.x([QA, CA, S], S1, NEAR);
+    s.x([C, QA, S], S1, NEAR);
+    s.x([QB, C, S], S1, NEAR);
+    s.x([CB, QB, S], S1, NEAR);
+    for tri in [[V0, M, YT], [M, V1, YT], [V1, M, V0]] {
+        s.mesh.tris.push(tri);
+        s.att.push(Some(TriangleAttribution {
+            input: InputId::B,
+            face: 0,
+        }));
+        s.labels.push(label(20));
+        s.bounds.push(0.0);
+    }
+    let before = (s.face_area(S2).0, s.face_area(S1).0);
+    let seated = s
+        .seat(&SeatInput {
+            p: p(0.5, 0.0, 0.0),
+            ..region()
+        })
+        .expect("seats");
+    assert_eq!((seated.a1, seated.a2), (QA, QB));
+    assert!(s.in_step());
+    assert_eq!(s.on_edge(V0, QA), (2, 0, 2));
+    assert_eq!(s.on_edge(QA, M), (0, 2, 2));
+    assert_eq!(s.on_edge(M, QB), (0, 2, 2));
+    assert_eq!(s.on_edge(QB, V1), (2, 0, 2));
+    let (a2_after, ccw2) = s.face_area(S2);
+    let (a1_after, ccw1) = s.face_area(S1);
+    assert!(ccw2 && ccw1, "no triangle of X is folded");
+    assert!((a2_after - before.0).abs() < 1e-12);
+    assert!((a1_after - before.1).abs() < 1e-12);
+    for tri in &s.mesh.tris {
+        let [a, b, c] = tri.map(|v| s.mesh.verts[v as usize].as_array());
+        let (u, w) = (
+            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        );
+        let n = [
+            u[1] * w[2] - u[2] * w[1],
+            u[2] * w[0] - u[0] * w[2],
+            u[0] * w[1] - u[1] * w[0],
+        ];
+        let area = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        assert!(area > 1e-6, "triangle {tri:?} has no area");
+    }
+    // The lower sheet: three triangles of the polygon V0, QA, M, QB, V1.
+    let lower = s
+        .mesh
+        .tris
+        .iter()
+        .zip(&s.att)
+        .filter(|(tri, a)| a.is_some_and(|a| a.input == InputId::B) && !tri.contains(&YT))
+        .count();
+    assert_eq!(lower, 3);
+}
+
+/// R0032's shape (spec §19): the strip's fan reaches the crease at the
+/// chain's end vertex only, and another S2 triangle lies between it and the
+/// triangle on the crease edge. The window is closed through that vertex.
+#[test]
+fn a_strip_that_reaches_the_crease_at_a_vertex_is_closed_through_it() {
+    const G: u32 = 9;
+    let mut s = Strip::new(vec![
+        p(0.0, 0.0, 0.0),  // CA
+        p(1.0, 0.0, 0.0),  // CB
+        p(0.1, 0.3, 0.0),  // V0
+        p(0.4, 0.25, 0.0), // M
+        p(0.7, 0.3, 0.0),  // V1
+        p(0.4, 1.0, 0.0),  // F
+        p(0.5, -1.0, 0.0), // S
+        p(0.5, 0.3, 1.0),  // YT
+        p(0.5, 0.3, -1.0), // YB
+        p(0.8, 0.1, 0.0),  // G
+    ]);
+    s.x([CA, M, V0], S2, NEAR);
+    s.x([CA, V1, M], S2, NEAR);
+    s.x([CA, G, V1], S2, NEAR);
+    s.x([CA, CB, G], S2, NEAR);
+    s.x([V0, M, F], S2, FAR);
+    s.x([M, V1, F], S2, FAR);
+    s.x([CB, CA, S], S1, NEAR);
+    s.sheet(V0, M, YT, YB);
+    s.sheet(M, V1, YT, YB);
+    let before = (s.face_area(S2).0, s.face_area(S1).0);
+    let seated = s.seat(&region()).expect("seats");
+    assert_seated(
+        &s,
+        before,
+        seated.a1,
+        seated.a2,
+        &[CA, seated.a1, seated.a2, CB],
+    );
+    assert!(s.x_is_closed_inside(&[
+        (V0, CA),
+        (CA, S),
+        (S, CB),
+        (CB, G),
+        (G, V1),
+        (V1, F),
+        (F, V0)
+    ]));
+}
+
+/// R0032's other shape: S1's triangle under the crease is a sliver and the
+/// continued point lies beyond it. S1's part of the window grows across the
+/// edge the arc crosses.
+#[test]
+fn a_first_row_thinner_than_the_arc_is_deep_grows_across_the_edge_it_crosses() {
+    const D: u32 = 9;
+    let mut s = strip_rungs_outside();
+    s.mesh.verts[S as usize] = p(0.9, -0.02, 0.0);
+    s.mesh.verts.push(p(0.5, -1.0, 0.0)); // D
+    s.x([CA, D, S], S1, NEAR);
+    let before = (s.face_area(S2).0, s.face_area(S1).0);
+    let seated = s.seat(&region()).expect("seats");
+    assert_seated(
+        &s,
+        before,
+        seated.a1,
+        seated.a2,
+        &[CA, seated.a1, seated.a2, CB],
+    );
+    assert!(s.x_is_closed_inside(&[
+        (V0, CA),
+        (CA, D),
+        (D, S),
+        (S, CB),
+        (CB, V1),
+        (V1, F),
+        (F, V0)
+    ]));
+    // The sliver alone does not hold p: without the neighbour there is no
+    // window for the arc.
+    let mut thin = strip_rungs_outside();
+    thin.mesh.verts[S as usize] = p(0.9, -0.02, 0.0);
+    let mesh = thin.mesh.clone();
+    let err = thin.seat(&region()).unwrap_err();
+    assert!(err.contains("outside the neighbour's triangles"), "{err}");
+    assert_eq!(thin.mesh, mesh);
 }
 
 /// P0049's shape: the face is one triangle deep on both sides of the curve,
@@ -403,6 +659,8 @@ fn a_strip_and_first_row_on_two_sides_of_the_sheet_are_declined() {
     assert!(err.contains("two sides of the other operand"), "{err}");
 }
 
+/// P0045's shape (spec §19): across an acute edge the continued point lies
+/// on S1's surface beyond the crease, where S1's face is not.
 #[test]
 fn a_point_that_stays_above_the_crease_has_no_cap_and_is_declined() {
     // p on S2's side: the cap q1, p, q2 would be clockwise on S1.
@@ -414,7 +672,7 @@ fn a_point_that_stays_above_the_crease_has_no_cap_and_is_declined() {
             ..region()
         })
         .unwrap_err();
-    assert!(err.contains("no triangulation"), "{err}");
+    assert!(err.contains("outside the neighbour's triangles"), "{err}");
     assert_eq!(s.mesh, mesh, "nothing is changed by a declined seating");
 }
 

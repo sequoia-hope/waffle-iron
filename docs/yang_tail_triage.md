@@ -43,7 +43,26 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
-## 2026-12-30 (F3, N90: Fig. 12 wired) — **a midpoint whose step leaves its face is truncated at the crease, continued on the neighbouring face and seated with its two crossings; 6 corpus regions seat, 9 decline at the mesh, no case moves**
+## 2026-12-30 (F3, N90: the seating's window) — **the eight declined seatings read from the mesh: four were windows the primitive could form, four a continued point outside S1's face; 10 corpus regions seat, no case moves**
+
+Spec §19; ledger N90's second 2026-12-30 amendment. Dumped before any
+change: P0007 and P0037 ×2 have both crossings on crease vertices (to
+1e-14); one R0032 region's strip reaches the crease at the chain's end
+vertex only; P0045 ×2 and one R0032 region have `p` on S1's surface past
+the crease, and one R0032 region has it 1.4 into a face 1.0 wide, past
+S1's far edge (its first row a sliver). The first two forms are built,
+with S1's part of the window grown along the arc; the rest is a decline
+with its own message ("the continued point is outside
+the neighbour's triangles"). Corpus 360C / 0W / 9E / 5EE / 0T,
+`results.json` byte-identical. Seated: P0037 2 (natural-run failures
+6 → 1), P0007 1 (4 → 2), R0032 4 of 6 (22 → 20), P0046 2, P0047 1.
+Rotation sweep 1,389 OK / 97 ERR / 6 DIFF, every line identical; 51
+regions seat over its builds, 27 decline (C0065 8, P0045 8, R0032 11).
+The recorded-failure planner over the corpus: 41 regions planned in 10
+cases; declines P0015 ×3 and P0029 (open chain end), C0065 and P0045
+(pair not cone + plane). No tail case is a customer.
+
+## 2026-12-30 (F3, N90: Fig. 12 wired) — **a midpoint whose step leaves its face is truncated at the crease, continued on the neighbouring face and seated with its two crossings; 6 corpus regions seat, 8 decline at the mesh, no case moves**
 
 Spec `specs/yang_451_optimize_across_boundaries.md` §18; ledger N90's
 2026-12-30 amendment has the table. Corpus 360C / 0W / 9E / 5EE / 0T,
