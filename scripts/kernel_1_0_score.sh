@@ -141,9 +141,11 @@ else
 fi
 echo
 echo "Gate 1.4 — independent kernel (OCCT)"
-# Rows that are not AGREE are each owed a written adjudication
-# (docs/kernel_1_0.md §1 gate 1.4); the report cannot know which have one, so
-# it counts them all as open.
+# A row that agrees neither as exported (AGREE) nor with its sampled curves
+# refined (AGREE_REFINED) is owed a written adjudication (docs/kernel_1_0.md
+# §1 gate 1.4). The report holds each against the checked-in table
+# (crates/test-harness/corpora/occt_parity_adjudications.json): an entry
+# counts only while its row still measures what the entry recorded.
 if [ -f target/occt-parity/report.json ]; then
   python3 - target/occt-parity/report.json <<'PY'
 import json, sys
@@ -151,19 +153,51 @@ import json, sys
 r = json.load(open(sys.argv[1]))
 t = r["totals"]
 steps = sum(t.values())
+refined = t.get("agree_refined", 0)
 print(f"   OCCT parity (assay_occt_parity, commit {r['commit']}, OCCT {r['occt_version']}, "
-      f"band {r['band']:g} relative): {t['agree']} of {steps} boolean steps AGREE")
-print(f"   not AGREE, each to adjudicate: {t['disagree']} DISAGREE / {t['occt_failed']} OCCT_FAILED / "
-      f"{t['export_mismatch']} EXPORT_MISMATCH / {t['kernel_error']} KERNEL_ERROR "
-      f"(target: 0 unadjudicated, over the corpus and two seeds)")
+      f"band {r['band']:g} relative): {t['agree']} of {steps} boolean steps AGREE, "
+      f"{refined} more with their sampled curves refined (AGREE_REFINED)")
+print(f"   not agreeing, each owed a written verdict: {t['disagree']} DISAGREE / {t['occt_failed']} OCCT_FAILED / "
+      f"{t['export_mismatch']} EXPORT_MISMATCH / {t['kernel_error']} KERNEL_ERROR")
+a = r.get("adjudication")
+if a is None:
+    # A report written before the table existed: nothing is adjudicated.
+    print(f"   independent-kernel (OCCT) disagreements not adjudicated: {steps - t['agree'] - refined} "
+          f"(report predates the adjudication table; rerun `rejudge`) "
+          f"(target: 0, over the corpus and two seeds)")
+else:
+    by = ", ".join(f"{n} {k}" for k, n in sorted(a["adjudicated"].items())) or "none"
+    print(f"   independent-kernel (OCCT) disagreements not adjudicated: {a['not_adjudicated']} of {a['rows']} "
+          f"({len(a['unlisted'])} with no entry, {len(a['open'])} OPEN, {len(a['stale'])} stale) "
+          f"(target: 0, over the corpus and two seeds)")
+    print(f"   adjudicated in writing (docs/occt_parity_adjudication.md): {by}")
+    # Adjudicated is not fixed: a KERNEL_WRONG row is a kernel defect until
+    # its row agrees and its entry is deleted.
+    try:
+        table = json.load(open("crates/test-harness/corpora/occt_parity_adjudications.json"))["rows"]
+    except (OSError, ValueError, KeyError):
+        table = []
+    disagreeing = {f"{row['case_id']}#{row['recorded']['step']}" for row in r["rows"]
+                   if row["verdict"] not in ("AGREE", "AGREE_REFINED")}
+    wrong = [k for k in (f"{e['case']}#{e['step']}" for e in table if e["verdict"] == "KERNEL_WRONG")
+             if k in disagreeing]
+    if wrong:
+        print(f"   of those, rows where the KERNEL is wrong ({len(wrong)}): {', '.join(wrong)}")
+    for name, what in (("stale", "stale entry"), ("open", "OPEN"), ("unlisted", "no entry")):
+        if a[name]:
+            shown = ", ".join(a[name][:12]) + (" …" if len(a[name]) > 12 else "")
+            print(f"   {what}: {shown}")
+    if a["obsolete"]:
+        print(f"   table entries whose row now agrees (delete them): {', '.join(a['obsolete'])}")
 c = r["coverage"]
 print(f"   {c['disagree_rows_with_sampled_curves']} of the DISAGREE rows carry a sampled intersection curve "
       f"({c['rows_with_sampled_curves']} rows do); the kernel has no exact volume of its own for "
       f"{c['rows_without_kernel_result_volume']} results, no exact area for {c['rows_without_kernel_result_area']}")
 # A difference in what the result IS, not in how much of it there is.
 shape = ("bodies", "distinct surfaces per type", "the kernel's result is empty", "OCCT's result is empty")
+deciding = lambda row: (row.get("refined") or row)["findings"]
 shape_rows = [row["case_id"] for row in r["rows"] if row["verdict"] == "DISAGREE"
-              and any(f["kind"] == "disagreement" and f["text"].startswith(shape) for f in row["findings"])]
+              and any(f["kind"] == "disagreement" and f["text"].startswith(shape) for f in deciding(row))]
 shape_cases = sorted(set(shape_rows))
 print(f"   DISAGREE rows that differ in body count or surface census: {len(shape_rows)}"
       + (f" (cases: {', '.join(shape_cases[:20])}{' …' if len(shape_cases) > 20 else ''})" if shape_cases else ""))
@@ -171,11 +205,11 @@ for s in r["suites"]:
     c = s["counts"]
     print(f"   suite {s['name']}: {s['correct_cases']} CORRECT of {s['cases']} cases "
           f"({s['correct_cases_without_boolean']} without a boolean), "
-          f"{c['agree']} of {sum(c.values())} steps AGREE — {s['source']}")
-open_cases = sorted({row["case_id"] for row in r["rows"] if row["verdict"] != "AGREE"})
+          f"{c['agree'] + c.get('agree_refined', 0)} of {sum(c.values())} steps agree — {s['source']}")
+open_cases = sorted({row["case_id"] for row in r["rows"] if row["verdict"] not in ("AGREE", "AGREE_REFINED")})
 if open_cases:
     shown = ", ".join(open_cases[:40]) + (" …" if len(open_cases) > 40 else "")
-    print(f"   cases with a row to adjudicate ({len(open_cases)}): {shown}")
+    print(f"   cases with a row that does not agree ({len(open_cases)}): {shown}")
 PY
 elif [ -f crates/test-harness/tests/assay_occt_parity.rs ]; then
   echo "   OCCT parity test: present (no target/occt-parity/report.json — build the sidecar with"

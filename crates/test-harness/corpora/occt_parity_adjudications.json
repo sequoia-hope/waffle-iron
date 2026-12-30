@@ -1,0 +1,439 @@
+{
+  "about": "Kernel 1.0 gate 1.4: the written verdict of every OCCT parity row that does not agree. The evidence is in docs/occt_parity_adjudication.md; `measured` is what the row measured when the verdict was written (assay::occt_parity::Fingerprint), and an entry counts only while the row still measures it. New entries: `cargo test --release -p test-harness --test assay_occt_parity adjudication_entries -- --ignored --exact --nocapture`.",
+  "rows": [
+    {
+      "case": "pm_06_cylinder_cone_union_s1",
+      "step": 0,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 2.947675705828672e-08,
+        "area_as_read": 3.639885412427332e-06
+      },
+      "note": "The kernel's union lacks the sliver that cut s1 drops: it is closed by the cone piece (764.94 mm2) where the plane and cylinder pieces belong. Fixed in the commit that adds `stage4_correct::loop_seed`."
+    },
+    {
+      "case": "pm_06_cylinder_cone_cut_s1",
+      "step": 0,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 2.8160248398897423e-08,
+        "area_as_read": 2.4696974830510766e-05
+      },
+      "note": "One body for two: the kernel drops the sliver of the cylinder outside the cone (plane 543.24, cylinder 538.70, cone 764.94 mm2 of faces). Fixed in the commit that adds `stage4_correct::loop_seed`."
+    },
+    {
+      "case": "pm_06_cylinder_cone_intersect_s1",
+      "step": 0,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 3.474537818912713e-08,
+        "area_as_read": 7.406653932681354e-06
+      },
+      "note": "The kernel's intersection contains the sliver that cut s1 drops: it is closed by the plane and cylinder pieces where the cone piece (764.94 mm2) belongs. With the commit that adds `stage4_correct::loop_seed` the build stops as a typed TessellationFailed instead (open: section 4.3.4 refinement of non-conic curves, roadmap F4)."
+    },
+    {
+      "case": "pm_12_sphere_sphere_intersect_s1",
+      "step": 0,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; export of kernel result",
+        "volume": 3.3693170492565464e-13,
+        "area": null,
+        "volume_as_read": 1.421606820930453e-06,
+        "area_as_read": 1.1661381755342659e-06
+      },
+      "note": "The kernel's exact volume is OCCT's own result's to 4e-13 and the two results have one skeleton. What differs is OCCT's measure of the kernel's sphere faces as read (volume 1.4e-6 and sphere area 1.2e-6 high, its two integrators 2.6e-7 apart)."
+    },
+    {
+      "case": "R0009",
+      "step": 0,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; volume",
+        "volume": 2.603354551756466e-05,
+        "area": null,
+        "volume_as_read": 2.6021719967584466e-05,
+        "area_as_read": 1.9076802696288757e-06
+      },
+      "note": "A model 5.8e-6 m across. The kernel's exact volume is the cylinder-less-box volume by quadrature to 1e-9 (`cylinder_minus_box.py`); OCCT's result is 2.6e-5 above it, inside what the tolerance OCCT states for that result leaves open (area x largest tolerance, 3.4e-10 m, is 9e-4 of the volume). The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "R0017",
+      "step": 0,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 3.7270223416995774e-07,
+        "area_as_read": 1.1535397716905038e-06
+      },
+      "note": "The two results have one skeleton. OCCT's surface integrator reads its own plane face 3.6e-5 above the area of that face's boundary polygon, which is the kernel's face area to 1e-10 (`plane_area.tcl`)."
+    },
+    {
+      "case": "R0032",
+      "step": 0,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies; distinct surfaces per type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.08657150394403797,
+        "area_as_read": 0.12568135601732705
+      },
+      "note": "OCCT's cut has two bodies for three: the points of the third are in A and not in B (`difference_probe.tcl`)."
+    },
+    {
+      "case": "R0044",
+      "step": 0,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; distinct surfaces per type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.04411719420197613,
+        "area_as_read": 0.03044831138161916
+      },
+      "note": "OCCT's union is operand B alone: points of A outside B are outside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+    },
+    {
+      "case": "R0091",
+      "step": 1,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": 1.9497667246307708e-07,
+        "area": null,
+        "volume_as_read": 1.9485786383472152e-07,
+        "area_as_read": 1.0236183093485972e-07
+      },
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "R0100",
+      "step": 1,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.04550096399473351,
+        "area_as_read": 0.07213878407847073
+      },
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union."
+    },
+    {
+      "case": "C0104",
+      "step": 0,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; export of kernel result",
+        "volume": 1.3203228538774012e-12,
+        "area": null,
+        "volume_as_read": 2.8128707750713276e-06,
+        "area_as_read": 1.5578703478076913e-06
+      },
+      "note": "The kernel's exact volume is OCCT's own result's to 1e-12 and the two results have one skeleton. What differs is OCCT's measure of the kernel's one-face sphere remainder as read (volume 2.8e-6 and sphere area 2.5e-6 high, its two integrators 4e-7 apart)."
+    },
+    {
+      "case": "C0118",
+      "step": 0,
+      "verdict": "OCCT_INVALID_RESULT",
+      "measured": {
+        "verdict": "OCCT_FAILED",
+        "differs": "OCCT's own checker rejects OCCT's result; bodies; volume",
+        "volume": 0.773006134974472,
+        "area": 0.0,
+        "volume_as_read": 0.7730061349725983,
+        "area_as_read": 1.1829120154211127e-16
+      },
+      "note": "OCCT's checker rejects OCCT's result (NotConnected), whose volume reads V(A) - V(B) for a union though its shells bound A union B point for point. The operands interpenetrate by 1e-8 m, below TAU_MODEL; the kernel returns them as two bodies of volume V(A) + V(B), where the exact union is one body about 1e-16 m3 smaller."
+    },
+    {
+      "case": "P0005",
+      "step": 1,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.010389808622215094,
+        "area_as_read": 0.055636001851528054
+      },
+      "note": "OCCT's union has boundary where A union B has none; around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+    },
+    {
+      "case": "P0034",
+      "step": 0,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 1.0747606243579146e-10,
+        "area_as_read": 5.974699824107627e-10
+      },
+      "note": "On the refined files. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "P0042",
+      "step": 0,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.026618737658189198,
+        "area_as_read": 0.08346156153635512
+      },
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+    },
+    {
+      "case": "P0043",
+      "step": 2,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.03083852023662013,
+        "area_as_read": 0.09130590570386883
+      },
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+    },
+    {
+      "case": "P0046",
+      "step": 3,
+      "verdict": "OCCT_INVALID_RESULT",
+      "measured": {
+        "verdict": "OCCT_FAILED",
+        "differs": "OCCT's own checker rejects OCCT's result",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 3.2794153330872596e-10,
+        "area_as_read": 1.7610071142320258e-09
+      },
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag), on the refined files as on the exported ones; refined, its volume and area agree with the kernel's to 1e-8."
+    },
+    {
+      "case": "P0048",
+      "step": 1,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": 5.484534521013876e-07,
+        "area": null,
+        "volume_as_read": 5.126994852814935e-07,
+        "area_as_read": 8.057504774371285e-07
+      },
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "P0050",
+      "step": 1,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.001723928830886563,
+        "area_as_read": 0.0016297354686434183
+      },
+      "note": "OCCT's union lacks material of A: around the kernel's vertices that lie far from OCCT's boundary the operands side with the kernel (`difference_probe.tcl`)."
+    },
+    {
+      "case": "P0052",
+      "step": 1,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; distinct surfaces per type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.1976538402123388,
+        "area_as_read": 0.1340153098022095
+      },
+      "note": "OCCT's cut is operand A unchanged: points inside B are still inside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+    },
+    {
+      "case": "X00000006-00017",
+      "step": 3,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 2.5134478320745903e-07,
+        "area_as_read": 9.152261722287563e-05
+      },
+      "note": "OCCT's cut keeps a sliver behind the tool's end cap that is outside operand A (`ray_parity.tcl` at the lens face of area 5.56e-4 mm2); the kernel's result has no such face."
+    },
+    {
+      "case": "X00000006-00044",
+      "step": 3,
+      "verdict": "OCCT_INVALID_RESULT",
+      "measured": {
+        "verdict": "OCCT_FAILED",
+        "differs": "OCCT's own checker rejects OCCT's result",
+        "volume": 6.135456735006952e-11,
+        "area": null,
+        "volume_as_read": 1.6062687439834812e-09,
+        "area_as_read": 1.0661986715962321e-09
+      },
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-8."
+    },
+    {
+      "case": "X00000006-00094",
+      "step": 1,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": 3.913210273123399e-07,
+        "area": null,
+        "volume_as_read": 3.7774219257469005e-07,
+        "area_as_read": 2.3449474130496815e-07
+      },
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "X00000006-00120",
+      "step": 1,
+      "verdict": "OCCT_INVALID_RESULT",
+      "measured": {
+        "verdict": "OCCT_FAILED",
+        "differs": "OCCT's own checker rejects OCCT's result",
+        "volume": 8.1677844616022e-13,
+        "area": null,
+        "volume_as_read": 8.112882084145767e-13,
+        "area_as_read": 3.3927142920549675e-11
+      },
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-10."
+    },
+    {
+      "case": "X00000006-00121",
+      "step": 1,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 2.7030853295549235e-07,
+        "area_as_read": 5.156100290255248e-07
+      },
+      "note": "On the refined files; OCCT states its result to 0.144 mm. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    },
+    {
+      "case": "X00000006-00121",
+      "step": 9,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "export of kernel result; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 6.572269039863924e-06,
+        "area_as_read": 2.047534265542886e-16
+      },
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+    },
+    {
+      "case": "X00000006-00121",
+      "step": 10,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "export of kernel result; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 6.550657678237555e-06,
+        "area_as_read": 2.0252097573557812e-16
+      },
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+    },
+    {
+      "case": "X00000006-00121",
+      "step": 15,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "export of kernel result; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 5.061070615015493e-06,
+        "area_as_read": 1.7945696645646998e-16
+      },
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+    },
+    {
+      "case": "X00000006-00121",
+      "step": 16,
+      "verdict": "KERNEL_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "export of kernel result; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 5.048245396827826e-06,
+        "area_as_read": 1.7773974782301345e-16
+      },
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+    },
+    {
+      "case": "X00000006-00127",
+      "step": 2,
+      "verdict": "OCCT_WRONG",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area; area per surface type; bodies; distinct surfaces per type; volume",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 0.02082823729923497,
+        "area_as_read": 0.06865741950926572
+      },
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+    },
+    {
+      "case": "X00000006-00165",
+      "step": 0,
+      "verdict": "COMPARISON",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "area per surface type",
+        "volume": null,
+        "area": null,
+        "volume_as_read": 5.808791357011893e-08,
+        "area_as_read": 7.380145757748432e-08
+      },
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+    }
+  ]
+}

@@ -10,8 +10,14 @@
 //! OpenCASCADE as a black box (`sidecars/occt/`,
 //! `test_harness::occt_sidecar`) and judged against the kernel's result
 //! (`assay::occt_parity::judge`): AGREE / DISAGREE / OCCT_FAILED /
-//! EXPORT_MISMATCH. A row that is not AGREE is a finding to adjudicate in
-//! writing; this test reports them and never fails on them.
+//! EXPORT_MISMATCH. A row that does not agree and carries a sampled
+//! intersection curve is read a second time with its curves refined
+//! (`assay::step_refine`) and takes that reading's verdict — AGREE_REFINED
+//! when nothing differs. A row that still does not agree is a finding to
+//! adjudicate in writing: the report holds them against the checked-in
+//! table (`crates/test-harness/corpora/occt_parity_adjudications.json`,
+//! evidence in `docs/occt_parity_adjudication.md`) and counts the rows not
+//! adjudicated. This test reports; it never fails on a row.
 //!
 //! Suites, in order: the surface-pair matrix's booleans (`pair-matrix`, the
 //! gate 3.1 generator), then every boolean step of every corpus case
@@ -35,12 +41,20 @@
 //! - `OCCT_PARITY_OUT` — report path (default `target/occt-parity/report.json`).
 //! - `OCCT_PARITY_KEEP=1` — keep the STEP files of AGREE rows too.
 //! - `OCCT_PARITY_OCCT_TIMEOUT_SECS` — wall limit of one OCCT run (default 600).
+//! - `OCCT_PARITY_ADJUDICATIONS` — the adjudication table (default the
+//!   checked-in one).
+//! - `OCCT_PARITY_REFINE_DENSITY` — cubic pieces per exported chord in the
+//!   refined reading (default 4).
 //! - `PAIR_MATRIX_SEEDS`, `ASSAY_JOBS`, `ASSAY_CASE_TIMEOUT_SECS` — as in
 //!   `assay_pair_matrix` and `assay_kv2`.
 //!
-//! `evidence` runs the evidence again on the rows of an existing report
-//! that are not AGREE (no kernel replay); `summary` prints an existing
-//! report's summary.
+//! `rejudge` judges an existing report again — the verdicts from the OCCT
+//! reports it holds, the refined reading from the STEP files still on disk,
+//! the adjudication table as it stands — without replaying a case;
+//! `evidence` runs the evidence again on its rows that do not agree;
+//! `summary` prints its summary and applies the table as it is now (the
+//! report's adjudication block is rewritten); `adjudication_entries` prints
+//! a table entry for each of its rows that has none.
 //!
 //! Without the sidecar binary every test prints a `SKIP` line and passes.
 
@@ -60,19 +74,27 @@ use test_harness::assay::cpu_runner::{
 };
 use test_harness::assay::gen::AssayMeta;
 use test_harness::assay::occt_parity::{
-    distributions, finding_signatures, judge, write_steps, Coverage, Evidence, KernelResult,
+    adjudicate, distributions, finding_signatures, judge, write_steps, AdjudicatedAs, Adjudication,
+    AdjudicationSummary, AdjudicationTable, Coverage, Evidence, Fingerprint, KernelResult,
     ParityReport, ParityRow, RecordedStep, SuiteSummary, Verdict, VerdictCounts, REL_BAND,
 };
 use test_harness::assay::pair_matrix::{
     build_pair_case, parse_case_id, resolve_git_commit, MatrixOp, ALL_SURFACE_PAIRS,
 };
 use test_harness::assay::randomized_runner::{discover_cases, DiscoveredCase};
+use test_harness::assay::step_refine::{refine_sampled_curves, RefineStats};
 use test_harness::occt_sidecar::{occt_boolean_bin, run_occt_boolean};
 use test_harness::recording_kernel::RecordingKernel;
 use test_harness::ModelBuilder;
 
 const DEFAULT_CASE_TIMEOUT_SECS: u64 = 900;
 const DEFAULT_OCCT_TIMEOUT_SECS: u64 = 600;
+/// Cubic pieces per exported chord in the refined reading. A cubic's error
+/// falls with the fourth power of its length, so 4 leaves 1/256 of what 1
+/// does; `docs/occt_parity_adjudication.md` holds what the run measures at
+/// 2, 4 and 8 (one row is not yet inside the band at 2; none moves from 4
+/// to 8).
+const DEFAULT_REFINE_DENSITY: u64 = 4;
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -129,6 +151,22 @@ fn seed_dirs() -> Vec<(String, PathBuf)> {
             (name, candidates)
         })
         .collect()
+}
+
+fn adjudications_path() -> PathBuf {
+    std::env::var_os("OCCT_PARITY_ADJUDICATIONS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpora/occt_parity_adjudications.json")
+        })
+}
+
+/// The adjudication table. A table that cannot be read is a broken
+/// checkout, not an empty table.
+fn adjudication_table() -> AdjudicationTable {
+    let path = adjudications_path();
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
+    AdjudicationTable::parse(&text).unwrap_or_else(|e| panic!("{path:?}: {e}"))
 }
 
 fn env_secs(name: &str, default: u64) -> u64 {
@@ -305,9 +343,67 @@ fn judge_step(
         occt_secs,
         evidence: None,
         evidence_note: None,
+        refined: None,
+        refined_note: None,
     };
+    attach_refined(bin, &mut row, timeout);
     attach_evidence(bin, &mut row, timeout);
     row
+}
+
+/// Where the refined copy of a row's STEP file goes: beside it.
+fn refined_path(step: &Path) -> PathBuf {
+    step.with_extension("refined.step")
+}
+
+/// For a row that did not agree as exported and carries a sampled curve:
+/// rewrite the sampled curves of its files (`assay::step_refine`), run OCCT
+/// on the rewritten files and judge that run. The row takes the second
+/// judgement's verdict. `row.verdict` must be the as-exported one.
+fn attach_refined(bin: &Path, row: &mut ParityRow, timeout: Duration) {
+    row.refined = None;
+    row.refined_note = None;
+    if row.verdict == Verdict::Agree || row.recorded.is_analytic() {
+        return;
+    }
+    let density = env_secs("OCCT_PARITY_REFINE_DENSITY", DEFAULT_REFINE_DENSITY).max(1) as usize;
+    let s = &row.recorded;
+    let mut stats: [Option<RefineStats>; 3] = [None; 3];
+    // A file without a sampled curve is handed to OCCT as it is.
+    let mut refine = |slot: usize, path: &Path| -> Result<PathBuf, String> {
+        let text =
+            fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let refined = refine_sampled_curves(&text, density)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        stats[slot] = Some(refined.stats);
+        if refined.stats.refined == 0 {
+            return Ok(path.to_path_buf());
+        }
+        let out = refined_path(path);
+        fs::write(&out, refined.text)
+            .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
+        Ok(out)
+    };
+    let files = (|| {
+        let a = refine(0, s.a_step.as_deref().ok_or("operand A has no STEP file")?)?;
+        let b = refine(1, s.b_step.as_deref().ok_or("operand B has no STEP file")?)?;
+        let ours = match &s.result_step {
+            Some(p) => Some(refine(2, p)?),
+            None => None,
+        };
+        Ok::<_, String>((a, b, ours))
+    })();
+    let (a, b, ours) = match files {
+        Ok(f) => f,
+        Err(e) => {
+            row.refined_note = Some(e);
+            return;
+        }
+    };
+    let t0 = Instant::now();
+    let occt = run_occt_boolean(bin, s.op, &a, &b, ours.as_deref(), false, timeout)
+        .map_err(|e| e.to_string());
+    row.set_refined(density, stats, occt, t0.elapsed().as_secs_f64());
 }
 
 /// For a row that is not AGREE: a second OCCT run that also holds the two
@@ -315,7 +411,7 @@ fn judge_step(
 /// overlap by point classification. Evidence for the reader; the verdict
 /// stands.
 fn attach_evidence(bin: &Path, row: &mut ParityRow, timeout: Duration) {
-    if row.verdict == Verdict::Agree {
+    if row.verdict.agrees() {
         return;
     }
     let s = &row.recorded;
@@ -343,6 +439,7 @@ fn remove_step_files(step: &RecordedStep) {
         .flatten()
     {
         let _ = fs::remove_file(p);
+        let _ = fs::remove_file(refined_path(p));
     }
 }
 
@@ -407,6 +504,64 @@ fn row_text(r: &ParityRow) -> String {
         opt_e(r.diffs.export_volume[2]),
         s.sampled_curves,
     );
+    if let Some(x) = &r.refined {
+        let _ = writeln!(
+            t,
+            "    as exported the row was {}; the lines above are that reading. With the sampled \
+             curves refined ({} cubic piece(s) per chord) it is {}:",
+            x.raw_verdict.label(),
+            x.density,
+            x.verdict.label(),
+        );
+        for f in &x.findings {
+            let _ = writeln!(t, "      {:?}: {}", f.kind, f.text);
+        }
+        let _ = writeln!(
+            t,
+            "      relative differences: result volume {} area {} | same integrator: volume {} area {}",
+            opt_e(x.diffs.result_volume),
+            opt_e(x.diffs.result_area),
+            opt_e(x.diffs.result_volume_as_read),
+            opt_e(x.diffs.result_area_as_read),
+        );
+        let _ = writeln!(
+            t,
+            "      measured sampling error (as exported vs refined): kernel's result as read \
+             volume {} area {} | OCCT's result volume {} area {}",
+            opt_e(x.sampling.kernel_result_volume),
+            opt_e(x.sampling.kernel_result_area),
+            opt_e(x.sampling.occt_result_volume),
+            opt_e(x.sampling.occt_result_area),
+        );
+        for (name, st) in ["a", "b", "result"].iter().zip(&x.stats) {
+            let Some(st) = st.filter(|st| st.curves > 0) else {
+                continue;
+            };
+            let _ = writeln!(
+                t,
+                "      {name}: {} sampled curve(s), {} chord(s), {:.4e} mm; largest sagitta \
+                 {:.3e} mm, Σ sagitta × chord {:.3e} mm²; refined {} (sagitta {:.3e} mm, Σ {:.3e} \
+                 mm²), off-surface {}, left {}; largest sample residual {:.1e} mm",
+                st.curves,
+                st.chords,
+                st.length,
+                st.max_sagitta,
+                st.sagitta_area,
+                st.refined,
+                st.max_sagitta_refined,
+                st.sagitta_area_refined,
+                st.off_surface,
+                st.unrefined,
+                st.max_residual,
+            );
+        }
+        if let Some(e) = &x.occt_error {
+            let _ = writeln!(t, "      OCCT: {e}");
+        }
+    }
+    if let Some(n) = &r.refined_note {
+        let _ = writeln!(t, "    refined reading: none ({n})");
+    }
     if let Some(layer) = volume_difference_as_a_layer(r) {
         let _ = writeln!(
             t,
@@ -548,7 +703,7 @@ fn evidence() {
         DEFAULT_OCCT_TIMEOUT_SECS,
     ));
     let todo: Vec<usize> = (0..report.rows.len())
-        .filter(|&i| report.rows[i].verdict != Verdict::Agree)
+        .filter(|&i| !report.rows[i].verdict.agrees())
         .collect();
     let rows = &report.rows;
     let done = parallel_map(&todo, default_assay_jobs(), |&i| {
@@ -565,24 +720,130 @@ fn evidence() {
     fs::write(&path, serde_json::to_string_pretty(&report).unwrap())
         .unwrap_or_else(|e| panic!("cannot write {path:?}: {e}"));
     println!(
-        "OCCT_PARITY evidence: {attached} of {} rows that are not AGREE now carry evidence ({})",
+        "OCCT_PARITY evidence: {attached} of {} rows that do not agree now carry evidence ({})",
         report.totals.open(),
         path.display()
     );
 }
 
-/// Print the summary of an existing report again (no OCCT, no kernel).
+fn read_report() -> (PathBuf, ParityReport) {
+    let path = report_path();
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
+    let report =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path:?} is not a report: {e}"));
+    (path, report)
+}
+
+/// Judge an existing report again, without replaying a case: every row's
+/// as-exported verdict from the OCCT report the row holds, the refined
+/// reading of the rows that then do not agree and carry a sampled curve
+/// (their STEP files are still on disk; one OCCT run each), and the
+/// adjudication table as it stands. The report is rewritten in place. This
+/// is how a change to the judgement, to the refinement or to the table is
+/// measured against a finished run.
+#[test]
+#[ignore = "kernel 1.0 gate 1.4 measurement — needs the OCCT sidecar and an existing report"]
+fn rejudge() {
+    let Some(bin) = occt_boolean_bin() else {
+        return;
+    };
+    let (path, mut report) = read_report();
+    let timeout = Duration::from_secs(env_secs(
+        "OCCT_PARITY_OCCT_TIMEOUT_SECS",
+        DEFAULT_OCCT_TIMEOUT_SECS,
+    ));
+    let done = AtomicUsize::new(0);
+    let total = report.rows.len();
+    let rows = parallel_map(&report.rows, default_assay_jobs(), |old| {
+        let mut row = old.clone();
+        let occt = match (&row.occt, &row.occt_error) {
+            (Some(r), _) => Ok(r.clone()),
+            (None, e) => Err(e.clone().unwrap_or_else(|| "no OCCT report".to_string())),
+        };
+        let j = judge(&row.recorded, &occt, REL_BAND);
+        (row.verdict, row.findings, row.diffs) = (j.verdict, j.findings, j.diffs);
+        attach_refined(&bin, &mut row, timeout);
+        let k = done.fetch_add(1, Ordering::Relaxed) + 1;
+        if row.refined.is_some() || row.refined_note.is_some() {
+            eprintln!(
+                "  [{k}/{total}] {} ... {} ({:.1}s)",
+                row.key(),
+                row.verdict.label(),
+                row.refined.as_ref().map_or(0.0, |x| x.occt_secs)
+            );
+        }
+        row
+    });
+    let moved = rows
+        .iter()
+        .zip(&report.rows)
+        .filter(|(new, old)| new.verdict != old.verdict)
+        .count();
+    for suite in &mut report.suites {
+        suite.counts = VerdictCounts::of(rows.iter().filter(|r| r.suite == suite.name));
+        println!("OCCT_PARITY suite {}: {}", suite.name, suite.counts.line());
+    }
+    report.rows = rows;
+    report.band = REL_BAND;
+    report.totals = VerdictCounts::of(&report.rows);
+    report.distributions = distributions(&report.rows, REL_BAND);
+    report.coverage = Coverage::of(&report.rows);
+    report.adjudication = Some(print_summary(&report.rows, &report.occt_version));
+    fs::write(&path, serde_json::to_string_pretty(&report).unwrap())
+        .unwrap_or_else(|e| panic!("cannot write {path:?}: {e}"));
+    println!(
+        "OCCT_PARITY rejudge: {moved} of {total} rows changed verdict; the kernel results are \
+         those of commit {} ({})",
+        report.commit,
+        path.display()
+    );
+}
+
+/// Print a table entry, as JSON, for every row of an existing report that
+/// does not agree and has no entry that still matches it — verdict `OPEN`,
+/// the row's measured values filled in. An entry is written by replacing
+/// `OPEN` and the note; the measured values are the row's, not the
+/// writer's.
+#[test]
+#[ignore = "kernel 1.0 gate 1.4 measurement — needs an existing report"]
+fn adjudication_entries() {
+    let (_, report) = read_report();
+    let table = adjudication_table();
+    let entries: Vec<Adjudication> = report
+        .rows
+        .iter()
+        .filter(|r| !r.verdict.agrees())
+        .filter(|r| {
+            let now = Fingerprint::of(r);
+            !table
+                .rows
+                .iter()
+                .any(|a| a.key() == r.key() && a.measured.matches(&now).is_ok())
+        })
+        .map(|r| Adjudication {
+            case: r.case_id.clone(),
+            step: r.recorded.step,
+            verdict: AdjudicatedAs::Open,
+            measured: Fingerprint::of(r),
+            note: String::new(),
+        })
+        .collect();
+    println!("{}", serde_json::to_string_pretty(&entries).unwrap());
+}
+
+/// Print the summary of an existing report again (no OCCT, no kernel), and
+/// apply the adjudication table as it is now: the report's `adjudication`
+/// block — what the scoreboard counts — is rewritten, nothing else of it.
 #[test]
 #[ignore = "kernel 1.0 gate 1.4 measurement — needs an existing report"]
 fn summary() {
-    let path = report_path();
-    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path:?}: {e}"));
-    let report: ParityReport =
-        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path:?} is not a report: {e}"));
+    let (path, mut report) = read_report();
     for s in &report.suites {
         println!("OCCT_PARITY suite {}: {}", s.name, s.counts.line());
     }
-    print_summary(&report.rows, &report.occt_version);
+    report.adjudication = Some(print_summary(&report.rows, &report.occt_version));
+    fs::write(&path, serde_json::to_string_pretty(&report).unwrap())
+        .unwrap_or_else(|e| panic!("cannot write {path:?}: {e}"));
 }
 
 // ── The full run ────────────────────────────────────────────────────────────
@@ -768,6 +1029,8 @@ fn occt_parity() {
             if let Some(v) = r.occt.as_ref().map(|o| o.occt_version.clone()) {
                 occt_version = v;
             }
+            // An AGREE_REFINED row keeps its files: they are what its
+            // refined reading can be measured from again.
             if r.verdict == Verdict::Agree && !keep {
                 remove_step_files(&r.recorded);
             }
@@ -817,12 +1080,19 @@ fn occt_parity() {
 
 /// The run's summary on stdout: every row that is not AGREE, what differs
 /// on them, the measured distributions, the totals.
-fn print_summary(rows: &[ParityRow], occt_version: &str) {
+fn print_summary(rows: &[ParityRow], occt_version: &str) -> AdjudicationSummary {
     let totals = VerdictCounts::of(rows);
     let dists = distributions(rows, REL_BAND);
 
+    println!(
+        "OCCT_PARITY rows that agree with their sampled curves refined ({}):",
+        totals.agree_refined
+    );
+    for r in rows.iter().filter(|r| r.verdict == Verdict::AgreeRefined) {
+        print!("{}", row_text(r));
+    }
     println!("OCCT_PARITY non-AGREE rows ({}):", totals.open());
-    for r in rows.iter().filter(|r| r.verdict != Verdict::Agree) {
+    for r in rows.iter().filter(|r| !r.verdict.agrees()) {
         print!("{}", row_text(r));
     }
     println!("OCCT_PARITY non-AGREE rows by what differs:");
@@ -849,10 +1119,44 @@ fn print_summary(rows: &[ParityRow], occt_version: &str) {
         coverage.disagree_rows_with_sampled_curves,
         totals.disagree
     );
+    let refined: Vec<&ParityRow> = rows.iter().filter(|r| r.refined.is_some()).collect();
+    let from = |v: Verdict| {
+        refined
+            .iter()
+            .filter(|r| r.refined.as_ref().is_some_and(|x| x.raw_verdict == v))
+            .count()
+    };
+    println!(
+        "OCCT_PARITY refined reading: {} rows read a second time ({} DISAGREE, {} OCCT_FAILED, \
+         {} EXPORT_MISMATCH as exported) — now {}; {} rows that should have one have none",
+        refined.len(),
+        from(Verdict::Disagree),
+        from(Verdict::OcctFailed),
+        from(Verdict::ExportMismatch),
+        VerdictCounts::of(refined.iter().copied()).line(),
+        rows.iter().filter(|r| r.refined_note.is_some()).count()
+    );
     println!(
         "OCCT_PARITY totals (OCCT {occt_version}): {}",
         totals.line()
     );
+    let adjudication = adjudicate(rows, &adjudication_table());
+    for (what, list) in [
+        ("not adjudicated, no entry", &adjudication.unlisted),
+        ("not adjudicated, entry OPEN", &adjudication.open),
+        ("not adjudicated, entry STALE", &adjudication.stale),
+        (
+            "entry obsolete (its row agrees; delete it)",
+            &adjudication.obsolete,
+        ),
+        ("entry absent from this report", &adjudication.absent),
+    ] {
+        for item in list {
+            println!("OCCT_PARITY {what}: {item}");
+        }
+    }
+    println!("OCCT_PARITY adjudication: {}", adjudication.line());
+    adjudication
 }
 
 /// Write the report of the suites run so far; returns its path.
@@ -871,6 +1175,7 @@ fn write_report(
         distributions: distributions(rows, REL_BAND),
         coverage: Coverage::of(rows),
         run: prov.to_json(None),
+        adjudication: Some(adjudicate(rows, &adjudication_table())),
         rows: rows.to_vec(),
     };
     let path = report_path();
