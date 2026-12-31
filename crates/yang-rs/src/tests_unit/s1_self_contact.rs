@@ -152,7 +152,7 @@ fn twin_adjacent_and_touching_pairs_are_not_contacts() {
         "the exact sweep does report these touches"
     );
     assert_eq!(
-        scan_self_contacts(&tess, &[], &faces, None, &BTreeMap::new()),
+        scan_self_contacts(&tess, &[], &[], &faces, None, &BTreeMap::new()),
         None
     );
 }
@@ -192,7 +192,7 @@ fn a_cylinder_skin_thinner_than_its_sagitta_reports_the_pocket_with_a_rim_demand
         "the fixture must be coarse: N={n} sag={}",
         sag(10.0, n)
     );
-    let report = scan_self_contacts(&tess, &edges, &faces, n_used, &BTreeMap::new())
+    let report = scan_self_contacts(&tess, &verts, &edges, &faces, n_used, &BTreeMap::new())
         .expect("the lateral pierces the pocket wall");
     assert!(report.pairs >= 1 && report.unresolved == 0, "{report:?}");
     assert_eq!(
@@ -515,7 +515,7 @@ fn torus_over_fin() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>, f64) {
 fn a_torus_skin_thinner_than_its_chord_sag_reports_the_fin_with_a_halved_bound() {
     let (verts, edges, faces, _) = torus_over_fin();
     let (tess, n_used) = once(&verts, &edges, &faces);
-    let report = scan_self_contacts(&tess, &edges, &faces, n_used, &BTreeMap::new())
+    let report = scan_self_contacts(&tess, &verts, &edges, &faces, n_used, &BTreeMap::new())
         .expect("the torus chords pierce the fin");
     assert!(report.pairs >= 1, "{report:?}");
     assert_eq!(report.first, (0, 1), "{report:?}");
@@ -523,7 +523,9 @@ fn a_torus_skin_thinner_than_its_chord_sag_reports_the_fin_with_a_halved_bound()
         report.demand_n, None,
         "a torus patch is not rim-sampled: {report:?}"
     );
-    let own = torus_chord_bound(TR, TR_MINOR);
+    // N85 (Yang §4.1.1): the patch's own bound is the operand's one
+    // model-AABB `d_ε`, the value Stage 1 sized it against.
+    let own = brep_curved_chord_bound(&verts, &edges, &faces).expect("a curved model");
     assert_eq!(
         report.face_bounds.get(&0).copied(),
         Some(own / 2.0),
@@ -532,7 +534,7 @@ fn a_torus_skin_thinner_than_its_chord_sag_reports_the_fin_with_a_halved_bound()
     // A second round halves the bound in force, not the surface's own.
     let mut cur = BTreeMap::new();
     cur.insert(0u32, own / 2.0);
-    let again = scan_self_contacts(&tess, &edges, &faces, n_used, &cur).expect("same mesh");
+    let again = scan_self_contacts(&tess, &verts, &edges, &faces, n_used, &cur).expect("same mesh");
     assert_eq!(again.face_bounds.get(&0).copied(), Some(own / 4.0));
 }
 

@@ -2449,9 +2449,9 @@ fn boolean_once_timed(
                 // widening). Both solids' overlap meshes are bit-identical, so
                 // either chord bound applies; use the larger to be safe.
                 None => match cyl_pairs.iter().find(|p| {
-                    let de = curved_chord_bound(a.edges())
+                    let de = owner_stage1_chord_budget(a)
                         .unwrap_or(0.0)
-                        .max(curved_chord_bound(b.edges()).unwrap_or(0.0))
+                        .max(owner_stage1_chord_budget(b).unwrap_or(0.0))
                         .max(p.band);
                     centroid_on_cylinder(c, p) <= de
                 }) {
@@ -2916,21 +2916,22 @@ fn boolean_once_timed(
         // PER-FACE membership tolerance (PR-YR8 Blocker 1, spec §4). The
         // membership tolerance is the surface's OWN Stage-1 tessellation chord
         // bound (governance A15 / A14.3 — not tolerance widening): a `Plane`
-        // face has zero chord error → `TAU_WORK`; a `Cylinder` face is a
-        // `d_ε`-chord approximation BY CONSTRUCTION → its labeled solid's curved
-        // chord band `d_ε`, the SAME bound Stage 1 guarantees. Computed once per
+        // face has zero chord error → `TAU_WORK`; a curved face is a
+        // `d_ε`-chord approximation BY CONSTRUCTION → its labeled solid's ONE
+        // discretization bound `d_ε` (N85, Yang §4.1.1: 10⁻² of the model
+        // AABB's diagonal), the SAME bound Stage 1 guarantees. Read once per
         // labeled solid from the SINGLE shared source.
         //
-        // A `Cylinder` face implies the solid HAS circle rims, so `band` is
-        // `Some`; if it is somehow `None` for a cylinder face that is a genuine
+        // A curved face implies the solid HAS a bound, so `band` is `Some`;
+        // if it is somehow `None` for a curved face that is a genuine
         // producer fault → `FaceResolutionFailed` (do NOT silently default a
-        // cylinder face to `TAU_WORK`).
+        // curved face to `TAU_WORK`).
         //
         // For ALL-PLANAR inputs every face uses `TAU_WORK` (planar faces always
         // do; an all-planar solid has `band == None` so no face consults it),
         // making BOTH branches below byte-for-byte the OLD rules — the 900-case
         // box fuzz and the m3/yr5c planar-sliver tests are unaffected.
-        let band = curved_chord_bound(input_brep.edges());
+        let band = owner_stage1_chord_budget(input_brep);
         let tol_for = |fi: usize, surface: Surface| -> Result<f64, YangError> {
             match surface {
                 // PR-YR27 Finding 2 (completion): a planar face welded onto a
@@ -2951,95 +2952,15 @@ fn boolean_once_timed(
                     Some(pp) => pp.band.max(cad_primitives::TAU_WORK),
                     None => cad_primitives::TAU_WORK,
                 }),
-                Surface::Cylinder { .. } => match band {
+                // N85: every curved face — cylinder, sphere, cone, torus,
+                // structured or patch path — reads its solid's one `d_ε`.
+                Surface::Cylinder { .. }
+                | Surface::Sphere { .. }
+                | Surface::Cone { .. }
+                | Surface::Torus { .. } => match band {
                     Some(de) => Ok(de),
                     None => Err(YangError::FaceResolutionFailed { tri: compact_t }),
                 },
-                // PR-YR15: a Sphere face uses its OWN Stage-1 chord bound
-                // `sphere_chord_bound(radius) = 1e-2·2r√3` — the SAME bound
-                // Stage 1 guarantees (A15/A14.3, NOT tolerance widening). It is
-                // deliberately NOT the Circle-rim `band` (2r√2), which would
-                // underestimate the sphere's chord error.
-                Surface::Sphere { radius, .. } => Ok(sphere_chord_bound(radius)),
-                // PR-YR17: a Cone face uses its OWN Stage-1 chord bound
-                // `cone_chord_bound(height, half_angle)` — the SAME bound Stage 1
-                // guarantees (A15/A14.3, NOT tolerance widening). The cone height
-                // is not in `Surface::Cone` (only apex/axis_dir/half_angle), so it
-                // is derived from the cone face's rim `Curve::Circle` edge in its
-                // outer loop exactly as the Stage-1 pre-pass does (src/lib.rs
-                // ~503-525): `height = |(rim_center − apex)·â|`. This is the live
-                // reject site for a Cone (PR-YR16 made
-                // `signed_distance_to_surface(Cone)` return `Ok`, so `plane_dist`
-                // no longer rejects the cone upstream). If the cone face's outer
-                // loop has NO rim Circle, no sound height can be derived → loud
-                // `FaceResolutionFailed` (a genuine producer fault; P9 — NEVER a
-                // defaulted or widened tolerance).
-                Surface::Cone {
-                    apex,
-                    axis_dir,
-                    half_angle,
-                } => {
-                    let au = normalize3(axis_dir.as_array());
-                    let ap = apex.as_array();
-                    let mut height: Option<f64> = None;
-                    for &e_idx in &input_brep.faces()[fi].outer_loop {
-                        if let Curve::Circle { center, .. } =
-                            input_brep.edges()[e_idx as usize].curve
-                        {
-                            let c = center.as_array();
-                            height = Some(
-                                ((c[0] - ap[0]) * au[0]
-                                    + (c[1] - ap[1]) * au[1]
-                                    + (c[2] - ap[2]) * au[2])
-                                    .abs(),
-                            );
-                            break;
-                        }
-                    }
-                    match height {
-                        Some(h) => Ok(cone_chord_bound(h, half_angle)),
-                        None => Err(YangError::FaceResolutionFailed { tri: compact_t }),
-                    }
-                }
-                // KV6d: a STRUCTURED torus face (profile-circle rims) uses the
-                // rim chord `band` (the rim AABB bound covers the outermost
-                // latitude radius major+minor). KV14 Slice F-3 (code review
-                // 2026-09-04): a PATCH-path torus face — a band with inner
-                // loops, or a lone DISK of chords with no `Curve::Circle`
-                // anywhere on the operand — carries its OWN Stage-1 bound
-                // `torus_chord_bound(R, r)`, the budget the UV-CDT was seeded
-                // with, exactly as Stage 4's `input_curved_chord_bound` folds
-                // it in. Without this arm a Circle-free torus operand had
-                // `band == None` and every one of its triangles was a
-                // `FaceResolutionFailed` on the lineage-less path (the C++
-                // sidecar parity oracle, mock-label fixtures, `from_mesh`);
-                // production inputs resolve by provenance first and never saw
-                // it. `max` with the rim band where both exist: a band must
-                // cover every chain the face carries (the Slice F-3 lesson).
-                Surface::Torus {
-                    major_radius,
-                    minor_radius,
-                    ..
-                } => {
-                    let own = input_brep
-                        .faces()
-                        .get(fi)
-                        .filter(|f| {
-                            torus_face_takes_patch_path(
-                                f,
-                                input_brep.edges(),
-                                major_radius,
-                                minor_radius,
-                            )
-                        })
-                        .map(|_| torus_chord_bound(major_radius, minor_radius));
-                    match (band, own) {
-                        (Some(de), Some(o)) => Ok(de.max(o)),
-                        (Some(de), None) => Ok(de),
-                        (None, Some(o)) => Ok(o),
-                        (None, None) => Err(YangError::FaceResolutionFailed { tri: compact_t }),
-                    }
-                }
             }
         };
 
@@ -3258,6 +3179,7 @@ fn boolean_once_timed(
         standing_face: std::collections::BTreeMap::new(),
         standing_face_constraints: crate::stage1_tessellate::FaceConstraints::new(),
         face_refine: crate::stage1_tessellate::FaceRefine::new(),
+        stage1_d_eps: None,
     };
     // N76 (P0017): an output loop that traverses ONE `SurfacePair` curve twice
     // carries a zero-width spur pointing out of the material — the curved twin
@@ -3270,6 +3192,10 @@ fn boolean_once_timed(
     if n76 > 0 && std::env::var_os("YANG_N76_PROBE").is_some() {
         eprintln!("[n76] op={op:?} merged {n76} curved backtrack spike(s) in the output loops");
     }
+    // N85: the output model's own d_ε, should it be read back as an operand
+    // without passing through `BRep::new` again.
+    out.stage1_d_eps =
+        crate::stage1_tessellate::brep_curved_chord_bound(&out.vertices, &out.edges, &out.faces);
     Ok(out)
 }
 

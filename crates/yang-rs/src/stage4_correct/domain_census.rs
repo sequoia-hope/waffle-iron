@@ -848,8 +848,7 @@ pub(crate) fn under_resolution_ratio(
             let Some(ff) = brep.faces().get(fp.1 as usize) else {
                 continue;
             };
-            let Some(de) =
-                face_chord_bound(ff, brep.edges()).or_else(|| input_curved_chord_bound(brep))
+            let Some(de) = face_chord_bound(ff, brep).or_else(|| input_curved_chord_bound(brep))
             else {
                 continue;
             };

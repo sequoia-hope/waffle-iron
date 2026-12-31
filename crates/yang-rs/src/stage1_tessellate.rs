@@ -459,7 +459,7 @@ pub(crate) fn stage1_tessellate_inner_overrides(
                     return Ok(out);
                 }
                 let Some(report) =
-                    scan_self_contacts(&out.0, edges, faces, n_used, &face_chord_demands)
+                    scan_self_contacts(&out.0, verts, edges, faces, n_used, &face_chord_demands)
                 else {
                     return Ok(out);
                 };
@@ -543,6 +543,23 @@ pub(crate) fn stage1_tessellate_once(
         // a shared rim takes the finer face's ring. All 1 (byte-identical)
         // when no face is refined.
         let edge_refine = edge_refine_factors(edges.len(), faces, face_refine);
+        // N85 — Yang 2025 §4.1.1 (`refs/text/yang2025_hybrid_boolean.txt:391-395`):
+        // the operand's ONE discretization bound `d_ε = 10⁻² · d`, `d` the
+        // diagonal of the B-Rep model's AABB. Every chain (circle, ellipse,
+        // hyperbola, surface pair) and every curved chart below is sized
+        // against this value, and every later stage reads the same value
+        // back (`BRep::stage1_chord_bound`). `None` for an all-planar,
+        // straight-edged model, which has nothing to discretize.
+        let model_d_eps: Option<f64> = brep_curved_chord_bound(verts, edges, faces);
+        if model_d_eps.is_none() && brep_has_curved_geometry(edges, faces) {
+            // A curved model whose AABB has no positive finite diagonal has
+            // no discretization bound at all — loud, never a guessed density.
+            return Err(YangError::MalformedTopology(
+                "stage 1: a curved B-Rep model has no positive finite AABB diagonal, so \
+                 d_ε = 10⁻²·d (Yang §4.1.1) is undefined"
+                    .to_string(),
+            ));
+        }
         let mut inserted_rims: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
         let mut out_verts: Vec<Point3> = verts.iter().map(|v| v.point).collect();
         let mut sources: Vec<TessellationSource> = (0..verts.len() as u32)
@@ -593,48 +610,12 @@ pub(crate) fn stage1_tessellate_once(
             std::collections::BTreeMap::new();
 
         if !circle_edges.is_empty() {
-            // Stage-1 chord bound `d_ε = 1e-2 × analytic-AABB-diag` over all rim
-            // circles, from the SINGLE shared source (governance A14.3). Since
-            // `circle_edges` is non-empty, `curved_chord_bound` returns `Some`;
-            // the `unwrap_or(0.0)` is an unreachable no-panic guard (P9 — a 0.0
-            // band is already handled by the `d_eps > 0.0` floor below, keeping
+            // The operand's one `d_ε` (N85, §4.1.1). A circle edge makes the
+            // model curved, so `model_d_eps` is `Some` unless the model AABB
+            // is degenerate; the `unwrap_or(0.0)` is a no-panic guard (P9 — a
+            // 0.0 band is handled by the `d_eps > 0.0` floor below, keeping
             // the N=3 floor rather than panicking).
-            let mut d_eps = curved_chord_bound(edges).unwrap_or(0.0);
-            // PR-YR16 (spec §3): the rim-AABB `curved_chord_bound` ignores the
-            // cone height and can EXCEED the cone's honest bound for wide-short
-            // cones (`h < 2R`), which would permit a residual larger than
-            // `cone_chord_bound`. When ANY `Surface::Cone` face is present,
-            // tighten `d_eps` by folding in each cone's own bound via min().
-            // Cylinder / sphere / all-planar inputs have no cone face, so this
-            // branch is never entered and those paths stay byte-for-byte.
-            if faces
-                .iter()
-                .any(|f| matches!(f.surface, Surface::Cone { .. }))
-            {
-                for f in faces.iter() {
-                    if let Surface::Cone {
-                        apex,
-                        axis_dir,
-                        half_angle,
-                    } = f.surface
-                    {
-                        let au = normalize3(axis_dir.as_array());
-                        let ap = apex.as_array();
-                        // Derive height_f from this cone's rim Circle (the
-                        // single Circle edge in its outer loop).
-                        for &e_idx in &f.outer_loop {
-                            if let Curve::Circle { center, .. } = edges[e_idx as usize].curve {
-                                let c = center.as_array();
-                                let height_f = ((c[0] - ap[0]) * au[0]
-                                    + (c[1] - ap[1]) * au[1]
-                                    + (c[2] - ap[2]) * au[2])
-                                    .abs();
-                                d_eps = d_eps.min(cone_chord_bound(height_f, half_angle));
-                            }
-                        }
-                    }
-                }
-            }
+            let d_eps = model_d_eps.unwrap_or(0.0);
             // Smallest N >= 3 with max_radius·(1 − cos(π/N)) ≤ d_eps.
             let max_r = circle_edges
                 .iter()
@@ -1155,7 +1136,8 @@ pub(crate) fn stage1_tessellate_once(
             else {
                 continue;
             };
-            let d_eps = ellipse_chord_bound(major_radius);
+            // N85: the operand's one `d_ε` (§4.1.1).
+            let d_eps = model_d_eps.unwrap_or(0.0);
             let mut n_seg = 3usize;
             if d_eps > 0.0 {
                 while major_radius * (1.0 - (std::f64::consts::PI / n_seg as f64).cos()) > d_eps {
@@ -1507,10 +1489,9 @@ pub(crate) fn stage1_tessellate_once(
                      (the branch is unbounded)"
                 )));
             }
-            // Same rule (and same A14.3 single source) as the hyperbola arm
-            // of `ellipse_rim_chord_bound` — the 1e-2 base lives in
+            // N85: the operand's one `d_ε` (§4.1.1) — the 1e-2 base lives in
             // `chord_rel()`, so the §4.5.2 census knob covers this path too.
-            let d_eps = ellipse_chord_bound(semi_transverse.max(semi_conjugate));
+            let d_eps = model_d_eps.unwrap_or(0.0);
             let param_of = |v: u32| -> Result<f64, YangError> {
                 let p = verts.get(v as usize).map(|vv| vv.point).ok_or_else(|| {
                     YangError::MalformedTopology(format!(
@@ -1708,12 +1689,17 @@ pub(crate) fn stage1_tessellate_once(
             };
             let p0 = endpoint(e.start)?;
             let p1 = endpoint(e.end)?;
-            let d_eps = surface_pair_chain_bound(a, b, p0, p1).ok_or_else(|| {
-                YangError::MalformedTopology(format!(
-                    "surface-pair edge {e_idx}: no positive chain bound (an endpoint at a cone \
-                     apex, or a non-pair operand) — the pair curve is degenerate there"
-                ))
-            })?;
+            // The pair's own validity (a pair surface on each side, no
+            // endpoint at a cone apex) is still read from its local scale;
+            // the chain BOUND is the operand's one `d_ε` (N85, §4.1.1).
+            let d_eps = surface_pair_chain_bound(a, b, p0, p1)
+                .and(model_d_eps)
+                .ok_or_else(|| {
+                    YangError::MalformedTopology(format!(
+                        "surface-pair edge {e_idx}: no positive chain bound (an endpoint at a \
+                         cone apex, or a non-pair operand) — the pair curve is degenerate there"
+                    ))
+                })?;
             // Recursive chord-sag bisection (endpoints excluded, in
             // start → end order). Depth 12 ⇒ ≤ 4096 sub-chords, the same cap
             // as the hyperbola chain and kernel-v2's render sampler.
@@ -2282,11 +2268,10 @@ pub(crate) fn stage1_tessellate_once(
 
         // ---- Per-face dispatch.
         // KV14 Slice G: the operand's chord budget as Stage 3/4 read it back
-        // (`curved_chord_bound`, else the ellipse-rim bound) — the bound the
-        // cylinder chart CDT's interior edges must meet (spec
+        // (N85: the one model-AABB `d_ε`) — the bound the cylinder chart
+        // CDT's interior edges must meet (spec
         // `yang_stage1_curved_holed_patch` §"Slice G").
-        let operand_chord_budget: Option<f64> =
-            curved_chord_bound(edges).or_else(|| ellipse_rim_chord_bound(edges));
+        let operand_chord_budget: Option<f64> = model_d_eps;
         let mut face_tri_ranges: Vec<std::ops::Range<usize>> = Vec::with_capacity(faces.len());
         // P0008: which B-Rep edges bound a PLANAR face (the holed-lateral
         // CDT's planar-neighbor chord rule, `planar_neighbor_chords`).
@@ -2523,6 +2508,8 @@ pub(crate) fn stage1_tessellate_once(
                         verts,
                         center,
                         radius,
+                        // The operand's one `d_ε` (N85, §4.1.1).
+                        model_d_eps.unwrap_or(0.0),
                         face_refine_factor(face_refine, f_idx),
                         &mut out_verts,
                         &mut sources,
@@ -2565,12 +2552,14 @@ pub(crate) fn stage1_tessellate_once(
                         axis_dir,
                         major_radius,
                         minor_radius,
-                        // §4.5.2 per-face refinement: the torus patch's own
-                        // chord bound divided by k² (1 ⇒ the guard's demand
-                        // alone, byte-identical).
+                        // The operand's one `d_ε` (N85, §4.1.1) — the
+                        // patch path's chord budget.
+                        model_d_eps.unwrap_or(0.0),
+                        // §4.5.2 per-face refinement: that bound divided by
+                        // k² (1 ⇒ the guard's demand alone).
                         refine_demand(
                             face_chord_demands.get(&(f_idx as u32)).copied(),
-                            Some(torus_chord_bound(major_radius, minor_radius)),
+                            model_d_eps,
                             face_refine_factor(face_refine, f_idx),
                         ),
                         &mut out_verts,
@@ -5231,6 +5220,8 @@ mod deps_census;
 mod level_census;
 pub(crate) use deps_census::*;
 pub(crate) use level_census::maybe_log_stage1_level_census;
+mod face_loop_census;
+pub(crate) use face_loop_census::maybe_log_stage1_face_loop_census;
 
 /// EXACT doubled signed chart area (shoelace) of the sub-loop of `lp` that
 /// runs forward from index `from` to index `to` and then closes directly back

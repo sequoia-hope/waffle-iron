@@ -476,14 +476,14 @@ pub(crate) fn curve_contains_point(
     }
 }
 
-/// Selection tolerance for a CYLINDER-owning intersection edge: the cylinder
-/// input's Stage-1 chord bound via `curved_chord_bound` (the SINGLE source for
-/// the cylinder band). A cylinder-bearing input with NO circle rims is a
-/// producer fault → LOUD `AmbiguousCurve { matched: 0 }` (never silently
-/// default to `TAU_WORK` for a curved selection). Factored out of
-/// `build_intersection_curves` (PR-YR15) so the sphere arm can sit beside it
-/// without duplicating the producer-fault path; sphere uses its OWN
-/// `sphere_chord_bound` (2r√3), not this cylinder/rim-AABB band.
+/// Selection tolerance for a curved-surface-owning intersection edge: the
+/// owner input's ONE Stage-1 discretization bound, the model-AABB `d_ε` of
+/// Yang §4.1.1 (N85, `owner_stage1_chord_budget` — the SINGLE source). A
+/// curved-owning input with NO bound (an all-planar, straight-edged B-Rep
+/// that nevertheless owns a curved edge) is a producer fault → LOUD
+/// `AmbiguousCurve { matched: 0 }` (never silently default to `TAU_WORK` for
+/// a curved selection). The cylinder, sphere and cone arms of
+/// `build_intersection_curves` all read it.
 pub(crate) fn chord_tol_for_curved_owner(
     input: InputId,
     a: &BRep,
@@ -495,15 +495,11 @@ pub(crate) fn chord_tol_for_curved_owner(
         InputId::A => a,
         InputId::B => b,
     };
-    // Spec `yang_s3_ellipse_rim_chord_bound` T2: an owner with NO Circle
-    // rim but ellipse rims (obliquely-trimmed cylinder re-entering from a
-    // prior boolean, KV14 vocabulary) gets the Stage-1 ellipse-chain
-    // bound — the guarantee its samples actually carry, not a widening.
-    // M5 K11: an owner bounded by procedural surface-pair edges alone (a
-    // quartic-bounded body re-entering, the vesica-prism shape) carries
-    // the pair chains' own bound — again the guarantee its samples carry.
-    // N72: that ladder is now `owner_stage1_chord_budget`, the SINGLE source
-    // both the cylinder and the cone arms read back (A14.3).
+    // N85: whatever the owner's curved rims are (circles, ellipses,
+    // hyperbolas, surface-pair chains, or none at all on a torus disk), its
+    // samples carry the one model-AABB `d_ε` Stage 1 sized them against —
+    // `owner_stage1_chord_budget`, the SINGLE source every arm reads back
+    // (A14.3).
     match owner_stage1_chord_budget(owner) {
         Some(t) => Ok(t),
         None => {
@@ -555,9 +551,9 @@ pub(crate) fn chord_tol_for_curved_owner(
 
 /// M5 torus arm increment 3b: the Stage-1 chord budget a TORUS-owning
 /// intersection edge adds to its selection band — the owner's
-/// `input_curved_chord_bound` (its circle / ellipse rims, its torus patch
-/// bound, its pair chains: whichever Stage 1 actually sized the torus face
-/// against — the same single source Stage 4's torus block reads, A14.3).
+/// `input_curved_chord_bound` (N85: its one model-AABB `d_ε`, the bound
+/// Stage 1 sized the torus face against — the same single source Stage 4's
+/// torus block reads, A14.3).
 /// `0.0` for a non-torus surface (the other arms own their bands). A torus
 /// owner that reports NO budget at all is a producer fault → the loud
 /// `AmbiguousCurve { matched: 0 }` (P9 — never a silent `TAU_WORK`).
@@ -600,99 +596,32 @@ pub(crate) fn torus_chord_tol_for_owner(
 /// edge is a `plane ∩ cone` cut whose exact `ssi_rs` curve is a `Circle` (⊥
 /// section) or `Ellipse` (oblique section); the mesh endpoints sit on the
 /// cone's Stage-1 chord approximation, off that exact curve by up to the
-/// cone's Stage-1 chord bound (A14.3 single source — the SAME bound Stage 1
+/// owner's Stage-1 chord bound (A14.3 single source — the SAME bound Stage 1
 /// guarantees, NOT tolerance widening).
 ///
-/// **N38 fix:** the band is the EDGE's OWN cone band's `cone_chord_bound`
-/// (`cone_band_chord_bound`, matched by exact `Surface`), max-height rim. The
-/// pre-fix code paired the edge band's apex/half_angle with an ARBITRARY first
-/// cone face's rim; on a multi-band gear revolve that mixes one band's apex
-/// with another's rim → a nonsense height → a too-tight band that UNDERESTIMATES
-/// the band the edge actually lies on, raising a spurious `AmbiguousCurve` on
-/// legitimate chord-error endpoints (R0003). Every single-cone case stays
-/// byte-identical (the matched face is the only cone face).
-///
-/// **N72 fix (P0016).** A cone band with NO `Curve::Circle` rim of its own — a
-/// cone patch re-entering from a PRIOR boolean, bounded by conic chains alone
-/// (measured: 2 ellipses + 6 hyperbolas + 10 segments, zero circles) — used to
-/// take a "producer fault" exit here and report
-/// `AmbiguousCurve { candidates: 0, matched: 0 }`, which is not an ambiguity at
-/// all: no candidate was proposed because `ssi_rs::intersect` was never
-/// reached. It is also not a producer fault, because Stage 1 DID give that
-/// patch a chord budget — `stage1_tessellate`'s `operand_chord_budget`
-/// (`curved_chord_bound`, else `ellipse_rim_chord_bound`), documented there as
-/// "the operand's chord budget **as Stage 3/4 read it back**". The cylinder arm
-/// reads exactly that ladder back ([`chord_tol_for_curved_owner`], with the
-/// KV14 ellipse/hyperbola and M5 K11 surface-pair rungs); the cone arm never
-/// did, so a re-entering cone patch broke the Stage-1↔Stage-3 readback contract
-/// and STOPped on a band the operand demonstrably carries. The band-less arm
-/// now DELEGATES to that same single source. The per-band bound still wins
-/// wherever it resolves, so every circle-rimmed cone case — N38's multi-band
-/// gear revolve included — stays byte-identical, and
-/// [`chord_tol_for_curved_owner`]'s own loud producer fault remains the final
-/// wall for an owner that carries no curved rim of any kind (P9 — never
-/// silently default to `TAU_WORK` for a curved selection).
+/// N85 (Yang §4.1.1, `refs/text/yang2025_hybrid_boolean.txt:391-395`): Stage 1
+/// sizes every chain and chart of an operand against ONE bound, the
+/// model-AABB `d_ε`; the cone arm reads that same value back
+/// ([`chord_tol_for_curved_owner`]), whichever band of a multi-band revolve
+/// the edge lies on (N38) and whether or not that band carries a
+/// `Curve::Circle` rim of its own (N72, P0016).
+/// [`chord_tol_for_curved_owner`]'s loud producer fault remains the wall for
+/// an owner that carries no curved geometry of any kind (P9 — never silently
+/// default to `TAU_WORK` for a curved selection).
 pub(crate) fn cone_chord_tol_for_owner(
-    cone_surface: Surface,
+    _cone_surface: Surface,
     input: InputId,
     a: &BRep,
     b: &BRep,
     candidates: usize,
     edge: (u32, u32),
 ) -> Result<f64, YangError> {
-    let owner = match input {
-        InputId::A => a,
-        InputId::B => b,
-    };
-    match cone_band_chord_bound(cone_surface, owner.faces(), owner.edges()) {
-        Some(t) => Ok(t),
-        // Not a cone surface, or the cone band carries no `Curve::Circle` rim
-        // of its own → read back the OWNER's Stage-1 chord budget (N72), the
-        // single source Stage 1 sized this patch's chart against. That helper
-        // keeps the loud producer fault for an owner with no curved rim at all.
-        None => {
-            // Stage-3 diagnosis probe (read-only, env-gated): this site and
-            // the `chord_tol_for_curved_owner` one BOTH report
-            // `AmbiguousCurve { candidates: 0, matched: 0 }`, which is also
-            // what the selector reports when `ssi_rs` returns nothing — three
-            // indistinguishable producers of one error text. The probe must
-            // cover every one of them or a `{0,0}` cannot be localized
-            // (measured on P0016, 2026-10-03).
-            if std::env::var_os("YANG_S3_AMBIG_PROBE").is_some() {
-                let cone_faces = owner
-                    .faces()
-                    .iter()
-                    .filter(|f| matches!(f.surface, Surface::Cone { .. }))
-                    .count();
-                let exact_match = owner
-                    .faces()
-                    .iter()
-                    .filter(|f| f.surface == cone_surface)
-                    .count();
-                let mut curve_census: std::collections::BTreeMap<&'static str, usize> =
-                    std::collections::BTreeMap::new();
-                for e in owner.edges() {
-                    let k = match e.curve {
-                        Curve::LineSegment => "seg",
-                        Curve::Circle { .. } => "circle",
-                        Curve::Ellipse { .. } => "ellipse",
-                        Curve::Parabola { .. } => "parabola",
-                        Curve::Hyperbola { .. } => "hyperbola",
-                        Curve::SurfacePair { .. } => "surface-pair",
-                    };
-                    *curve_census.entry(k).or_default() += 1;
-                }
-                eprintln!(
-                    "[s3-ambig-probe] CONE BAND-LESS edge {edge:?}: cone-owning input \
-                     {input:?} has no own-band rim; cone faces={cone_faces} \
-                     exact-surface matches={exact_match} owner edges {curve_census:?}\n  \
-                     band={cone_surface:?}\n  N72 readback -> {:?}",
-                    chord_tol_for_curved_owner(input, a, b, candidates, edge).ok()
-                );
-            }
-            chord_tol_for_curved_owner(input, a, b, candidates, edge)
-        }
-    }
+    // N85 (Yang §4.1.1): the cone arm reads the OWNER's one model-AABB `d_ε`
+    // — the bound Stage 1 sized every chain and chart of this operand
+    // against. The per-band `cone_band_chord_bound` (N38) and the band-less
+    // N72 delegation are one reading now; `chord_tol_for_curved_owner` keeps
+    // the loud producer fault for an owner with no curved geometry at all.
+    chord_tol_for_curved_owner(input, a, b, candidates, edge)
 }
 
 /// PR-YR9: build the EXACT analytical `Curve` for each output intersection edge
@@ -806,9 +735,17 @@ pub(crate) fn build_intersection_curves(
         } else if matches!(surf1, Surface::Cylinder { .. }) {
             (chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?, None)
         } else if let Surface::Sphere { radius, .. } = surf0 {
-            (sphere_chord_bound(radius), Some(radius))
+            // N85: the sphere owner's one model-AABB `d_ε` (`1e-2·2r√3` for
+            // a lone sphere).
+            (
+                chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?,
+                Some(radius),
+            )
         } else if let Surface::Sphere { radius, .. } = surf1 {
-            (sphere_chord_bound(radius), Some(radius))
+            (
+                chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?,
+                Some(radius),
+            )
         } else if matches!(surf0, Surface::Cone { .. }) {
             (
                 cone_chord_tol_for_owner(surf0, input0, a, b, 0, (s, e))?,

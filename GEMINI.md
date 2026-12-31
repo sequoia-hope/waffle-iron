@@ -472,6 +472,19 @@ fix to a red main and for mechanism-free changes, and every use is logged.
 - **A corpus run rewrites `app/tests/cases/assay/results.json`.** Commit it
   with the kernel change that moved it, or restore it; a detail string left
   uncommitted shows up as someone else's diff.
+- **A rotation-sweep output file is empty until its process exits** (the
+  per-case files are written through a block-buffered filter). An empty
+  file means "still running", not a crash; do not start a second run.
+- **`prospect_run` resumes a finished output directory.** A run that ends
+  in 0 s read an old `report.jsonl`; give every measurement a fresh
+  `PROSPECT_OUT`. A candidate that timed out has no `.waffle` — replay it
+  from a run in which it built.
+- **A comparison that is blind to position proves nothing about position.**
+  The loop census compared ring areas and called a hole a full turn away
+  from its face `eq`; only five corpus faces are discs with a hole. When a
+  census says "equal", say what it compared.
+- **A metamorphic test must not compare error text.** Which face or arc a
+  build meets first is emission order (`assay_metamorphic` `P0016`).
 - **An agent tool that changes the feature tree must be listed in
   `wasm_bridge::tools::mutates`**, or its answer carries no model and the
   page shows stale state until an unrelated update arrives (material tools,

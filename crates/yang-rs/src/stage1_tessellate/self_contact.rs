@@ -64,9 +64,12 @@ pub(crate) fn chart_channel_on() -> bool {
 /// anywhere — the fast path, byte-identical for every operand that already
 /// meets §4.1.1). `n_used` is the shared rim N the pass chose;
 /// `current_face_bounds` the torus patch bounds already in force (a face
-/// absent there is at its `torus_chord_bound`).
+/// absent there is at the operand's one `d_ε`, N85). `verts` / `edges` /
+/// `faces` are the B-Rep model the pass tessellated — the model whose AABB
+/// that `d_ε` is read from.
 pub(crate) fn scan_self_contacts(
     tess: &Stage1Tess,
+    verts: &[crate::BRepVertex],
     edges: &[BRepEdge],
     faces: &[BRepFace],
     n_used: Option<usize>,
@@ -90,12 +93,11 @@ pub(crate) fn scan_self_contacts(
         demand_n: None,
         face_bounds: BTreeMap::new(),
     };
-    // The operand's chord budget as the cylinder chart CDT reads it
-    // (`stage1_tessellate_once`'s `operand_chord_budget`, the bound a
-    // chart-path lateral's interior census enforces): the "own" bound the
-    // chart channel halves.
-    let operand_budget: Option<f64> =
-        curved_chord_bound(edges).or_else(|| ellipse_rim_chord_bound(edges));
+    // The operand's chord budget as the cylinder chart CDT and the torus
+    // patch path read it (`stage1_tessellate_once`'s `model_d_eps`, N85 —
+    // the one model-AABB `d_ε` of Yang §4.1.1): the "own" bound the chart
+    // and patch channels halve.
+    let operand_budget: Option<f64> = brep_curved_chord_bound(verts, edges, faces);
     let mut shown = 0usize;
     let mut relevant = 0usize;
     let tri_pts = |t: u32| -> [Point3; 3] {
@@ -316,10 +318,7 @@ pub(crate) fn refine_face(
             minor_radius,
             ..
         } if torus_face_takes_patch_path(face, edges, major_radius, minor_radius) => {
-            halve_face_bound(
-                Some(torus_chord_bound(major_radius, minor_radius)),
-                face_bounds,
-            );
+            halve_face_bound(operand_budget, face_bounds);
         }
         Surface::Cylinder { .. } => {
             demand_rim_n(demand_n);

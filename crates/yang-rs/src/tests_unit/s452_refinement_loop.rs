@@ -17,7 +17,9 @@ fn output_shell(
     faces: Vec<BRepFace>,
     lineage: Vec<(InputId, u32)>,
 ) -> BRep {
+    let stage1_d_eps = crate::stage1_tessellate::brep_curved_chord_bound(&verts, &edges, &faces);
     BRep {
+        stage1_d_eps,
         vertices: verts,
         edges,
         faces,

@@ -812,73 +812,24 @@ pub(crate) fn merge_same_plane_patches_with_side_labels(
     out
 }
 
-/// PR-YR15 helper: the Stage-1 curved chord bound of ONE input, choosing the
-/// surface's OWN bound (A14.3 / I-sphere-band). A `Surface::Sphere` face's
-/// tessellation vertices sit off the exact great circle by up to the sphere's
-/// own `sphere_chord_bound(radius) = 1e-2·2r√3`, which is LARGER than the
-/// rim-AABB `curved_chord_bound` (2r√2) — so a sphere-bearing input must report
-/// its sphere bound, NOT the rim band (which would underestimate and reject
-/// valid sphere-rim vertices). Cylinder/all-planar inputs keep the rim-AABB
-/// `curved_chord_bound` byte-for-byte. When both are present we take the MAX
-/// (the budget must admit every curved-surface vertex). `None` only for an
-/// all-planar input (zero chord error). This is the SINGLE source consulted by
-/// both `build_intersection_curves` (selection tol) and `stage4_chord_band`
+/// The Stage-1 chord bound of ONE input — how far its tessellation's curved
+/// vertices and chords may sit from the exact surfaces and curves. N85 (Yang
+/// §4.1.1, `refs/text/yang2025_hybrid_boolean.txt:391-395`): Stage 1 sizes
+/// every chain and chart of an operand against ONE bound, the model-AABB
+/// `d_ε = 10⁻² · d`, and this readback is that same value
+/// ([`owner_stage1_chord_budget`]) for every surface kind — cylinder, sphere,
+/// cone, structured or patch-path torus. `None` only for an all-planar,
+/// straight-edged input (zero chord error). The SINGLE source consulted by
+/// `build_intersection_curves` (selection tol) and `stage4_chord_band`
 /// (relocation budget); it is NOT tolerance widening.
-///
-/// KV14 Slice F-3: a `Surface::Torus` face that tessellates through the PATCH
-/// path (`torus_face_takes_patch_path`: a band, or a lone-loop DISK of chords)
-/// folds in its own `torus_chord_bound(R, r)` — the budget the UV-CDT was
-/// given. A re-entering torus disk bounded by a torus∩cone chord polyline has
-/// no `Curve::Circle` rim anywhere, so without this arm the input reported NO
-/// band and Stage 4 refused its conic edges as a producer fault. Structured
-/// torus laterals sample at their rims' density and keep the rim band.
 pub(crate) fn input_curved_chord_bound(brep: &BRep) -> Option<f64> {
-    // Spec `yang_s3_ellipse_rim_chord_bound` amendment 1: an ellipse-rim-only
-    // input (obliquely-trimmed cylinder re-entering from a prior boolean)
-    // carries the Stage-1 ellipse chain bound — fallback-only composition,
-    // byte-identical whenever a Circle rim exists.
-    let rim = curved_chord_bound(brep.edges()).or_else(|| ellipse_rim_chord_bound(brep.edges()));
-    let sphere = brep
-        .faces()
-        .iter()
-        .filter_map(|f| match f.surface {
-            Surface::Sphere { radius, .. } => Some(sphere_chord_bound(radius)),
-            _ => None,
-        })
-        .fold(None, |acc: Option<f64>, b| {
-            Some(acc.map_or(b, |a| a.max(b)))
-        });
-    let torus = brep
-        .faces()
-        .iter()
-        .filter_map(|f| match f.surface {
-            Surface::Torus {
-                major_radius,
-                minor_radius,
-                ..
-            } if torus_face_takes_patch_path(f, brep.edges(), major_radius, minor_radius) => {
-                Some(torus_chord_bound(major_radius, minor_radius))
-            }
-            _ => None,
-        })
-        .fold(None, |acc: Option<f64>, b| {
-            Some(acc.map_or(b, |a| a.max(b)))
-        });
-    // M5 K11: the Stage-1 surface-pair chains' own bound (the Slice F-3 torus
-    // precedent — a band must cover every chain the tessellation carries).
-    let pair = surface_pair_chord_bound(brep);
-    [rim, sphere, torus, pair]
-        .into_iter()
-        .flatten()
-        .fold(None, |acc: Option<f64>, b| {
-            Some(acc.map_or(b, |a| a.max(b)))
-        })
+    owner_stage1_chord_budget(brep)
 }
 
 /// PR-YR10 helper: the Stage-4 chord-band relocation budget `d_ε` — the
 /// Stage-1 chord bound of whichever input bears a curved surface (the curved
-/// solid). Uses [`input_curved_chord_bound`] so a sphere input reports its OWN
-/// (larger) 2r√3 bound, not the rim-AABB 2r√2 (I-sphere-band). `None` only if
+/// solid), each input's being its one model-AABB bound
+/// ([`input_curved_chord_bound`], N85). `None` only if
 /// NEITHER input has a curved surface, which cannot happen when a conic
 /// intersection edge exists (a conic edge implies a curved input).
 pub(crate) fn stage4_chord_band(a: &BRep, b: &BRep) -> Option<f64> {
@@ -887,7 +838,7 @@ pub(crate) fn stage4_chord_band(a: &BRep, b: &BRep) -> Option<f64> {
     // the curved OWNER's facet chord, off the exact curve by up to that
     // owner's OWN sagitta — and with chainable boolean outputs the owner
     // can be EITHER input (a recovered body re-entering as A can have a
-    // much tighter rim AABB than the fresh operand B whose curves are
+    // much smaller model AABB than the fresh operand B whose curves are
     // being relocated). `max` admits exactly up to the looser owner's
     // honest Stage-1 bound for this model pair — a derived bound, not
     // tolerance widening. (Per-curve owner resolution, as Stage-3's

@@ -191,29 +191,49 @@ pub(crate) fn ellipse_rim_chord_bound(edges: &[BRepEdge]) -> Option<f64> {
         })
 }
 
-/// N71: the OWNER-level Stage-1 chord budget — the single value Stage 1 sized
-/// this operand's curved charts against, read back by every later stage that
-/// needs "the sag this operand's tessellation actually carries".
+/// N85 — Yang 2025 §4.1.1 (`refs/text/yang2025_hybrid_boolean.txt:391-395`):
+/// "we select d_ε as a value 10⁻²d relative to the diagonal length d of the
+/// Axis-Aligned Bounding Box (AABB) of the B-Rep model". ONE bound per
+/// operand, from [`brep_model_chord_bound`]: every Stage-1 chain and chart is
+/// sized against it and every later stage reads this same value back
+/// ([`owner_stage1_chord_budget`]).
 ///
-/// It is `stage1_tessellate`'s own `operand_chord_budget` ladder
-/// (`curved_chord_bound`, else [`ellipse_rim_chord_bound`] — whose doc comment
-/// there names it "the operand's chord budget **as Stage 3/4 read it back**"),
-/// extended by the M5 K11 [`surface_pair_chord_bound`] rung that Stage 3's
-/// cylinder arm already read. `None` only for an owner with no curved rim of
-/// any kind — an all-planar operand, which carries no chord error at all and
-/// whose callers must STOP rather than invent a band (P9/P10).
+/// `None` for an operand with no curved face and no curved edge: its
+/// tessellation is exact, it carries no chord error, and its readers keep
+/// their `TAU_WORK` / loud producer-fault paths (P9/P10 — never an invented
+/// band).
+pub(crate) fn brep_curved_chord_bound(
+    verts: &[crate::BRepVertex],
+    edges: &[BRepEdge],
+    faces: &[BRepFace],
+) -> Option<f64> {
+    if !brep_has_curved_geometry(edges, faces) {
+        return None;
+    }
+    super::brep_model_chord_bound(verts, edges, faces)
+}
+
+/// Whether a B-Rep model has anything Stage 1 must discretize: a non-planar
+/// face or a non-straight edge. An all-planar, straight-edged model is
+/// tessellated exactly and has no `d_ε` ([`brep_curved_chord_bound`]).
+pub(crate) fn brep_has_curved_geometry(edges: &[BRepEdge], faces: &[BRepFace]) -> bool {
+    faces.iter().any(|f| !f.surface.is_affine())
+        || edges.iter().any(|e| !matches!(e.curve, Curve::LineSegment))
+}
+
+/// The OWNER-level Stage-1 chord budget — the single value Stage 1 sized this
+/// operand's curved chains and charts against, read back by every later stage
+/// that needs "the sag this operand's tessellation actually carries" (Stage 3
+/// selection bands, Stage 4 relocation budgets and certificates, Stage 5
+/// carried-edge restoration, Stage 6 attribution).
 ///
-/// A14.3: ONE source. Before N71 the readback existed twice, on the cylinder
-/// arm only — Stage 3's `chord_tol_for_curved_owner` and Stage 4's
-/// `input_curved_chord_bound` — while BOTH cone arms
-/// (`cone_chord_tol_for_owner`, `cone_chord_budget_from_owner`) demanded a
-/// `Curve::Circle` rim and called its absence a producer fault. A cone patch
-/// re-entering from a prior boolean, bounded by conic chains alone, has no such
-/// rim and STOPped on a band the operand demonstrably carried (P0016).
+/// N85: it is the paper's one `d_ε = 10⁻² · d` of the operand's model AABB
+/// ([`brep_curved_chord_bound`]), computed once when the B-Rep is built
+/// (`BRep::stage1_chord_bound`). `None` only for an all-planar, straight-edged
+/// operand, which carries no chord error at all and whose callers must STOP
+/// rather than invent a band (P9/P10).
 pub(crate) fn owner_stage1_chord_budget(brep: &BRep) -> Option<f64> {
-    curved_chord_bound(brep.edges())
-        .or_else(|| ellipse_rim_chord_bound(brep.edges()))
-        .or_else(|| surface_pair_chord_bound(brep))
+    brep.stage1_chord_bound()
 }
 
 /// PR-YR8 (P2c): the Stage-1 chord-error bound `d_ε = 1e-2 × analytic-AABB-diag`
@@ -334,6 +354,12 @@ pub(crate) fn cone_chord_bound(height: f64, half_angle: f64) -> f64 {
 ///
 /// Returns `None` when no matching cone face carries a `Curve::Circle` rim —
 /// the caller keeps its loud producer-fault path.
+///
+/// **N85:** a PRE-N85 per-kind formula. No production path reads it since the
+/// switch to the paper's one model-AABB `d_ε`; it is kept for the tests that
+/// pin the old formula's arithmetic and as the "today" side of the
+/// `YANG_S1_DEPS_CENSUS` comparison.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn cone_band_chord_bound(
     band: Surface,
     faces: &[BRepFace],
@@ -434,6 +460,12 @@ pub(crate) fn surface_pair_chain_bound(
 /// tessellation carries, or Stage 4 STOPs at `chord_band_none` on a body
 /// bounded by pair edges alone). `None` when the B-Rep carries no
 /// surface-pair edge (byte-identical elsewhere).
+///
+/// **N85:** a PRE-N85 per-kind formula. No production path reads it since the
+/// switch to the paper's one model-AABB `d_ε`; it is kept for the tests that
+/// pin the old formula's arithmetic and as the "today" side of the
+/// `YANG_S1_DEPS_CENSUS` comparison.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn surface_pair_chord_bound(brep: &BRep) -> Option<f64> {
     let verts = brep.vertices();
     brep.edges()

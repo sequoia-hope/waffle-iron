@@ -70,10 +70,10 @@ const HALF_ANGLE: f64 = 0.6;
 const HEIGHT: f64 = 4.0;
 
 // ---- a SECOND, WIDE-SHORT off-axis cone (h < 2R) for the chord-bound witness.
-// R = 5, h = 0.5 (so the rim-AABB bound `1e-2·2R√2` ≈ 0.1414 EXCEEDS the cone's
-// honest bound `1e-2·√((2R)²+h²)` ≈ 0.1001, the §3 case the pre-pass `min` is
-// load-bearing for). Off-axis + non-unit to also exercise normalization. This is
-// distinct from the corpus's *z-up* wide-short case.
+// R = 5, h = 0.5 (so the model's d_ε, 10⁻² of its AABB diagonal ≈ 0.1414, EXCEEDS
+// the per-cone formula `1e-2·√((2R)²+h²)` ≈ 0.1001 of spec §3). Off-axis +
+// non-unit to also exercise normalization. This is distinct from the corpus's
+// *z-up* wide-short case.
 const WS_APEX: [f64; 3] = [3.0, -2.0, 5.0];
 const WS_AXIS: [f64; 3] = [1.0, 2.0, 2.0]; // ‖·‖ = 3
 const WS_HEIGHT: f64 = 0.5;
@@ -176,8 +176,26 @@ fn cone_residual(x: [f64; 3], apex: [f64; 3], axis: [f64; 3], half_angle: f64) -
     radial - h_axial.abs() * half_angle.tan()
 }
 
-/// `cone_chord_bound` recomputed test-side (spec §3) — IDENTICAL literal to
-/// production. The honest worst-case chord band any lateral sample must respect.
+/// The model's d_ε recomputed test-side (Yang §4.1.1, `:391-395`): 10⁻² of the
+/// diagonal of the axis-aligned bounding box of the closed cone — its apex and
+/// its base disc, whose half-extent along world axis i is `R·√(1 − â_i²)`.
+fn model_chord_bound(apex: [f64; 3], axis: [f64; 3], half_angle: f64, height: f64) -> f64 {
+    let ax = unit(axis);
+    let r = height * half_angle.tan();
+    let c = add(apex, scale(ax, height));
+    let mut diag2 = 0.0;
+    for i in 0..3 {
+        let half = r * (1.0 - ax[i] * ax[i]).max(0.0).sqrt();
+        let lo = (c[i] - half).min(apex[i]);
+        let hi = (c[i] + half).max(apex[i]);
+        diag2 += (hi - lo) * (hi - lo);
+    }
+    1e-2 * diag2.sqrt()
+}
+
+/// The per-cone formula of spec §3, `1e-2·√((2R)²+h²)`, recomputed test-side.
+/// It is not the bound the mesh is held to (ledger N85); the wide-short witness
+/// keeps it to show the two differ.
 fn cone_chord_bound(height: f64, half_angle: f64) -> f64 {
     let r = height * half_angle.tan();
     1e-2 * ((2.0 * r).powi(2) + height.powi(2)).sqrt()
@@ -389,31 +407,29 @@ fn adv_watertight_and_euler() {
 }
 
 // =========================================================================
-// 4. WIDE-SHORT chord-bound witness — the §3 pre-pass `min` is load-bearing.
+// 4. WIDE-SHORT chord-bound witness — the worst chord sample against d_ε.
 //
 // ADVERSARY FINDING (documented loudly): the RED `yr16_cone.rs` oracle 1 only
 // samples each lateral triangle's 3 VERTICES (all exactly on the cone → residual
 // ≈ 0) plus its CENTROID. The fan-triangle centroid sits at axial fraction
 // f ≈ 1/3, where the chord dip is scaled by f and the sample is off the arc
-// midpoint — so for the wide-short case (R=5, h=0.5) its residual is ≈ 0.0836,
-// BELOW the cone bound ≈ 0.1001, EVEN with the rim-only N=14 mesh. That means
-// dropping the production `min(cone_chord_bound)` (which would size N=14 from
-// the looser rim bound 0.1414 instead of N=16) does NOT red oracle 1 — oracle 1
-// is too sparsely sampled to detect the difference.
+// midpoint, so it under-reads the mesh's chord error.
 //
-// The sample that DOES distinguish N=14 from N=16 is the BASE-EDGE MIDPOINT of
-// a lateral triangle (axial fraction f=1, the maximum chord dip): at N=14 its
-// |residual| ≈ 0.1254 > cone bound 0.1001; at N=16 ≈ 0.0961 < bound. So this
-// adversary oracle samples that worst-case point and bounds it by the cone
-// chord bound — making the pre-pass `min` wiring load-bearing here even though
-// the RED oracle 1 cannot witness it.
+// The sample that reads it is the BASE-EDGE MIDPOINT of a lateral triangle
+// (axial fraction f=1, the maximum chord dip). This oracle samples that point
+// and holds it to the model's d_ε: 10⁻² of the diagonal of the model's
+// axis-aligned bounding box (Yang §4.1.1, `:391-395`), ≈ 0.1414 for this cone
+// (the base disc's box holds the apex). The rim is sized N=14 from it and the
+// midpoint residual is ≈ 0.1254. The per-cone formula `1e-2·√((2R)²+h²)`
+// ≈ 0.1001 is NOT the bound (ledger N85/N88): it is tighter than d_ε here, and
+// the last assertion keeps this fixture one where the two differ.
 // =========================================================================
 #[test]
 fn adv_wide_short_base_edge_midpoint_within_cone_bound() {
     let half_angle = ws_half_angle();
     let b = cone_brep(WS_APEX, WS_AXIS, half_angle, WS_HEIGHT);
     let mesh = b.as_mesh();
-    let bound = cone_chord_bound(WS_HEIGHT, half_angle);
+    let bound = model_chord_bound(WS_APEX, WS_AXIS, half_angle, WS_HEIGHT);
     // Classification tol: a lateral vertex is on the cone (residual ≈ 0); use a
     // generous band (the rim AABB bound) so we never MISS a lateral triangle.
     let r = WS_HEIGHT * half_angle.tan();
@@ -450,14 +466,19 @@ fn adv_wide_short_base_edge_midpoint_within_cone_bound() {
         assert!(
             res <= bound,
             "wide-short lateral tri {tri:?}: base-edge midpoint residual {res} \
-             exceeds cone chord bound {bound} — the §3 pre-pass min() wiring is \
-             NOT folding in the cone bound (mesh undersampled from the looser \
-             rim-AABB bound)"
+             exceeds the model's d_ε {bound} (10⁻² of its AABB diagonal) — the \
+             rim is undersampled against the bound Stage 1 is held to"
         );
         checked += 1;
     }
     assert!(
         checked >= 3,
         "expected ≥3 wide-short lateral triangles, checked {checked}"
+    );
+    let per_cone = cone_chord_bound(WS_HEIGHT, half_angle);
+    assert!(
+        per_cone < bound,
+        "the per-cone formula {per_cone} must stay tighter than the model's d_ε \
+         {bound} on this fixture, or the test no longer tells the two apart"
     );
 }

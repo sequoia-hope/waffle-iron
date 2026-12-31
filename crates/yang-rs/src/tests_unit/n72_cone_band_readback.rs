@@ -185,10 +185,20 @@ fn conic_bounded_cone_patch() -> (BRep, f64) {
 /// one — it is the input half of those functions, exactly.
 fn topology_only(verts: Vec<BRepVertex>, edges: Vec<BRepEdge>, faces: Vec<BRepFace>) -> BRep {
     let mut brep = box_brep([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    // N85: the B-Rep carries its model's one `d_ε`, set when it is built;
+    // a fixture that swaps the topology in swaps the bound with it.
+    brep.stage1_d_eps = crate::stage1_tessellate::brep_curved_chord_bound(&verts, &edges, &faces);
     brep.vertices = verts;
     brep.edges = edges;
     brep.faces = faces;
     brep
+}
+
+/// The fixture model's one Stage-1 bound: Yang §4.1.1's `d_ε = 10⁻² · d`, `d`
+/// the diagonal of the B-Rep model's AABB (N85).
+fn model_bound(brep: &BRep) -> f64 {
+    crate::stage1_tessellate::brep_curved_chord_bound(brep.vertices(), brep.edges(), brep.faces())
+        .expect("a curved model has a bound")
 }
 
 /// An axis-aligned box: an owner with NO curved rim of any kind. The producer
@@ -279,16 +289,23 @@ fn n71_conic_bounded_cone_band_has_no_own_rim_but_the_owner_has_a_budget() {
         None,
         "no Circle rim ⇒ no rim-AABB bound either"
     );
-    let expected = ellipse_chord_bound(major_radius);
+    let pre_n85 = ellipse_chord_bound(major_radius);
     assert_eq!(
         ellipse_rim_chord_bound(brep.edges()),
-        Some(expected),
-        "the ellipse chain bound at the section's own major radius IS the budget"
+        Some(pre_n85),
+        "the pre-N85 ellipse chain formula at the section's own major radius"
+    );
+    // N85 (Yang §4.1.1): the owner's budget is the ONE model-AABB bound,
+    // which this conic-bounded patch has like any other curved model.
+    let expected = model_bound(&brep);
+    assert_ne!(
+        expected, pre_n85,
+        "mutation guard: the two formulas differ here"
     );
     assert_eq!(
         owner_stage1_chord_budget(&brep),
         Some(expected),
-        "the owner-level ladder resolves to that same single source"
+        "the owner-level budget is the model's one d_ε"
     );
 }
 
@@ -298,12 +315,13 @@ fn n71_conic_bounded_cone_band_has_no_own_rim_but_the_owner_has_a_budget() {
 /// tessellation actually carries, from the one source Stage 1 sized it with.
 #[test]
 fn n71_stage3_cone_selection_band_reads_the_owner_budget_back() {
-    let (brep, major_radius) = conic_bounded_cone_patch();
+    let (brep, _) = conic_bounded_cone_patch();
     let cone = cone_surface();
     let other = box_brep([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
     let got = cone_chord_tol_for_owner(cone, InputId::A, &brep, &other, 0, (6, 13))
         .expect("N72: a conic-bounded cone band resolves a selection band");
-    assert_eq!(got, ellipse_chord_bound(major_radius));
+    // N85: the budget read back is the model's one d_ε (Yang §4.1.1).
+    assert_eq!(got, model_bound(&brep));
     // The same owner reached as input B resolves identically (the arm picks
     // the owner by `InputId`, not by position).
     let got_b = cone_chord_tol_for_owner(cone, InputId::B, &other, &brep, 0, (6, 13))
@@ -317,7 +335,7 @@ fn n71_stage3_cone_selection_band_reads_the_owner_budget_back() {
 /// was fixed, which is why both arms are pinned.
 #[test]
 fn n71_stage4_cone_relocation_budget_reads_the_owner_budget_back() {
-    let (brep, major_radius) = conic_bounded_cone_patch();
+    let (brep, _) = conic_bounded_cone_patch();
     let got = cone_chord_budget_from_owner(
         Point3::new(0.0, 0.0, 0.0),
         Vector3::new(0.0, 0.0, 1.0),
@@ -325,7 +343,8 @@ fn n71_stage4_cone_relocation_budget_reads_the_owner_budget_back() {
         &brep,
     )
     .expect("N72: a conic-bounded cone owner resolves a relocation budget");
-    assert_eq!(got, ellipse_chord_bound(major_radius));
+    // N85: the budget read back is the model's one d_ε (Yang §4.1.1).
+    assert_eq!(got, model_bound(&brep));
 }
 
 /// The loud wall SURVIVES where there is genuinely nothing to read back: an
@@ -364,11 +383,13 @@ fn n71_an_all_planar_owner_keeps_the_loud_producer_fault() {
     );
 }
 
-/// A cone band that DOES carry its own `Curve::Circle` rim is untouched: the
-/// per-band N38 value wins over the owner ladder, so every circle-rimmed cone
-/// case — the multi-band gear revolve N38 was written for included — keeps the
-/// bound it had. Mutation guard: the fixture's owner ladder resolves a
-/// DIFFERENT number, so a fix that preferred the fallback would fail here.
+/// A cone band that carries its own `Curve::Circle` rim reads the SAME bound
+/// as a band without one: the model's one `d_ε` (N85, Yang §4.1.1,
+/// `refs/text/yang2025_hybrid_boolean.txt:391-395`). The pre-N85 per-band
+/// formula (`cone_band_chord_bound`, N38 — the 2D axial cross-section
+/// `10⁻²·√((2R)² + H²)`) still resolves a number for this fixture, and a
+/// DIFFERENT one (the 3D model diagonal is `√((2R)² + (2R)² + H²)`), so a
+/// reader left on the per-band formula would fail here (mutation guard).
 #[test]
 fn n71_a_circle_rimmed_cone_band_still_takes_its_own_per_band_bound() {
     // A solid cone: apex at the origin, axis +z, base rim circle at z = H.
@@ -411,12 +432,22 @@ fn n71_a_circle_rimmed_cone_band_still_takes_its_own_per_band_bound() {
     ];
     let brep = BRep::new(verts, edges, faces).expect("solid cone is valid topology");
     let per_band = cone_band_chord_bound(cone, brep.faces(), brep.edges())
-        .expect("a circle-rimmed band resolves its own bound");
+        .expect("the pre-N85 per-band formula resolves a number for a circle-rimmed band");
+    let model = model_bound(&brep);
+    assert!(
+        (model - 1e-2 * (2.0 * (2.0 * radius).powi(2) + H * H).sqrt()).abs() < 1e-12,
+        "d_ε = 10⁻² · diag(AABB of the solid cone): {model}"
+    );
+    assert_ne!(
+        model, per_band,
+        "guard: the per-band formula reads a DIFFERENT number here, so a \
+         reader left on it would be observable"
+    );
     let other = box_brep([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
     assert_eq!(
         cone_chord_tol_for_owner(cone, InputId::A, &brep, &other, 0, (0, 1)).unwrap(),
-        per_band,
-        "the per-band bound must win wherever it resolves (N38 unchanged)"
+        model,
+        "the Stage-3 cone arm reads the model's one d_ε"
     );
     assert_eq!(
         cone_chord_budget_from_owner(
@@ -425,13 +456,12 @@ fn n71_a_circle_rimmed_cone_band_still_takes_its_own_per_band_bound() {
             ALPHA,
             &brep,
         ),
-        Some(per_band),
-        "the Stage-4 twin keeps its rim-Circle derivation too"
+        Some(model),
+        "the Stage-4 twin reads the same value"
     );
-    assert_ne!(
+    assert_eq!(
         owner_stage1_chord_budget(&brep),
-        Some(per_band),
-        "guard: the owner ladder reads a DIFFERENT number here, so preferring \
-         the fallback would be observable"
+        Some(model),
+        "one owner-level source"
     );
 }

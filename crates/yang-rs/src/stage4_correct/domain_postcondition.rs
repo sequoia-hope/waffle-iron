@@ -4,53 +4,16 @@ use super::*;
 /// §4.5.2 UNDER-RESOLUTION certificate (census, spec
 /// `specs/yang_452_local_refinement.md`): the Stage-1 chord bound of ONE face —
 /// how far that face's own tessellation may deviate from its exact surface.
-/// A `Plane` is tessellated exactly (0); every curved kind reports its own
-/// Stage-1 budget, the SAME functions Stage 1 sized its density from
-/// (`fix_all_gates_sharing_a_metric`). `None` = no bound derivable (a curved
-/// face whose density came from the solid's rim AABB — the caller falls back
-/// to `input_curved_chord_bound`).
-pub(crate) fn face_chord_bound(f: &BRepFace, edges: &[crate::BRepEdge]) -> Option<f64> {
-    use crate::stage1_tessellate::{
-        cone_chord_bound, curved_chord_bound, sphere_chord_bound, torus_chord_bound,
-    };
-    match f.surface {
-        Surface::Plane { .. } => Some(0.0),
-        Surface::Sphere { radius, .. } => Some(sphere_chord_bound(radius)),
-        Surface::Torus {
-            major_radius,
-            minor_radius,
-            ..
-        } => Some(torus_chord_bound(major_radius, minor_radius)),
-        Surface::Cone {
-            apex,
-            axis_dir,
-            half_angle,
-            ..
-        } => {
-            // The band's own height: the largest axial extent of its rims.
-            let h = f
-                .outer_loop
-                .iter()
-                .chain(f.inner_loops.iter().flatten())
-                .filter_map(|&ei| edges.get(ei as usize))
-                .filter_map(|e| match e.curve {
-                    Curve::Circle { center, .. } => {
-                        let d = [
-                            center.as_array()[0] - apex.as_array()[0],
-                            center.as_array()[1] - apex.as_array()[1],
-                            center.as_array()[2] - apex.as_array()[2],
-                        ];
-                        let a = axis_dir.as_array();
-                        Some((d[0] * a[0] + d[1] * a[1] + d[2] * a[2]).abs())
-                    }
-                    _ => None,
-                })
-                .fold(0.0f64, f64::max);
-            (h > 0.0).then(|| cone_chord_bound(h, half_angle))
-        }
-        // A cylinder lateral samples at the rim density, whose budget is the
-        // solid's circle-rim AABB band — a per-SOLID quantity the caller owns.
-        Surface::Cylinder { .. } => curved_chord_bound(edges),
+/// A `Plane` is tessellated exactly (0); every curved face carries its
+/// operand's ONE bound, the model-AABB `d_ε` of Yang §4.1.1 (N85) — the same
+/// value Stage 1 sized its density from (`fix_all_gates_sharing_a_metric`).
+/// `None` = a curved face on a model with no bound (a producer fault the
+/// caller keeps loud).
+pub(crate) fn face_chord_bound(f: &BRepFace, brep: &BRep) -> Option<f64> {
+    if f.surface.is_affine() {
+        Some(0.0)
+    } else {
+        crate::stage1_tessellate::owner_stage1_chord_budget(brep)
     }
 }
 
@@ -517,8 +480,8 @@ pub(crate) fn relocation_domain_postcondition(
                         let Some(ff) = brep.faces().get(fp.1 as usize) else {
                             continue;
                         };
-                        let de = face_chord_bound(ff, brep.edges())
-                            .or_else(|| input_curved_chord_bound(brep));
+                        let de =
+                            face_chord_bound(ff, brep).or_else(|| input_curved_chord_bound(brep));
                         let dq =
                             surface_distance_and_normal(ff.surface, qpos).map(|(f, _)| f.abs());
                         let verdict = match (dq, de) {

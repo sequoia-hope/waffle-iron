@@ -135,6 +135,7 @@ fn frustum_cone_tessellates_watertight_and_outward() {
     let apex = [0.0, 0.0, 0.0];
     let ax = [0.0, 0.0, 1.0];
     let tan = std::f64::consts::FRAC_PI_4.tan();
+    let d_eps = 1e-2 * (6.0_f64 * 6.0 + 6.0 * 6.0 + 2.0 * 2.0).sqrt();
     let mut band_tris = 0;
     for tri in &mesh.tris {
         let c = [
@@ -157,8 +158,14 @@ fn frustum_cone_tessellates_watertight_and_outward() {
             .max(0.0)
             .sqrt();
         // Cap centroids sit ON the axis-perpendicular planes; a band triangle's
-        // centroid satisfies the cone relation within the chord sagitta.
-        if (radial - tau * tan).abs() < 1e-2 {
+        // centroid satisfies the cone relation within the chord sagitta. The
+        // sagitta's bound is the model's d_ε — 10⁻² of the diagonal of its
+        // AABB, 6 × 6 × 2 (Yang §4.1.1, `:391-395`). A cap triangle of three
+        // neighbouring rim samples has its centroid that close to the cone
+        // too, so a band triangle is also one that leaves its rim's plane.
+        let z = |k: usize| mesh.verts[tri[k] as usize].as_array()[2];
+        let leaves_its_rim_plane = (z(0) - z(1)).abs() > 1e-9 || (z(1) - z(2)).abs() > 1e-9;
+        if leaves_its_rim_plane && (radial - tau * tan).abs() < d_eps {
             band_tris += 1;
         }
     }

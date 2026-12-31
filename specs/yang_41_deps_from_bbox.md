@@ -220,3 +220,105 @@ In `target/agy-logs/step3_gate.log`, `cargo test -p yang-rs --lib` ran `1,089` t
 ### 5.4 Note on Reopened `D14` Generic Parametric-Surface Interface (`main` F5 item 3)
 
 On `main` (`docs/yang_faithfulness_roadmap.md` F5), `D14` was reopened on 2026-10-27 to introduce a single generic parametric-surface interface before replacing Stage 1's per-surface tessellators. Commit `e6932757` added zero surface-type matches in `stage1_tessellate.rs`; the two analytic dispatch helpers introduced in `stage1_tessellate/deps_census.rs` during Step 1 (`brep_model_aabb` over `Surface::Sphere`/`Torus` interiors and `stage1_tri_surface_and_uv` inverse `(u, v)` projection) should be included in F5 item 3's surface-match retirement inventory so both delegate to the generic surface trait (`domain_aabb` / closest-point `(u, v)` projection).
+
+---
+
+## 6. The Switch, with Stage 4 in Lockstep (landed 2026-12-30)
+
+Since §5, F2 (the §4.4.1 per-patch update) has landed and F3's §4.5.2 loop collects failures and climbs to density ×64. The three Stage-4 readback sites of §5.1 move together with everything else.
+
+### 6.1 What Reads the Bound Now
+
+`brep_curved_chord_bound(verts, edges, faces) -> Option<f64>` (`stage1_tessellate/normals_chord_bounds.rs`) is `brep_model_chord_bound` (`10⁻² · d` of `brep_model_aabb`) when the model has a non-planar face or a non-straight edge, `None` otherwise. A `BRep` computes it once when it is built from topology and carries it (`BRep::stage1_chord_bound`); `owner_stage1_chord_budget(brep)` returns that value.
+
+| Site | Read before | Reads now |
+|---|---|---|
+| Stage 1 circle rings (`stage1_tessellate_once`) | `curved_chord_bound(edges)` min-folded with `cone_chord_bound` of every circle-rimmed cone | the model bound |
+| Stage 1 ellipse / hyperbola chains | `ellipse_chord_bound(major_radius)` / `(max(a, b))` | the model bound |
+| Stage 1 surface-pair chains | `surface_pair_chain_bound(a, b, p0, p1)` | the model bound; `surface_pair_chain_bound` is still asked whether the pair is valid (a pair surface on each side, no endpoint at a cone apex) |
+| Stage 1 cylinder chart budget | `curved_chord_bound` ∥ `ellipse_rim_chord_bound` | the model bound |
+| Stage 1 sphere grid (`tessellate_sphere_face`) | `sphere_chord_bound(r)` | the model bound (equal for a lone sphere) |
+| Stage 1 torus patch (`tessellate_torus_band`) and its `/k²` demand | `torus_chord_bound(R, r)` | the model bound |
+| Stage 1 self-contact halving (`scan_self_contacts`) | `torus_chord_bound` (patch), `curved_chord_bound` ∥ `ellipse_rim_chord_bound` (chart) | the model bound |
+| `owner_stage1_chord_budget` | `curved_chord_bound` ∥ `ellipse_rim_chord_bound` ∥ `surface_pair_chord_bound` | `BRep::stage1_chord_bound` |
+| Stage 3 `chord_tol_for_curved_owner`, `torus_chord_tol_for_owner` | the two ladders above | the owner's model bound |
+| Stage 3 `cone_chord_tol_for_owner` | `cone_band_chord_bound` (N38), else the owner ladder (N72) | the owner's model bound |
+| Stage 3 sphere arm (`build_intersection_curves`) | `sphere_chord_bound(r)` | the owner's model bound |
+| Stage 4 `input_curved_chord_bound` (→ `stage4_chord_band`, chain decimation, construct, Stage-5 construct, the T9 margin) | max of rim, sphere, patch-torus and pair bounds | the owner's model bound |
+| Stage 4 `cone_chord_budget_from_owner` | `cone_chord_bound` of the first circle-rimmed cone face, else the owner ladder | the owner's model bound |
+| Stage 4 `face_chord_bound` (→ under-resolution certificate, domain census, `face_error_budget`) | per kind: sphere, torus, cone band, `curved_chord_bound` for a cylinder | 0 for a plane, the owner's model bound for every curved face |
+| Stage 6 `tol_for` (`boolean.rs`) | rim band (cylinder), `sphere_chord_bound`, `cone_chord_bound`, rim ∥ `torus_chord_bound` | the owner's model bound for every curved face |
+| Stage 6 coincident-cylinder sheet match (`boolean.rs`) | `curved_chord_bound` of both inputs | both inputs' model bounds |
+
+Left where it was: `stage5_output_refine::pair_chord_certified` still bisects down to `surface_pair_chain_bound` of the chord. It certifies that a chord is one piece of one branch of a pair curve — a property of the curve — and the edge it types is discretized by the bound of the NEXT model it belongs to, which neither operand of this boolean carries. kernel-v2 reads no yang-rs chord bound. The pre-N85 formulas remain in `normals_chord_bounds.rs` for the `YANG_S1_DEPS_CENSUS` "today" columns and the tests that pin their arithmetic.
+
+### 6.2 Corpus
+
+Release, `ASSAY_JOBS=8`, `ASSAY_CASE_TIMEOUT_SECS=900`, the switch and a base build (`298fb8f9`) run one after the other in one booking, and the switch again on the tree it landed on (`f554bfe9`): the same score, the same one mover.
+
+- **Trial: `359 SUPPORTED_CORRECT / 0 SUPPORTED_WRONG / 10 ERROR / 5 EXPECTED_ERROR / 0 TIMEOUT`** over `374`, wall `1147.9 s`. Base: `360 / 0 / 9 / 5 / 0`, wall `1113.7 s`.
+- Run a second time on the binary built from the commit: the same score, every result line identical to the first run, wall `1072.7 s`.
+- The nine base ERROR rows keep their category and their text. `F0084`, `P0007`, `P0046`, `R0032` (§5.2) are CORRECT.
+- One case moves:
+
+| Case | Move | Operand `d_ε` (`YANG_S1_DEPS_CENSUS`) | Error text | Measured |
+|---|---|---|---|---|
+| `F0064` | `SUPPORTED_CORRECT → ERROR`; alone `637.9 s → 305.7 s` | `Extrude 4`'s body (611 `Plane` + 1 `Cylinder`, 12 circle arcs): `5.428232e-3 → 1.390335e-2` (2.5613× coarser) | `Extrude 4: Auto-union failed … yang-rs: §4.5.2 local refinement ended with 3 unresolved failure site(s): MissedIntersection×3; first MissedIntersection on faces [(A, 595), (B, 6)]: tris 2486×81 touch within 2.675e-7 at (1.496243e-1, -7.878742e-2, 7.338595e-1); the arrangement joins no triangle pair of their one-rings on these two faces` | `YANG_452_PROBE`: natural run 3 failures (base 252: `CurveLeftDomain×229 IllegalIntersection×17 BoundaryDomainFire×2 MissedIntersection×2 ReversalUnresolved×2`). Both builds then carry one or two `MissedIntersection` sites on A's face 595 through every rung; touch distance at ×16 / ×32 / ×64 — base `1.815e-5 / 3.814e-6 / none, adopted`; trial `2.088e-5 / 8.827e-6 / 3.324e-6 and 3.334e-6`, then `loop exhausted` |
+
+Reading of `F0064` (an inference from the two rung tables, not a run at a higher ceiling): the case is the loop's ceiling customer — CORRECT only since `FACE_REFINE_MAX` went 16 → 64 (2026-12-22, N67). A base bound 2.56× coarser is `log₄ 2.56 ≈ 0.68` of a rung, so the trial's ×64 mesh is coarser than the base's ×64 mesh, and the site that closes at the base's last rung is still open at the trial's. It names the loop's ceiling — a site the paper's loop would go on refining locally (F3 L3, N62) — and is carried as a named dip against F3 (roadmap §1 item 4).
+
+Outside the verdicts: `52` CORRECT cases report different oracle figures. None changes its solid count or its exact volume; the worst on-surface residual is `4.841e-10` relative (`R0015`, `2.839e-10` on base).
+
+Census of the trial run: `2,817` operand records over `361` cases, `1,143` curved, Stage 1 ok on all; new / old bound equal on `645`, coarser on `395`, tighter on `103` (`min 0.1079`, `p75 1.914`, `p95 8.286`, `max 15.418`).
+
+### 6.3 Tests
+
+**`yang-rs --lib`.**
+
+`1176 passed; 0 failed; 2 ignored`. On the first run six tests failed, all FORMULA; a seventh pin was moved with the code:
+
+| Test | Class | Change |
+|---|---|---|
+| `n72_cone_band_readback::n71_conic_bounded_cone_band_has_no_own_rim_but_the_owner_has_a_budget` | FORMULA (+ fixture) | The owner's budget is the model bound, not `ellipse_chord_bound(major_radius)`; the fixture swaps topology into a built `BRep`, so it now swaps the bound with it |
+| `…::n71_stage3_cone_selection_band_reads_the_owner_budget_back` | FORMULA | same expected value |
+| `…::n71_stage4_cone_relocation_budget_reads_the_owner_budget_back` | FORMULA | same expected value |
+| `…::n71_a_circle_rimmed_cone_band_still_takes_its_own_per_band_bound` | FORMULA | Both cone arms return the model bound `10⁻²·√((2R)² + (2R)² + H²)`; the per-band formula still resolves a different number, kept as the mutation guard |
+| `boolean_functional::torus_patch_faces_carry_their_own_chord_band` | FORMULA | The disk input reports the model bound, not `torus_chord_bound(R, r)`; the `stage4_chord_band` and patch-path assertions are unchanged |
+| `boolean_functional::planar_full_ellipse_cap_reenters_stage1` | FORMULA-derived threshold | `0.985·πab` assumed N = 23; the cap is now asserted to be exactly the inscribed N-gon for the N the bound gives (N = 15, area `6.101049646137002`) |
+| `s1_self_contact::a_torus_skin_thinner_than_its_chord_sag_reports_the_fin_with_a_halved_bound` | FORMULA | The halved bound is half the model bound |
+
+No BEHAVIOUR test failed in the lib. Tests that pin the old formulas' own arithmetic (`m5_case_iv`, `m5_k11_pair_chain`) and tests that hold a mesh to `curved_chord_bound` as a budget (`s1_chart_chord_seed`, two in `s1_self_contact`) pass unchanged.
+
+**`cargo test -p yang-rs -p kernel-v2`, every binary (debug).** `2574 passed; 3 failed; 19 ignored` over 169 binaries at `82be7f43`. Two of the three are FORMULA pins, moved; one is a BEHAVIOUR test whose last assertion measured its solid through two facetings:
+
+| Test | Class | Reading |
+|---|---|---|
+| `yang-rs/tests/yr16_adversary.rs::adv_wide_short_base_edge_midpoint_within_cone_bound` | FORMULA | Pinned the N88 min-fold: the worst chord sample (`0.1254`, N = 14) against the per-cone formula `1e-2·√((2R)²+h²) = 0.1001`. Now against the model's d_ε (`0.1414`, computed test-side from the cone's AABB); the per-cone formula is kept as a guard that the fixture tells the two apart |
+| `yang-rs/tests/kv6c_frustum_cone.rs::frustum_cone_tessellates_watertight_and_outward` | FORMULA-derived threshold | A band triangle was one whose centroid sits within a hard-coded `1e-2` of the cone, a stand-in for the old sagitta. The threshold is the model's d_ε (`1e-2·√76`), and a band triangle must also leave its rim's plane (a cap triangle of three neighbouring rim samples is that close to the cone too) |
+| `kernel-v2/tests/s4_line_pp_corner_chain.rs::slotted_boss_drilled_hole_resolves_line_pp_corners_and_generator_pierces` | BEHAVIOUR, measured through two facetings | Every topological and exact-vertex assertion passes unchanged. The last one took the drilled scoop as the difference of two default-tolerance render meshes inside a band of `0.5 · scoop` (`0.00216` for `0.01573` after the switch). It now renders both solids at chord tolerance `1e-6` and holds the removed volume to the analytic scoop within `1e-3` |
+
+What was measured on that test (a temporary probe, both builds, not committed):
+
+- The body is the same solid in both builds: 12 faces, one shell, and at render tolerance `1e-6` the removed volume is `0.015727327` (trial) against `0.015727331` (base) and `0.015730450` analytic.
+- The slotted boss's two ellipse edges had `d_ε = 2.022e-2` (`ellipse_chord_bound`) and now have the model's `6.185e-2` (3.06× coarser); its circles were already at `6.185e-2`.
+- On base the hole subtraction adopts its natural run. On the trial the natural run reports 5 failures (`BoundaryDomainFire×2 IllegalIntersection×3`) and the §4.5.2 loop adopts at density ×4.
+- The adopted body has 123 vertices for 50 and renders at the default tolerance as 3,338 triangles for 1,015; the slotted boss renders identically in both builds (641 triangles, volume `30.407110411`).
+
+Reading (inferred): the refined run's Stage-1 points stay on the output's edges (N82), so the output's boss lateral is faceted more finely than the input's, and the facet loss the two meshes used to share no longer cancels in the difference. The test's band assumes the two meshes facet the lateral alike. It is a kernel-v2 emission customer (F6: an output edge carries the vertices its mesh happened to have), reached here because a coarser bound sends more builds through the loop.
+
+### 6.4 Timing
+
+Per-case times summed: base `8,525.8 s`, trial `8,534.7 s` and `7,938.0 s` on its second run; without `F0064`, `7,680 s` against `8,179 s` and `7,571 s`. The total is inside the machine's load noise. Cases past 2× in a corpus log, re-run alone: `R0032` `33.3 s → 65.3 s` (and `37.0 s → 73.9 s`; stays, its gear's bound is 8.2× coarser and its re-entering bodies' 5× tighter); `R0003` `90.8 s → 144.2 s` (cone bound `0.630 → 4.900`); `P0039` `13.4 s → 22.5 s`; `P0009` `11.0 s → 14.9 s`; `P0003` `0.7 s → 0.7 s` and `P0014` `2.0 s → 2.2 s` (load). `F0064` alone: `590.9 s`, 3.0 GB (CORRECT) → `262.9 s`, 1.2 GB (ERROR).
+
+### 6.5 Moved Rigidly, and Seed 6
+
+The rotation sweep (1,865 lines against the tree before the switch): 1,384 builds equal their reference for 1,389. `F0064`'s three matching motions still build the one body they built (they read DIFF against a reference that now stops), and its fourth, which stopped on the Stage-0 coplanar wall, builds; `R0059` motion 0 builds where it stopped. Three builds are lost, each loudly: `F0067` motion 1 (the typed `coplanar input face pair` wall, N25 / F6), `P0045` motion 3 (`NonManifoldMesh` on an operand's own chart face, then `reassembled output would be non-2-manifold` — Stage 1's chart mesh, F5b item 3) and `R0059` motion 3 (kernel-v2 `VertexOffSurface`). `R0059` motion 1 and `R0085` motion 2 keep stopping, now on that same `VertexOffSurface`: the Stage-1 check that refused their surface-pair chain override (`neither on the curve … nor on a sub-chord within the chain bound`) admits it under the wider bound, and the point reaches the output off its surface, where kernel-v2's validation refuses the body (read from the two error texts, not instrumented; a reverted Stage-0 mint is N82 / N86, F6).
+
+Seed 6 (200 candidates, 600 s budget, against the tree before the switch): 185 correct / 12 errors / 3 timeouts for 189 / 9 / 2, no WRONG, total CPU 5,991 s for 5,318 s. Four candidates move, each loudly. `X00000006-00130`: a torus face's own Stage-1 mesh crosses itself at `d_ε` 17.8 on a model 1,784 across (rim count 8); the self-contact guard halves that face's bound four times and the mesh does not change, because the face is rim-sampled and has no bound of its own to take — Stage 1's face mesh, F5b item 3. `X00000006-00102`: `RelocationCrossedCarrierVertex` on the natural run of a union, with no rung of the §4.5.2 loop after it (read from the stage timer) — F3, the first-fire stops of L2b. `X00000006-00007`: every boolean of the build ends without a failure and kernel-v2's render tessellation refuses a cone patch of one result (`patch triangulation folded`, half-angle tangent 2.70) — kernel-v2's developable tessellator, kernel 1.0 gate 3. `X00000006-00097`: over the 600 s budget where it took 553 s; replayed alone without a budget it builds in 529 s with no error and every mesh oracle passing — cost, not a stop.
+
+### 6.6 Open
+
+- `F0064` is a named dip against F3's §4.5.2 loop (§6.2).
+- The three lost sweep builds, the two changed stops and the four seed-6 candidates (§6.5) are customers of F3, F6, F5b item 3 and kernel-v2's render tessellation; none is silent.
+- `pair_chord_certified` (§6.1) has no operand to read; it wants the output model's bound once Stage 5 can name it.
+- The bound is a property of the axis-aligned box, so it moves when the model is rotated (N5).

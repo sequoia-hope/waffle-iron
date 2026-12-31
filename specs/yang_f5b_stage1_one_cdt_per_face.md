@@ -165,6 +165,58 @@ triangles a cell; a trimmed face keeps less of it.
 - **The gear cases hold the cones** (54 cases, up to 1,792 rows in one):
   level 2 for most, 1.6 × today's triangles in total.
 
+## 5b. Measured: what a face's B-Rep loops say
+
+`YANG_S1_FACE_LOOP_CENSUS=<file>` reads, for every curved face of every
+initial operand, its loops as cycles of mesh vertices against the boundary
+of its Stage-1 triangles, walks each loop on the universal cover of the
+domain, and asks the patch chart for the face's class from its triangles.
+Corpus, 900 s a case: 21,720 rows.
+
+- **Two kinds of face reach Stage 1.** A primitive's face carries its seam
+  in its loop, as the paper's faces do: a tube and a frustum are
+  `[circle, line, circle, line]` with the line listed twice, a torus the
+  same with a circle for the line, a whole sphere one pole-to-pole arc
+  (1,663 rows). A face a boolean produced carries none: its loops are its
+  trim curves alone, and a band is two loops that each wind the period
+  (20,057 rows, none with an edge run both ways).
+- **Where the loops are trim curves alone they are the mesh's boundary, in
+  the mesh's direction** — 20,056 of 20,057 rows. The
+  one exception is a cone whose only loop is its closed base circle: a
+  closed one-edge loop has no direction of its own, and only one side of
+  it is bounded.
+- **Which way a loop turns in the domain follows the face's `reversed`
+  flag.** On a face that is not reversed the outer loop is counter-
+  clockwise in (u, v) and a hole clockwise (9,938 single-loop rows, every
+  one); on a reversed face the other way (9,861, every one). Half the
+  curved faces that reach Stage 1 are reversed.
+- **Classes from the triangles:** 19,804 discs (most of them cone patches
+  of the gear cases), 1,836 azimuth bands, 70 tube bands of a torus, 7
+  whole spheres, 2 whole tori, 1 cap. No chart refused a face.
+- **The chart from the loops alone** (`stage4_patch_chart::face_chart`,
+  below) **is the chart from the triangles** on all 21,641 disc, azimuth-
+  band and cap rows: class, polygon sizes, new vertices, the area of each
+  ring, and every hole inside its outer loop. A loop read from its own
+  first vertex sits on that vertex's principal period, which can be a
+  whole turn from the outer loop's; a disc's hole is read on the copy its
+  outer loop encloses. Only five disc rows of the corpus have a hole, so
+  the pin is a unit test (a disc across the branch cut with a hole on
+  either side of it), not the corpus. It refuses the 70
+  torus tube bands (their two loops bound two bands) and the 9 whole
+  spheres and tori (no loop, so nothing to put a seam through): both are
+  increment 4's.
+
+So the chart of a face needs nothing its loops do not hold: the cycles,
+the flag for which side of them the face is on, and the way they wind.
+`stage4_patch_chart` is split accordingly: `ChartFacts` is what a chart
+needs beyond the cycles (cover coordinates, the degenerate points covered,
+the periods reached, the bound to meet); the §4.4.1 update reads it off the
+patch's triangles (`ChartFacts::of_triangles`, unchanged in effect — corpus
+`results.json` byte-identical), a face states it from its loops
+(`ChartFacts::of_loops`, `face_chart`, unwired). A primitive's own loop
+also draws its seam on the cover — the paper's case — and whether that
+seam or the chart's own (N122) cuts the face is §7 item 7.
+
 ## 6. Increments
 
 Each lands on its own; 1 is result-neutral, everything after changes
@@ -185,7 +237,11 @@ meshes and is measured on the corpus, the sweep and a seed.
      and a boundary sample keeps the closed-form inverse until the
      boundary curves are parameter-domain curves (N94).
    - d. The face chart from B-Rep loops, held on every corpus face to
-     `domain_chart` fed today's triangles.
+     `domain_chart` fed today's triangles. *Built 2026-12-30 (§5b):*
+     `stage4_patch_chart::face_chart`, unwired; equal to the triangles'
+     chart on every disc, azimuth band and cap of the corpus. Pins
+     `stage4_patch_chart::tests::a_face_charts_from_its_loops_as_from_its_triangles`,
+     `loops_that_bound_no_face_are_refused`.
    - e. The uniform tube and the frustum band through the azimuth zipper
      (an equal, azimuth-matched ring pair gives the same triangle list):
      their index pairing is deleted, no mesh changes.

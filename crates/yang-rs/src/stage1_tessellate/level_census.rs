@@ -5,9 +5,9 @@
 //! For every curved face of an initial operand: the parameter rectangle its
 //! Stage-1 mesh covers, the base partition of that rectangle (spans of at
 //! most a quarter turn in an angular direction, one in a ruled one), and
-//! the level [`uniform_subdivision_level`] reaches at the model-AABB d_ε
-//! (`:391-395`) and at the bound the face is meshed to today — against the
-//! triangles the face has today. No effect on any result.
+//! the level [`uniform_subdivision_level`] reaches at the operand's d_ε
+//! (`:391-395`, the bound Stage 1 meshes to) — against the triangles the
+//! face has today. No effect on any result.
 
 use crate::param_surface::{uniform_subdivision_level, ParamRect};
 use crate::{BRepEdge, BRepFace, BRepVertex, Surface};
@@ -61,7 +61,6 @@ pub(crate) fn maybe_log_stage1_level_census(
     };
     let case = std::env::var("ASSAY_CASE").unwrap_or_else(|_| "-".into());
     let d_bbox = crate::stage1_tessellate::brep_model_chord_bound(verts, edges, faces);
-    let d_operand = crate::stage1_tessellate::curved_chord_bound(edges);
     let mut out = String::new();
     for (fi, f) in faces.iter().enumerate() {
         let kind = match f.surface {
@@ -117,7 +116,6 @@ pub(crate) fn maybe_log_stage1_level_census(
             v0,
             v1: v0 + span_v,
         };
-        let d_face = crate::stage4_correct::face_chord_bound(f, edges).or(d_operand);
         let level = |d: Option<f64>| -> (i64, i64) {
             let Some(d) = d.filter(|d| d.is_finite() && *d > 0.0) else {
                 return (-2, -2);
@@ -132,14 +130,12 @@ pub(crate) fn maybe_log_stage1_level_census(
             }
         };
         let (l_bbox, t_bbox) = level(d_bbox);
-        let (l_face, t_face) = level(d_face);
         out.push_str(&format!(
-            "{case}\t{fi}\t{kind}\t{}\t{span_u:.4}\t{span_v:.6e}\t{}x{}\t{:.6e}\t{l_bbox}\t{t_bbox}\t{:.6e}\t{l_face}\t{t_face}\n",
+            "{case}\t{fi}\t{kind}\t{}\t{span_u:.4}\t{span_v:.6e}\t{}x{}\t{:.6e}\t{l_bbox}\t{t_bbox}\n",
             tris.len(),
             base.0,
             base.1,
             d_bbox.unwrap_or(f64::NAN),
-            d_face.unwrap_or(f64::NAN),
         ));
     }
     if out.is_empty() {

@@ -1912,8 +1912,12 @@ pub(crate) fn torus_patch_faces_carry_their_own_chord_band() {
         None,
         "the disk carries no Circle rim (the case this arm exists for)"
     );
+    // N85 (Yang §4.1.1, `refs/text/yang2025_hybrid_boolean.txt:391-395`): the
+    // patch tessellator's budget is the operand's ONE bound, 10⁻² of the
+    // model AABB's diagonal — no longer the per-kind `1e-2·(R + r)`.
+    let expect = crate::stage1_tessellate::brep_curved_chord_bound(&verts, &edges, &faces)
+        .expect("a torus disk is a curved model");
     let disk = BRep::new(verts, edges, faces).expect("disk brep");
-    let expect = torus_chord_bound(major, minor);
     assert_eq!(
         input_curved_chord_bound(&disk),
         Some(expect),
@@ -2534,9 +2538,23 @@ pub(crate) fn planar_full_ellipse_cap_reenters_stage1() {
             0.5 * (e1[0] * e2[1] - e1[1] * e2[0]).abs()
         })
         .sum();
+    // N85 (Yang §4.1.1, `refs/text/yang2025_hybrid_boolean.txt:391-395`): the
+    // chain is sized against the model's one bound `d_ε = 10⁻² · d`, `d` the
+    // diagonal of the disk's AABB (`√(4² + 2²)`): the smallest N with
+    // `a·(1 − cos(π/N)) ≤ d_ε`. The cap is then exactly the N-gon inscribed
+    // at equal parameter steps, area `(N/2)·a·b·sin(2π/N)` — from below.
+    // (The pre-N85 floor `0.985·πab` assumed `d_ε = 10⁻² · a`, N = 23.)
+    let d_eps = crate::stage1_tessellate::brep_curved_chord_bound(&verts, &edges, &faces)
+        .expect("an ellipse edge makes the model curved");
+    assert!((d_eps - 1e-2 * (16.0_f64 + 4.0).sqrt()).abs() < 1e-15);
+    let mut n = 3usize;
+    while a * (1.0 - (std::f64::consts::PI / n as f64).cos()) > d_eps {
+        n += 1;
+    }
+    let inscribed = 0.5 * n as f64 * a * b * (2.0 * std::f64::consts::PI / n as f64).sin();
     assert!(
-        area <= analytic + 1e-9 && area > 0.985 * analytic,
-        "cap area {area} vs analytic {analytic}"
+        area <= analytic + 1e-9 && (area - inscribed).abs() <= 1e-9,
+        "cap area {area} vs inscribed {n}-gon {inscribed} (analytic {analytic})"
     );
 }
 

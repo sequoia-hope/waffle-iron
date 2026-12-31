@@ -27,7 +27,10 @@
 //! Every one of those junctions is an exact output vertex.
 
 use cad_primitives::{BoolOp, Point2, Point3, Vector3};
-use kernel_v2::{boolean_op, extrude, tessellate, validate_solid, BrepArena, Profile, RenderMesh};
+use kernel_v2::{
+    boolean_op, extrude, tessellate, tessellate_with_chord_tolerance, validate_solid, BrepArena,
+    Profile, RenderMesh,
+};
 
 /// Boss: z-cylinder, radius 2, z ∈ [0, 2.5].
 const R_BOSS: f64 = 2.0;
@@ -213,15 +216,24 @@ fn slotted_boss_drilled_hole_resolves_line_pp_corners_and_generator_pierces() {
     }
     assert_eq!(pierces, 3, "the fixture is authored with three pierces");
 
-    // Volume: the hole removes the analytic scoop. Both meshes facet the
-    // boss lateral with their own vertex sets, so the difference carries
-    // facet noise of the order of one sagitta over the scoop's footprint —
-    // the band is loose, the direction is not.
+    // Volume: the hole removes the analytic scoop. The two solids are
+    // rendered at a chord tolerance far below the scoop's size, so the
+    // difference of their volumes is the scoop and not the difference of
+    // two facetings (at the default tolerance each mesh facets the boss
+    // lateral with its own vertex set, and the two facet losses cancel only
+    // when the boolean happens to keep the operand's samples).
+    const FINE: f64 = 1e-6;
+    let fine = |solid| {
+        mesh_signed_volume(
+            &tessellate_with_chord_tolerance(&a, solid, FINE).expect("fine render tessellates"),
+        )
+    };
     let scoop = analytic_scoop();
-    let removed = v_slotted - vol;
-    assert!(removed > 0.0, "the hole removes material: {removed}");
+    let removed = fine(slotted) - fine(out);
     assert!(
-        (removed - scoop).abs() <= 0.5 * scoop,
+        (removed - scoop).abs() <= 1e-3 * scoop,
         "removed {removed} vs analytic scoop {scoop}"
     );
+    // At the default tolerance the direction still holds.
+    assert!(v_slotted - vol > 0.0, "the hole removes material");
 }

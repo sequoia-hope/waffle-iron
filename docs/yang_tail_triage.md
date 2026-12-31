@@ -13,6 +13,47 @@ When a probe confirms a diagnosis, replace PROBE with CONFIRMED + source.
 Re-generate the baseline column only from a committed `results.json`.
 
 
+## 2026-12-30 (F5b item 1: d_ε from the model's bounding box — N85 RESOLVED; F0064 a named dip)
+
+`d_ε = 10⁻² · d`, `d` the diagonal of the B-Rep model's AABB
+(`refs/text/yang2025_hybrid_boolean.txt:391-395`), is one bound per operand
+(`brep_curved_chord_bound` → `BRep::stage1_chord_bound`), read by Stage 1 and
+by every Stage 3 / 4 / 6 readback. Ledger N85 and N38, matrix `4.1-18`,
+`specs/yang_41_deps_from_bbox.md` §6.
+
+- **Corpus:** 359C / 0W / 10E / 5EE / 0T (release, 8 jobs, 900 s). One
+  category mover, 53 detail strings.
+- **Rotation sweep:** 1,384 OK / 98 ERR / 10 DIFF for 1,389 / 97 / 6 over
+  1,865 lines. No silent mismatch: four of the DIFF lines are `F0064`'s
+  motions against a reference that now stops — three build the one body
+  they built, the fourth builds it where it stopped on the coplanar wall.
+- **Seed 6:** 185C / 12E / 3T for 189C / 9E / 2T, 0 WRONG.
+
+| case | before → after | error | milestone |
+|---|---|---|---|
+| `F0064` | CORRECT (723 s, at ×64) → ERROR (342 s) | `RefinementExhausted`, `MissedIntersection` ×3 at ×64; first site faces (A, 595) × (B, 6), touch within 2.7e-7 | F3 §4.5.2: the loop's ceiling `FACE_REFINE_MAX` = 64 (N67, unsigned) and local refinement (L3, N62). The bound is 2.56 × coarser, so ×64 is two thirds of a rung short of where the case closed |
+| `F0067` motion 1 | OK → ERR | typed `coplanar input face pair` wall | F6 Stage 0 (N25) |
+| `P0045` motion 3 | OK → ERR | `NonManifoldMesh faces=[(A, 2)]`, 3 unpaired edges on an operand's own chart face after an earlier op adopted at ×16; then `reassembled output would be non-2-manifold` | F5b item 3 (Stage 1's chart mesh) |
+| `R0059` motion 3 | OK → ERR | kernel-v2 `VertexOffSurface { FaceId(20) }` | F6 (N82 / N86): read from the error texts, not instrumented — the Stage-1 check that refused a surface-pair chain override admits it under the wider bound |
+| `R0059` motion 0 | ERR → OK | — | gained |
+| `R0059` motion 1, `R0085` motion 2 | ERR → ERR, new text | kernel-v2 `VertexOffSurface` where Stage 1 refused the chain override | F6 (N82 / N86) |
+| `X00000006-00130` | CORRECT → ERROR | `Stage-1 mesh of one operand self-intersects`, faces 1 and 1 (a torus face, rim count 8 at `d_ε` 17.8); four guard rounds leave the mesh as it was | F5b item 3: the face is rim-sampled and has no bound of its own |
+| `X00000006-00102` | CORRECT → ERROR | `Stage-4 relocation region around vertex 168 is invalid: RelocationCrossedCarrierVertex`, no loop rung after it | F3 L2b |
+| `X00000006-00007` | CORRECT → ERROR | kernel-v2 `TessellationFailed { FaceId(43), "patch triangulation folded" }` on a cone patch (tan α = 2.70); every boolean of the build ends without a failure | kernel 1.0 gate 3 (kernel-v2's developable render tessellator) |
+| `X00000006-00097` | CORRECT (553 s) → TIMEOUT (600 s budget) | none: alone and unbudgeted it builds in 529 s, every mesh oracle passing | cost |
+
+Slower with it: `R0019` 221 → 340 s, `R0085` 260 → 340 s, `R0003` 84 → 164 s,
+`R0032` 25 → 54 s; the 24 cases of CI's smoke gate 105 → 136 s in total.
+
+`assay_metamorphic` `P0016` compared the text of two `exact volume
+unavailable` errors; both builds lack a closed form on the same face, one
+meeting an ellipse arc first and the other a hyperbola arc. It compares the
+error's kind.
+
+In the same commit, unwired: `stage4_patch_chart::face_chart` charts a face
+from its loops alone (spec `yang_f5b_stage1_one_cdt_per_face.md` §5b).
+On the corpus (21,720 curved-face rows, `YANG_S1_FACE_LOOP_CENSUS`) the loops' chart is the triangles' chart on all 21,641 disc, azimuth-band and cap rows, every hole on the period copy its outer loop encloses; torus tube bands (70) and loop-less spheres and tori (9) are refused by name. Nothing meshes a face from it yet.
+
 ## 2026-12-30 (gate 3.7: the contact matrix's four lost runs, each to its commit)
 
 Against the 2026-11-26 report four runs of `assay_contact_matrix` went

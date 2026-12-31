@@ -29,6 +29,7 @@ pub(crate) fn tessellate_sphere_face(
     verts: &[BRepVertex],
     center: Point3,
     radius: f64,
+    model_d_eps: f64,
     refine: u32,
     out_verts: &mut Vec<Point3>,
     sources: &mut Vec<TessellationSource>,
@@ -74,7 +75,9 @@ pub(crate) fn tessellate_sphere_face(
     }
 
     // ---- Chord bound + honest grid refinement (spec §3). The bound `d_ε` is
-    // FIXED at `1e-2·2r√3`; we only raise N (never widen the tolerance, P9/P10).
+    // the operand's one model-AABB bound (N85, Yang §4.1.1 — `1e-2·2r√3` for
+    // a lone sphere, whose AABB is its bounding cube); we only raise N (never
+    // widen the tolerance, P9/P10).
     //
     // The per-segment **arc** sagitta `r·(1−cos θ)` bounds deviation at edge
     // midpoints, but oracle 1 also samples each triangle's CENTROID, and a flat
@@ -88,7 +91,7 @@ pub(crate) fn tessellate_sphere_face(
     // face at density factor `refine` has chord bound `d_ε / refine²`
     // (`refine = 1` ⇒ byte-identical).
     let kk = (refine.max(1) as f64) * (refine.max(1) as f64);
-    let d_eps = sphere_chord_bound(radius) / kk;
+    let d_eps = model_d_eps / kk;
     let seg_budget = d_eps / 2.0;
     // n_lon: smallest N ≥ 3 with r·(1 − cos(π/N)) ≤ d_ε/2 (equator chord).
     let mut n_lon = 3usize;

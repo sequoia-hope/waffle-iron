@@ -913,6 +913,270 @@ fn weld_passes(
     Ok((new_outer, new_holes, passes))
 }
 
+/// What a chart needs to know about a patch besides its boundary cycles:
+/// where its vertices sit on the universal cover of the domain, which
+/// degenerate points it covers, which periods its loops reach, and the
+/// bound its triangles met. [`ChartFacts::of_triangles`] reads them off the
+/// patch's own triangles (the §4.4.1 update); a face that has no mesh yet
+/// states them from its loops (§4.1, roadmap F5b).
+#[derive(Debug, Clone)]
+pub(crate) struct ChartFacts {
+    /// Certified max d(T) of the triangles the chart replaces; `INFINITY`
+    /// when it replaces none (the budget is then d_ε alone).
+    pub old_max: f64,
+    /// Their widest extent in u and in v.
+    pub old_span: [f64; 2],
+    /// A cover coordinate of each vertex off the degenerate iso-lines: at
+    /// least the first vertex of every cycle and every carried vertex.
+    pub vert_uv: BTreeMap<u32, Uv>,
+    /// Mesh vertices on each degenerate iso-line (iso value as bits).
+    pub deg_vertex: BTreeMap<u64, BTreeSet<u32>>,
+    /// Degenerate iso values the patch covers with no vertex on them.
+    pub wound: BTreeSet<u64>,
+    /// Whole-period pairs the patch's loops reach.
+    pub lattice: BTreeSet<(i64, i64)>,
+    /// Vertices that may be carried as interior points of the chart.
+    pub carried: BTreeSet<u32>,
+}
+
+impl ChartFacts {
+    /// The facts of a patch with triangles `old`, developed onto the cover.
+    fn of_triangles(
+        ctx: &Ctx<'_>,
+        surface: &Surface,
+        old: &[[u32; 3]],
+    ) -> Result<Self, DomainRefusal> {
+        let dev = develop(ctx, old)?;
+        // The replaced triangles' certified bound, on their developed
+        // corners.
+        let mut old_max = 0.0f64;
+        let mut old_span = [0.0f64; 2];
+        for ti in 0..old.len() {
+            let uv = dt_corners(dev.corner[ti], dev.deg[ti]);
+            let d = crate::stage4_dt::d_of_t(surface, uv).map_err(|_| DomainRefusal::Certify)?;
+            old_max = old_max.max(d);
+            for (ax, span) in old_span.iter_mut().enumerate() {
+                let c = uv.map(|q| coord(q, ax));
+                let ext = c[0].max(c[1]).max(c[2]) - c[0].min(c[1]).min(c[2]);
+                *span = span.max(ext);
+            }
+        }
+        Ok(ChartFacts {
+            old_max,
+            old_span,
+            vert_uv: dev.vert_uv,
+            deg_vertex: dev.deg_vertex,
+            wound: dev.wound,
+            lattice: dev.lattice,
+            carried: old.iter().flatten().copied().collect(),
+        })
+    }
+}
+
+impl ChartFacts {
+    /// The facts of a FACE from its trim cycles alone (Yang 2025 §4.1.2: a
+    /// trimmed face is its surface's domain inside its boundary curves).
+    /// Each cycle is a closed walk of mesh vertices with the face on its left
+    /// seen along the face's outward normal; `reversed` says that normal is
+    /// the surface's own negated, so the face is on a cycle's RIGHT in
+    /// (u, v). `apex` lists the face's vertices that are on no cycle (a
+    /// cone's apex vertex): one on a degenerate iso-line is the chart's
+    /// vertex there.
+    ///
+    /// What the loops decide (measured against the mesh on the corpus,
+    /// `specs/yang_f5b_stage1_one_cdt_per_face.md` §5b):
+    ///
+    /// - no cycle winds a period, one turns the face's way: a disc with the
+    ///   others as holes;
+    /// - no cycle winds and none turns the face's way: the whole domain
+    ///   with holes in it, where the domain is closed (a sphere, a torus);
+    /// - two cycles wind the azimuth opposite ways: the band between them;
+    /// - one cycle winds the azimuth: the cap between it and the degenerate
+    ///   point on the face's side of it — or the only degenerate point the
+    ///   surface has, since a closed one-edge loop has no direction of its
+    ///   own and only that side is bounded.
+    ///
+    /// Anything else is refused (`Cycles`), a torus band among them: its two
+    /// loops bound two bands and the copy of the second loop on the other
+    /// period is not read here yet.
+    fn of_loops(
+        ctx: &Ctx<'_>,
+        cycles: &[Vec<u32>],
+        reversed: bool,
+        apex: &[u32],
+    ) -> Result<Self, DomainRefusal> {
+        let mut vert_uv: BTreeMap<u32, Uv> = BTreeMap::new();
+        let mut walks = Vec::with_capacity(cycles.len());
+        for c in cycles {
+            let Some(&first) = c.first() else {
+                return Err(DomainRefusal::Polygon);
+            };
+            let start = match vert_uv.get(&first) {
+                Some(&q) => q,
+                None => ctx.inv(first, None)?,
+            };
+            if ctx.is_deg(start) {
+                return Err(DomainRefusal::DegenerateOnCycle);
+            }
+            vert_uv.entry(first).or_insert(start);
+            walks.push(walk(ctx, c, start)?);
+        }
+        let mut deg_vertex: BTreeMap<u64, BTreeSet<u32>> = BTreeMap::new();
+        for &v in apex {
+            let q = ctx.inv(v, None)?;
+            if ctx.is_deg(q) {
+                deg_vertex.entry(q.y().to_bits()).or_default().insert(v);
+            }
+        }
+        // Twice the area a non-winding walk encloses on the cover, signed
+        // the face's way.
+        let turn = |w: &Walk| -> f64 {
+            let n = w.pts.len();
+            let mut a2 = 0.0;
+            for i in 0..n {
+                let (p, q) = (w.pts[i], if i + 1 < n { w.pts[i + 1] } else { w.close });
+                a2 += p.x() * q.y() - q.x() * p.y();
+            }
+            if reversed {
+                -a2
+            } else {
+                a2
+            }
+        };
+        let winding: Vec<usize> = (0..walks.len())
+            .filter(|&i| walks[i].wind != (0, 0))
+            .collect();
+        let both_periodic = ctx.period[0].is_some() && ctx.period[1].is_some();
+        let mut lattice = BTreeSet::new();
+        let mut wound = BTreeSet::new();
+        match winding.len() {
+            0 => {
+                let outers = walks.iter().filter(|w| turn(w) > 0.0).count();
+                match (outers, ctx.deg_v.len(), both_periodic) {
+                    (1, _, _) => {
+                        // On the cover a disc's holes lie inside its outer
+                        // loop. A loop read from its own first vertex sits
+                        // on that vertex's principal period, which may be
+                        // whole periods from the outer loop's: each hole is
+                        // read on the copy the outer loop encloses.
+                        let oi = walks
+                            .iter()
+                            .position(|w| turn(w) > 0.0)
+                            .ok_or(DomainRefusal::Cycles)?;
+                        let outer_pts = &walks[oi].pts;
+                        let ring: Vec<u32> = (0..outer_pts.len() as u32).collect();
+                        let on_outer: BTreeSet<u32> = walks[oi].verts.iter().copied().collect();
+                        let steps = |ax: usize| -> Vec<f64> {
+                            match ctx.period[ax] {
+                                Some(p) => {
+                                    [0.0, -1.0, 1.0, -2.0, 2.0].iter().map(|k| k * p).collect()
+                                }
+                                None => vec![0.0],
+                            }
+                        };
+                        for (i, w) in walks.iter().enumerate() {
+                            // A hole every vertex of which is the outer
+                            // loop's was read from the outer loop's copy.
+                            let Some(at) = (i != oi)
+                                .then(|| w.verts.iter().position(|v| !on_outer.contains(v)))
+                                .flatten()
+                            else {
+                                continue;
+                            };
+                            let by = steps(0)
+                                .into_iter()
+                                .flat_map(|du| steps(1).into_iter().map(move |dv| (du, dv)))
+                                .find(|&(du, dv)| {
+                                    let q = Point2::new(w.pts[at].x() + du, w.pts[at].y() + dv);
+                                    point_in_polygon(q, &ring, outer_pts)
+                                })
+                                .ok_or(DomainRefusal::Polygon)?;
+                            if by != (0.0, 0.0) {
+                                let q0 = w.pts[0];
+                                vert_uv
+                                    .insert(w.verts[0], Point2::new(q0.x() + by.0, q0.y() + by.1));
+                            }
+                        }
+                    }
+                    (0, 2, false) => wound.extend(ctx.deg_v.iter().map(|v| v.to_bits())),
+                    (0, 0, true) => {
+                        lattice.insert((1, 0));
+                        lattice.insert((0, 1));
+                    }
+                    _ => return Err(DomainRefusal::Cycles),
+                }
+            }
+            2 if !both_periodic => {
+                lattice.insert((1, 0));
+            }
+            1 if !both_periodic => {
+                let w = &walks[winding[0]];
+                if w.wind.1 != 0 || w.wind.0.abs() != 1 {
+                    return Err(DomainRefusal::Cycles);
+                }
+                // Walking toward +u the face's side is +v, unless reversed.
+                let up = (w.wind.0 > 0) != reversed;
+                let v_mean = w.pts.iter().map(|q| q.y()).sum::<f64>() / w.pts.len() as f64;
+                let on_side =
+                    ctx.deg_v
+                        .iter()
+                        .copied()
+                        .find(|&d| if up { d > v_mean } else { d < v_mean });
+                let d = match (on_side, ctx.deg_v.as_slice()) {
+                    (Some(d), _) => d,
+                    (None, &[only]) => only,
+                    _ => return Err(DomainRefusal::Cycles),
+                };
+                wound.insert(d.to_bits());
+            }
+            _ => return Err(DomainRefusal::Cycles),
+        }
+        // A vertex on a degenerate point the face does not cover is not the
+        // chart's.
+        deg_vertex.retain(|d, _| wound.contains(d));
+        Ok(ChartFacts {
+            old_max: f64::INFINITY,
+            old_span: [0.0; 2],
+            vert_uv,
+            deg_vertex,
+            wound,
+            lattice,
+            carried: BTreeSet::new(),
+        })
+    }
+}
+
+/// Chart a FACE with trim `cycles` on `surface`'s parameter domain from its
+/// loops alone ([`ChartFacts::of_loops`]); the budget is `d_eps`.
+pub(crate) fn face_chart(
+    surface: &Surface,
+    verts: &[Point3],
+    cycles: &[Vec<u32>],
+    reversed: bool,
+    apex: &[u32],
+    d_eps: f64,
+) -> Result<DomainChart, DomainRefusal> {
+    if surface.validate().is_err() || !(d_eps.is_finite() && d_eps > 0.0) {
+        return Err(DomainRefusal::Inverse);
+    }
+    let dom = surface.domain();
+    let mut deg_v = Vec::new();
+    for d in &dom.degenerate {
+        match *d {
+            Degeneracy::VIso(v) => deg_v.push(v),
+            Degeneracy::UIso(_) => return Err(DomainRefusal::Cycles),
+        }
+    }
+    let ctx = Ctx {
+        surface,
+        verts,
+        period: [dom.u.period, dom.v.period],
+        deg_v,
+    };
+    let facts = ChartFacts::of_loops(&ctx, cycles, reversed, apex)?;
+    chart_from_facts(&ctx, cycles, &facts, &BTreeSet::new(), Some(d_eps), false)
+}
+
 /// Chart the patch with boundary `cycles` and triangles `old` (mesh indices)
 /// on `surface`'s parameter domain. `excluded` interiors are not carried.
 /// `d_eps` caps the d(T) budget (`min(old max, d_ε)`). With
@@ -946,21 +1210,22 @@ pub(crate) fn domain_chart(
         period: [dom.u.period, dom.v.period],
         deg_v,
     };
-    let dev = develop(&ctx, old)?;
+    let facts = ChartFacts::of_triangles(&ctx, surface, old)?;
+    chart_from_facts(&ctx, cycles, &facts, excluded, d_eps, one_point_passes)
+}
 
-    // The replaced triangles' certified bound, on their developed corners.
-    let mut old_max = 0.0f64;
-    let mut old_span = [0.0f64; 2];
-    for ti in 0..old.len() {
-        let uv = dt_corners(dev.corner[ti], dev.deg[ti]);
-        let d = crate::stage4_dt::d_of_t(surface, uv).map_err(|_| DomainRefusal::Certify)?;
-        old_max = old_max.max(d);
-        for (ax, span) in old_span.iter_mut().enumerate() {
-            let c = uv.map(|q| coord(q, ax));
-            let ext = c[0].max(c[1]).max(c[2]) - c[0].min(c[1]).min(c[2]);
-            *span = span.max(ext);
-        }
-    }
+/// The chart polygon of the patch with boundary `cycles` and the given
+/// [`ChartFacts`].
+fn chart_from_facts(
+    ctx: &Ctx<'_>,
+    cycles: &[Vec<u32>],
+    dev: &ChartFacts,
+    excluded: &BTreeSet<u32>,
+    d_eps: Option<f64>,
+    one_point_passes: bool,
+) -> Result<DomainChart, DomainRefusal> {
+    let (surface, verts) = (ctx.surface, ctx.verts);
+    let (old_max, old_span) = (dev.old_max, dev.old_span);
     let budget = match d_eps {
         Some(e) if e.is_finite() && e > 0.0 => old_max.min(e),
         _ => old_max,
@@ -988,7 +1253,7 @@ pub(crate) fn domain_chart(
             return Err(DomainRefusal::DegenerateOnCycle);
         }
         let start = *dev.vert_uv.get(&first).ok_or(DomainRefusal::Polygon)?;
-        walks.push(walk(&ctx, c, start)?);
+        walks.push(walk(ctx, c, start)?);
     }
     let enc: Vec<usize> = (0..walks.len())
         .filter(|&i| walks[i].wind != (0, 0))
@@ -1057,7 +1322,7 @@ pub(crate) fn domain_chart(
     let deg_mesh_verts: BTreeSet<u32> = dev.deg_vertex.values().flatten().copied().collect();
     let mut inner: Vec<(u32, Uv)> = Vec::new();
     let affine = surface.is_affine();
-    for v in old.iter().flatten().copied().collect::<BTreeSet<u32>>() {
+    for &v in &dev.carried {
         if affine
             || cycle_set.contains(&v)
             || excluded.contains(&v)
@@ -1187,7 +1452,7 @@ pub(crate) fn domain_chart(
         stops.push((v1, None));
         let mut out = Vec::new();
         for w in stops.windows(2) {
-            for v in iso_points(&ctx, ax, u, w[0].0, w[1].0, sag)? {
+            for v in iso_points(ctx, ax, u, w[0].0, w[1].0, sag)? {
                 nv.push(ctx.eval(iso_at(ax, u, v))?);
                 out.push((v, ChartVert::New(nv.len() - 1)));
             }
@@ -1766,6 +2031,288 @@ mod tests {
             .iter()
             .all(|d| d.is_finite() && *d >= 0.0));
         plan
+    }
+
+    fn cylinder() -> Surface {
+        Surface::Cylinder {
+            axis_point: o(),
+            axis_dir: z(),
+            radius: 2.0,
+        }
+    }
+
+    /// Twice the area of a chart loop.
+    fn ring2(c: &DomainChart, lp: &[u32]) -> f64 {
+        let n = lp.len();
+        (0..n)
+            .map(|i| {
+                let (p, q) = (
+                    c.polygon.verts[lp[i] as usize],
+                    c.polygon.verts[lp[(i + 1) % n] as usize],
+                );
+                p.x() * q.y() - q.x() * p.y()
+            })
+            .sum()
+    }
+
+    /// The face of `mesh` charted from its loops alone — as given, and as
+    /// the reversed face with the same point set — is the chart its
+    /// triangles give: class, polygon sizes, new vertices and areas.
+    fn loops_chart_as_the_triangles_do(s: Surface, mesh: &Mesh) -> DomainChart {
+        let p = patch_of(s, mesh);
+        let from_tris = chart(s, mesh).expect("the triangles chart");
+        let on: BTreeSet<u32> = p.cycles.iter().flatten().copied().collect();
+        let apex: Vec<u32> = (0..mesh.verts.len() as u32)
+            .filter(|v| !on.contains(v))
+            .collect();
+        let budget = if from_tris.budget > 0.0 {
+            from_tris.budget
+        } else {
+            1.0
+        };
+        let backwards: Vec<Vec<u32>> = p
+            .cycles
+            .iter()
+            .map(|c| c.iter().rev().copied().collect())
+            .collect();
+        let mut out = None;
+        for (cycles, reversed) in [(&p.cycles, false), (&backwards, true)] {
+            let c = face_chart(&s, &mesh.verts, cycles, reversed, &apex, budget)
+                .unwrap_or_else(|e| panic!("reversed {reversed}: the loops chart: {e:?}"));
+            assert_eq!(c.class, from_tris.class, "reversed {reversed}");
+            // The outer loop's passes through the cycles' own vertices: the
+            // triangles' chart also runs its seam through the interior
+            // vertices lying on it, which a face does not have.
+            let trim = |c: &DomainChart| {
+                c.polygon
+                    .boundary
+                    .iter()
+                    .filter(
+                        |&&i| matches!(c.back[i as usize], ChartVert::Mesh(v) if on.contains(&v)),
+                    )
+                    .count()
+            };
+            assert_eq!(trim(&c), trim(&from_tris));
+            assert_eq!(c.polygon.holes.len(), from_tris.polygon.holes.len());
+            assert!(c.interior.is_empty(), "a face carries no interior vertex");
+            let (a, b) = (
+                ring2(&c, &c.polygon.boundary),
+                ring2(&from_tris, &from_tris.polygon.boundary),
+            );
+            assert!(a > 0.0 && (a - b).abs() <= 1e-9 * b, "area {a} vs {b}");
+            let holes = |c: &DomainChart| -> f64 {
+                c.polygon.holes.iter().map(|h| ring2(c, h).abs()).sum()
+            };
+            assert!((holes(&c) - holes(&from_tris)).abs() <= 1e-9 * (1.0 + b));
+            // Each hole is on the period copy its outer loop encloses.
+            for h in &c.polygon.holes {
+                for &i in h {
+                    assert!(
+                        point_in_polygon(
+                            c.polygon.verts[i as usize],
+                            &c.polygon.boundary,
+                            &c.polygon.verts
+                        ),
+                        "reversed {reversed}: a hole vertex outside the outer loop"
+                    );
+                }
+            }
+            assert_eq!(c.budget, budget, "the budget is d_ε alone");
+            out.get_or_insert(c);
+        }
+        out.unwrap()
+    }
+
+    #[test]
+    fn a_face_charts_from_its_loops_as_from_its_triangles() {
+        // A disc, and a disc with a hole in it.
+        let disc = |keep: fn(usize, usize) -> bool| {
+            grid(
+                &cylinder(),
+                (0.3, 1.9, 6),
+                (-1.0, 2.0, 5),
+                false,
+                false,
+                keep,
+            )
+        };
+        let c = loops_chart_as_the_triangles_do(cylinder(), &disc(|_, _| true));
+        assert_eq!(c.class, DomainClass::Disc);
+        let c = loops_chart_as_the_triangles_do(cylinder(), &disc(|i, j| !(i == 2 && j == 2)));
+        assert_eq!((c.class, c.polygon.holes.len()), (DomainClass::Disc, 1));
+        // A disc across the azimuth's branch cut, on a cone.
+        let m = grid(
+            &cone(),
+            (5.5, 7.0, 5),
+            (0.5, 1.5, 3),
+            false,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(
+            loops_chart_as_the_triangles_do(cone(), &m).class,
+            DomainClass::Disc
+        );
+        // A disc across the azimuth's branch cut with a hole wholly on one
+        // side of it: read from its own first vertex, the hole is a period
+        // away from the outer loop wherever that loop starts.
+        for s in [cylinder(), cone()] {
+            for hole_at in [1usize, 7] {
+                let m = grid(&s, (5.0, 8.0, 10), (0.5, 1.7, 4), false, false, |i, j| {
+                    !(i == hole_at && j == 2)
+                });
+                let c = loops_chart_as_the_triangles_do(s, &m);
+                assert_eq!((c.class, c.polygon.holes.len()), (DomainClass::Disc, 1));
+            }
+        }
+        // Bands: a tube, a frustum, a sphere's belt, each with a hole too.
+        for s in [cylinder(), cone(), sphere()] {
+            let v = if s == sphere() {
+                (-0.6, 0.6, 4)
+            } else {
+                (0.5, 1.7, 4)
+            };
+            let m = grid(&s, (0.0, TAU, 16), v, true, false, |_, _| true);
+            assert_eq!(
+                loops_chart_as_the_triangles_do(s, &m).class,
+                DomainClass::UBand
+            );
+            let m = grid(&s, (0.0, TAU, 16), v, true, false, |i, j| {
+                !(i == 5 && j == 1)
+            });
+            let c = loops_chart_as_the_triangles_do(s, &m);
+            assert_eq!((c.class, c.polygon.holes.len()), (DomainClass::UBand, 1));
+        }
+        // Caps: a cone through its apex vertex, and each pole of a sphere —
+        // which pole is read from the way the one loop winds.
+        let m = grid(
+            &cone(),
+            (0.0, TAU, 16),
+            (0.0, 1.0, 3),
+            true,
+            false,
+            |_, _| true,
+        );
+        let c = loops_chart_as_the_triangles_do(cone(), &m);
+        assert_eq!(c.class, DomainClass::Cap);
+        assert!(c.new_verts.is_empty(), "the apex vertex is the chart's");
+        for v in [(PI / 6.0, FRAC_PI_2, 4), (-FRAC_PI_2, -PI / 6.0, 4)] {
+            let m = grid(&sphere(), (0.0, TAU, 16), v, true, false, |_, _| true);
+            let c = loops_chart_as_the_triangles_do(sphere(), &m);
+            assert_eq!(c.class, DomainClass::Cap);
+            let pole = if v.0 > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 };
+            assert!(
+                (0..c.polygon.verts.len())
+                    .any(|i| c.degenerate[i] && c.polygon.verts[i].y() == pole),
+                "the cap's degenerate edge is on its own pole"
+            );
+        }
+        // The whole domain with a hole in it: a sphere, a torus.
+        let m = grid(
+            &sphere(),
+            (0.0, TAU, 16),
+            (-FRAC_PI_2, FRAC_PI_2, 8),
+            true,
+            false,
+            |i, j| !((7..9).contains(&i) && (3..5).contains(&j)),
+        );
+        assert_eq!(
+            loops_chart_as_the_triangles_do(sphere(), &m).class,
+            DomainClass::Zone
+        );
+        let m = grid(
+            &torus(),
+            (0.0, TAU, 12),
+            (-PI, PI, 8),
+            true,
+            true,
+            |i, j| !(i == 3 && j == 2),
+        );
+        assert_eq!(
+            loops_chart_as_the_triangles_do(torus(), &m).class,
+            DomainClass::Whole
+        );
+        // A disc on a torus.
+        let m = grid(
+            &torus(),
+            (0.0, 1.0, 4),
+            (2.5, 3.8, 4),
+            false,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(
+            loops_chart_as_the_triangles_do(torus(), &m).class,
+            DomainClass::Disc
+        );
+    }
+
+    #[test]
+    fn loops_that_bound_no_face_are_refused() {
+        let chart_loops = |s: Surface, m: &Mesh, reversed: bool| {
+            face_chart(&s, &m.verts, &patch_of(s, m).cycles, reversed, &[], 1.0).map(|c| c.class)
+        };
+        // One loop turning away from the face on an open domain: the face
+        // would be the rest of an unbounded cylinder.
+        let m = grid(
+            &cylinder(),
+            (0.3, 1.9, 6),
+            (-1.0, 2.0, 5),
+            false,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(
+            chart_loops(cylinder(), &m, true),
+            Err(DomainRefusal::Cycles)
+        );
+        // Read the other way, the same loop on a sphere is a hole in the
+        // whole sphere, and on a torus a hole in the whole torus.
+        let m = grid(
+            &sphere(),
+            (0.3, 1.9, 6),
+            (-0.5, 0.7, 5),
+            false,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(chart_loops(sphere(), &m, false), Ok(DomainClass::Disc));
+        assert_eq!(chart_loops(sphere(), &m, true), Ok(DomainClass::Zone));
+        let m = grid(
+            &torus(),
+            (0.3, 1.9, 6),
+            (-0.5, 0.7, 5),
+            false,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(chart_loops(torus(), &m, true), Ok(DomainClass::Whole));
+        // A torus band's two loops bound two bands: not read from loops yet.
+        let m = grid(
+            &torus(),
+            (0.0, TAU, 24),
+            (-0.5, 0.5, 3),
+            true,
+            false,
+            |_, _| true,
+        );
+        assert_eq!(chart_loops(torus(), &m, false), Err(DomainRefusal::Cycles));
+        // One winding loop on a cylinder closes nothing.
+        let m = grid(
+            &cylinder(),
+            (0.0, TAU, 16),
+            (0.0, 1.0, 2),
+            true,
+            false,
+            |_, _| true,
+        );
+        let one = vec![patch_of(cylinder(), &m).cycles[0].clone()];
+        assert_eq!(
+            face_chart(&cylinder(), &m.verts, &one, false, &[], 1.0).map(|c| c.class),
+            Err(DomainRefusal::Cycles)
+        );
+        // A tolerance that is no tolerance.
+        assert!(face_chart(&cylinder(), &m.verts, &one, false, &[], 0.0).is_err());
     }
 
     #[test]

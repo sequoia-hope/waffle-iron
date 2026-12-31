@@ -9,9 +9,11 @@ in `refs/text/yang2025_hybrid_boolean.txt` (`./scripts/extract-papers.sh`).
 
 ## 0. Why this is the priority now
 
-The corpus is at **360C / 0W / 9E / 5EE / 0T over 374** (2026-12-22). No
-actionable ERROR is left: eight are loud by design or adjudicated, and
-F0055 is the dip the owner took with F1's flip (kernel 1.0 gate 3.7). More
+The corpus is at **359C / 0W / 10E / 5EE / 0T over 374** (2026-12-30). No
+actionable ERROR is left: eight are loud by design or adjudicated, F0055 is
+the dip the owner took with F1's flip (kernel 1.0 gate 3.7), and F0064 is
+the dip of the paper's d_ε (N85), named against F3's §4.5.2 loop under the
+owner's 2026-11-13 ruling (§1 item 4) and not yet read by the owner. More
 conversions can no longer measure progress. The code
 still does a large share of the paper's work by substitute mechanisms:
 Stage-1 arms that predict where the mesh will fail, Stage-4 passes that
@@ -643,7 +645,12 @@ F5a's interface. Cleanup Phase 3 and 2c. This goes last among the mechanism
 milestones because the cross-patch folds protect cases that F3's local loop
 must absorb first.
 
-- [ ] d_ε from the B-Rep model's bounding box (`:391-395`, N85).
+- [x] d_ε from the B-Rep model's bounding box (`:391-395`, N85).
+      *(Landed 2026-12-30: one operand-level bound, read by Stage 1 and
+      every readback. Corpus 359C / 0W / 10E / 5EE: `F0064` is a named
+      dip against F3's §4.5.2 loop — its last site closes two thirds of
+      a rung past the ceiling on a bound 2.56 × coarser. The four losses
+      of the October trial hold. Spec `yang_41_deps_from_bbox.md` §6.)*
 - [ ] d(T) computed and d_ε certified at Stage 1 (`d_of_t`, N93).
 - [ ] One CDT per face with interior sampling, replacing the per-surface
       dispatch (tube, frustum, chart, universal cover, azimuth zipper), with
@@ -655,8 +662,12 @@ must absorb first.
       `uniform_subdivision_level` — is built and pinned, unwired. The level
       every corpus face would take is measured (spec §5a): at most three,
       1.7 × today's curved triangles in total, and a coarser mesh than
-      today's on a quarter of the rows. Next: the face chart from B-Rep
-      loops, held to the patch chart fed today's triangles.)*
+      today's on a quarter of the rows. The face chart from a face's loops
+      alone is built and unwired (`stage4_patch_chart::face_chart`; the
+      update's chart reads the same `ChartFacts` off its triangles): on
+      the corpus it is the triangles' chart on all 21,641 disc, azimuth-
+      band and cap faces (spec §5b). Next: increment 2 — the disc faces
+      meshed as the §4.1.1 grid and one constrained triangulation.)*
 - [ ] **The d(T) refusal becomes the paper's per-triangle bound (N106):**
       accept the patch CDT, carry d(T) as each boundary triangle's d_ε(T)
       (§4.1.2 `:357-378`) into the consumers that read d_ε, retire I2d / I2e.
@@ -858,3 +869,4 @@ the first known item.
 | 2026-12-30 | **F3, N90: one planner for the first strategy** (ledger N90, third amendment of the day; `specs/yang_451_optimize_across_boundaries.md` §20; matrix `4.5.1-09` DEVIATES → FAITHFUL, rows `4.5-05`, `4.5.1-01` – `-03` re-read). `s451_plan_region` plans one erroneous region — bounds, one surface of each operand, the midpoint's §4.3.2 step, Fig. 12 when the step leaves a face — and both collections call it: the failures the relocation recorded (`s451_plan_repairs`, still one batch before the sweep) and the points that converged outside their face. Deleted: the cone + plane arm with its own chain walk, the torus arm, and its three-surface solve, which gave a boundary vertex a first strategy the paper excludes (`:635-638`). Print-only A/B first: same survivor and point on all 42 regions the old planner planned, same declines, Fig. 12 plans on C0065's two regions. **Scoreboard: debt 75 (unchanged); not-faithful rows 155 → 154.** Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical; rotation sweep's 1,865 lines identical. |
 | 2026-12-30 | **A WRONG ahead of F4: §4.3.3's "only one point left"** (ledger N91's amendment of the day and N29's; `specs/yang_43_tangency_newton.md` §6; matrix `4.3-18`). Found by the OCCT parity oracle: `pm_06_cylinder_cone_cut_s1` returned one body for two, and the union and the intersection of the same pair lacked the same sliver. The arrangement held the sliver as a wedge at one corner; its two rim crossings relocated to one triple point, the same-point merge joined them and the out-and-back removal took the rest, and nothing asked what a curve reduced to one point had been (`:540-548`). `stage4_correct::loop_seed` lists the curves the mesh holds when the relocation is done and reads them when the last §4.3.3 removal is done: from a lone point where the surfaces cross, their curve is followed inside the two faces — a face ends at its B-Rep edge's divider, not at the chord of its mesh — and a way that reaches a curve the mesh holds makes the point redundant (`:502-506`); an arc longer than d_p is a recorded `MissedIntersection` failure the §4.5.2 loop refines. Not the paper's yet: the loop is refined, not traced into the meshes, and two readings are unsigned (the face read from its mesh and edge dividers; d_p as the arc threshold). **Scoreboard: debt 75, not-faithful rows 154 (both unchanged; N91 stays OPEN).** Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical; rotation sweep's 1,865 lines identical; pair matrix 134 / 135 CORRECT with 0 WRONG — `pm_06` intersect s1 is a **named loud dip against F6's §4.4.2 restoration (one edge per curve)**: its lens face is built and kernel-v2's render tessellation refuses the eight uneven points of its degree-4 edge. (First named against F4's §4.3.4; applying that refinement was measured the same day not to clear it — see F4.) |
 | 2026-12-30 | **F3, N90: region by region** (ledger N90, fourth amendment of the day; `specs/yang_451_optimize_across_boundaries.md` §21; matrix `4.5.1-01` PARTIAL → FAITHFUL, `4.5-07` and `4.5.1-02` reworded). "For each erroneous region" the first strategy is tried, and the second is for the regions it cannot answer (`:659-667`): `s451_plan_repairs` returns the declined regions' failures beside the others' plans, each Fig. 12 seat is tried on its own copy, and only the declined failures are recorded for §4.5.2. **Scoreboard: debt 75, not-faithful rows 153 (154 → 153; N90 stays OPEN on its two unsigned readings).** Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical; rotation sweep's 1,865 lines identical. Six corpus relocations have a declined region; two (P0015) have regions planned beside it, and its natural build records 4 failures for 8. |
+| 2026-12-30 | **F5b item 1: d_ε from the model's bounding box** (N85 RESOLVED, N38 with it; matrix `4.1-18` DEVIATES → FAITHFUL; `specs/yang_41_deps_from_bbox.md` §6). One operand-level `d_ε = 10⁻² · d` of the B-Rep model's AABB (`:391-395`) sizes every Stage-1 chain, chart, grid and patch, and every Stage 3 / 4 / 6 readback is that value; no per-kind scale is read. **Scoreboard: debt 73 (75 → 73), not-faithful rows 152 (153 → 152).** Corpus **359C / 0W / 10E / 5EE / 0T**: `F0064` → ERROR (`RefinementExhausted`, `MissedIntersection` ×3 at ×64 — its last site closes two thirds of a rung past the ceiling on a bound 2.56 × coarser), a named dip against F3's §4.5.2 loop. Rotation sweep 1,384 OK for 1,389: three builds lost loudly (`F0067` m1 on the coplanar wall, N25 / F6; `P0045` m3 on an operand's own chart face, F5b item 3; `R0059` m3 on kernel-v2 `VertexOffSurface`, N82 / N86, F6), one gained (`R0059` m0). Seed 6: 185C / 12E / 3T for 189C / 9E / 2T, no WRONG — a torus face with no bound of its own (F5b item 3), a relocation stop the loop takes no rung after (F3 L2b), a cone patch kernel-v2's render tessellation refuses (gate 3), and one build at the 600 s budget's edge that completes alone in 529 s. In the same commit, unwired: a face charted from its loops alone (`stage4_patch_chart::face_chart`, the §4.4.1 chart split into what it reads from triangles and what it reads from loops; spec `yang_f5b_stage1_one_cdt_per_face.md` §5b). On the corpus (21,720 curved-face rows, `YANG_S1_FACE_LOOP_CENSUS`) the loops' chart is the triangles' chart on all 21,641 disc, azimuth-band and cap rows, every hole on the period copy its outer loop encloses; torus tube bands (70) and loop-less spheres and tori (9) are refused by name. Nothing meshes a face from it yet. |

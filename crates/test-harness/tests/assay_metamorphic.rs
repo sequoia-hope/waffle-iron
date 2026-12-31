@@ -75,6 +75,15 @@ struct Measure {
     hash: u64,
 }
 
+/// The kind of an exact-volume error: its text up to the fields of the
+/// variant. Two builds of one solid both without a closed form agree; which
+/// face is met first, and so which of its curve kinds the reason names, is
+/// the order the faces were emitted in and not a measurement (P0016: cone
+/// patches bounded by ellipse arcs and by hyperbola arcs, either first).
+fn volume_error_kind(e: &str) -> &str {
+    e.split(" {").next().unwrap_or(e)
+}
+
 fn exact_volume(b: &ModelBuilder, handles: &[KernelSolidHandle]) -> Result<f64, String> {
     let k = b.kernel_ref().as_introspect();
     let mut sum = 0.0;
@@ -161,7 +170,7 @@ impl Verdict {
         }
         match (&a.volume, &b.volume) {
             (Ok(x), Ok(y)) => self.volume(what, *y, *x, *x),
-            (Err(x), Err(y)) if x == y => {}
+            (Err(x), Err(y)) if volume_error_kind(x) == volume_error_kind(y) => {}
             (x, y) => self
                 .violations
                 .push(format!("{what}: exact volume {x:?} vs {y:?}")),

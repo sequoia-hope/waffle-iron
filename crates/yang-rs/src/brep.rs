@@ -746,7 +746,7 @@ pub(crate) fn face_error_budget(brep: &BRep, face_idx: usize) -> Option<f64> {
     if f.surface.is_affine() {
         return Some(0.0);
     }
-    let base = crate::stage4_correct::face_chord_bound(f, &brep.edges)
+    let base = crate::stage4_correct::face_chord_bound(f, brep)
         .or_else(|| crate::stage4_correct::input_curved_chord_bound(brep))?;
     let k = crate::stage1_tessellate::face_refine_factor(&brep.face_refine, face_idx);
     if k > 1 {
@@ -874,9 +874,25 @@ pub struct BRep {
     /// Populated by [`Self::refined_at`]; empty for `new` / `from_mesh`; an
     /// empty map is the Stage-1 byte-identical identity.
     pub(crate) face_refine: crate::stage1_tessellate::FaceRefine,
+    /// N85 — Yang 2025 §4.1.1 (`refs/text/yang2025_hybrid_boolean.txt:391-395`):
+    /// this operand's ONE discretization bound `d_ε = 10⁻² · d`, `d` the
+    /// diagonal of the B-Rep model's AABB
+    /// ([`crate::stage1_tessellate::brep_curved_chord_bound`] — the same
+    /// function of the same topology Stage 1 sizes every chain and chart
+    /// against). `None` for an all-planar, straight-edged model (no chord
+    /// error) and for `from_mesh` (no topology). Read through
+    /// [`Self::stage1_chord_bound`].
+    pub(crate) stage1_d_eps: Option<f64>,
 }
 
 impl BRep {
+    /// The operand's one Stage-1 discretization bound `d_ε` (N85, §4.1.1) as
+    /// every later stage reads it back; `None` when the model has no curved
+    /// face or edge.
+    pub(crate) fn stage1_chord_bound(&self) -> Option<f64> {
+        self.stage1_d_eps
+    }
+
     /// Construct from B-Rep topology. **Eagerly tessellates** via Stage 1.
     ///
     /// Planar-face tessellation (PR-YR2 / PR-NC1):
@@ -1017,6 +1033,7 @@ impl BRep {
                 crate::stage1_tessellate::maybe_log_stage1_level_census(
                     &verts, &edges, &faces, tess,
                 );
+                crate::stage1_tessellate::maybe_log_stage1_face_loop_census(&edges, &faces, tess);
             }
         }
         let tess = tess_res?;
@@ -1220,6 +1237,8 @@ impl BRep {
             sources: tess.sources,
         };
 
+        let stage1_d_eps =
+            crate::stage1_tessellate::brep_curved_chord_bound(&verts, &edges, &faces);
         Ok(Self {
             vertices: verts,
             edges,
@@ -1235,6 +1254,7 @@ impl BRep {
             standing_face: std::collections::BTreeMap::new(),
             standing_face_constraints: crate::stage1_tessellate::FaceConstraints::new(),
             face_refine: crate::stage1_tessellate::FaceRefine::new(),
+            stage1_d_eps,
         })
     }
 
@@ -1547,6 +1567,7 @@ impl BRep {
             standing_face: std::collections::BTreeMap::new(),
             standing_face_constraints: crate::stage1_tessellate::FaceConstraints::new(),
             face_refine: crate::stage1_tessellate::FaceRefine::new(),
+            stage1_d_eps: None,
         }
     }
 
