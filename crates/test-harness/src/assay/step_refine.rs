@@ -44,10 +44,30 @@
 //! written — the sagitta of every chord (the distance from the chord's
 //! midpoint to the curve) and Σ sagitta × chord length, an area — and the
 //! same two numbers for the cubics that replace them.
+//!
+//! What the refinement rests on, and where it stops being trusted: that the
+//! point Newton reaches from a chord is a point of the arc that chord
+//! samples, and that a cubic through two samples follows the arc between
+//! them. Both hold for a chord that turns a little and neither is a
+//! property of the export, which bounds a chord's sag and not its turn. So
+//! the turn is measured — every chord's sagitta as a fraction of its length
+//! ([`RefineStats::max_sagitta_over_chord`]) — and a curve with a chord
+//! beyond [`MAX_SAGITTA_OVER_CHORD`], or whose polyline turns back on
+//! itself, is counted ([`RefineStats::coarse`], `doubled_back`): a reading
+//! of such a file is not one to accept an agreement from.
+//!
+//! The output is a function of the input text alone: entities are walked in
+//! id order.
+//!
+//! [`file_census`] counts what one of the kernel's files holds — solids,
+//! faces and distinct surfaces per type, and the faces that close around
+//! their surface with no seam edge — by the same reading of the file.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+use crate::occt_sidecar::FaceCensus;
 
 type V3 = [f64; 3];
 
@@ -236,9 +256,31 @@ fn on_surface_tolerance(p: V3) -> f64 {
     1e-9 * (1.0 + norm(p))
 }
 
+/// The largest sagitta of a chord, as a fraction of the chord's length, at
+/// which a refined curve is still read as the curve its polyline samples.
+/// On a circle a chord that turns by θ has sagitta / chord = tan(θ/4) / 2;
+/// 0.0262 is a turn of 12°.
+///
+/// SOURCE: measured, not derived. The export bounds the SAG of a chord
+/// (`kernel_v2::tessellate`'s surface-pair sampler: the sag of a 2π/n_seg
+/// step on the smallest local radius of the two SURFACES), not its turn, so
+/// a curve that turns tighter than its surfaces do can be written with
+/// chords that turn by any angle. The parity run of 2026-12-30 (kernel
+/// commit 4d3ecdb7; 2,000 boolean steps; 54,970 chords of 39,723 sampled
+/// curves in the 324 files it kept that carry one) has its largest ratio at
+/// 0.02616. In that regime 4 and 8 cubic pieces per chord give every row
+/// the same verdict, which is the evidence that the refined reading has
+/// converged there. Beyond it nothing was measured, and the bound is that
+/// measurement, not a margin over it: a curve with such a chord is refined
+/// all the same and counted ([`RefineStats::coarse`]), and the parity run
+/// takes no agreement from a file that has one. Raising the bound takes a
+/// run that measures the same convergence on coarser chords.
+pub const MAX_SAGITTA_OVER_CHORD: f64 = 0.0262;
+
 /// What refining one file did, and the sampling error it measured. Lengths
 /// are the file's (millimetres), areas mm².
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RefineStats {
     /// Sampled curves (degree-1 `B_SPLINE_CURVE_WITH_KNOTS`) in the file.
     pub curves: usize,
@@ -261,6 +303,17 @@ pub struct RefineStats {
     /// curve — and Σ sagitta × chord length over the chords that have one.
     pub max_sagitta: f64,
     pub sagitta_area: f64,
+    /// The largest sagitta of a chord as a fraction of that chord's length:
+    /// how far a chord of the file turns (tan(θ/4)/2 on a circle).
+    pub max_sagitta_over_chord: f64,
+    /// Curves with a chord beyond [`MAX_SAGITTA_OVER_CHORD`]. They are
+    /// refined where the iteration converges; the count says the file is
+    /// outside the regime in which the refinement was measured.
+    pub coarse: usize,
+    /// Curves left as written because their polyline turns back on itself
+    /// (two consecutive chords at more than a right angle): the samples are
+    /// not in order along one arc.
+    pub doubled_back: usize,
     /// The same for the cubics written in their place (their midpoints
     /// against the curve).
     pub max_sagitta_refined: f64,
@@ -331,14 +384,15 @@ fn step_real(x: f64) -> String {
 }
 
 struct File<'a> {
-    entities: HashMap<usize, Entity<'a>>,
+    /// By id, so that every walk over the file is in one order.
+    entities: BTreeMap<usize, Entity<'a>>,
     /// The largest entity id in the file: new points are numbered after it.
     max_id: usize,
 }
 
 impl<'a> File<'a> {
     fn parse(text: &'a str) -> Result<Self, String> {
-        let mut entities = HashMap::new();
+        let mut entities = BTreeMap::new();
         let mut max_id = 0usize;
         for line in text.lines() {
             let line = line.trim();
@@ -445,27 +499,202 @@ impl<'a> File<'a> {
         })
     }
 
-    /// `EDGE_CURVE` id → the surfaces (entity ids) of the faces it bounds.
-    fn edge_surfaces(&self) -> Result<HashMap<usize, Vec<usize>>, String> {
-        let mut out: HashMap<usize, Vec<usize>> = HashMap::new();
+    /// The `EDGE_CURVE` ids of each bound of a face, in the file's order.
+    fn face_bounds(&self, face: &Entity<'a>) -> Result<Vec<Vec<usize>>, String> {
+        let mut bounds = Vec::new();
+        for bound in list(Self::arg(face, 1)?)? {
+            let bound = self
+                .entities
+                .get(&reference(bound)?)
+                .ok_or("a face bound is not in the file")?;
+            let edge_loop = self.get(reference(Self::arg(bound, 1)?)?, "EDGE_LOOP")?;
+            let mut edges = Vec::new();
+            for oriented in list(Self::arg(edge_loop, 1)?)? {
+                let oriented = self.get(reference(oriented)?, "ORIENTED_EDGE")?;
+                edges.push(reference(Self::arg(oriented, 3)?)?);
+            }
+            bounds.push(edges);
+        }
+        Ok(bounds)
+    }
+
+    /// `EDGE_CURVE` id → the surfaces (entity ids) of the faces it bounds,
+    /// in the order of the faces' ids.
+    fn edge_surfaces(&self) -> Result<BTreeMap<usize, Vec<usize>>, String> {
+        let mut out: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for face in self.entities.values().filter(|e| e.name == "ADVANCED_FACE") {
             let surface = reference(Self::arg(face, 2)?)?;
-            for bound in list(Self::arg(face, 1)?)? {
-                let bound = self
-                    .entities
-                    .get(&reference(bound)?)
-                    .ok_or("a face bound is not in the file")?;
-                let edge_loop = self.get(reference(Self::arg(bound, 1)?)?, "EDGE_LOOP")?;
-                for oriented in list(Self::arg(edge_loop, 1)?)? {
-                    let oriented = self.get(reference(oriented)?, "ORIENTED_EDGE")?;
-                    out.entry(reference(Self::arg(oriented, 3)?)?)
-                        .or_default()
-                        .push(surface);
-                }
+            for edge in self.face_bounds(face)?.into_iter().flatten() {
+                out.entry(edge).or_default().push(surface);
             }
         }
         Ok(out)
     }
+}
+
+// ── What a file holds ───────────────────────────────────────────────────────
+
+/// What one of the kernel's STEP files holds, counted from the file's own
+/// entities — no reader in between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FileCensus {
+    /// `MANIFOLD_SOLID_BREP` and `BREP_WITH_VOIDS` entities.
+    pub solids: usize,
+    /// `ADVANCED_FACE`s per surface type.
+    pub faces_by_type: FaceCensus,
+    /// DISTINCT surfaces per type: faces that lie on one surface in space
+    /// count once. The rule and its tolerances are the OCCT sidecar's
+    /// (`sidecars/occt/occt_boolean.tcl`, `same_surface`), so that this
+    /// census and OCCT's census of the file as read count the same thing.
+    pub surfaces_by_type: FaceCensus,
+    /// Faces on a cylinder, a cone, a sphere or a torus that no edge closes
+    /// along a seam: none of the face's edges is used twice by the face,
+    /// and, on a cylinder, the face has at least two bounds (with one and
+    /// no seam it cannot close around). These are the faces a reader that
+    /// wants a seam has to cut.
+    pub seamless_by_type: FaceCensus,
+}
+
+fn census_slot<'c>(c: &'c mut FaceCensus, s: &Surface) -> &'c mut usize {
+    match s {
+        Surface::Plane { .. } => &mut c.plane,
+        Surface::Cylinder { .. } => &mut c.cylinder,
+        Surface::Cone { .. } => &mut c.cone,
+        Surface::Sphere { .. } => &mut c.sphere,
+        Surface::Torus { .. } => &mut c.torus,
+    }
+}
+
+/// Two surfaces of the file are one surface in space: lengths within 1e-6
+/// of the file's unit plus 1e-9 of the coordinates involved, directions
+/// within 1e-7 rad, an axis or a normal up to its sign (the sidecar's
+/// `same_surface`).
+fn same_surface(a: &Surface, b: &Surface) -> bool {
+    const DIRECTION: f64 = 1e-7;
+    let parallel = |x: V3, y: V3| norm(cross(x, y)) <= DIRECTION;
+    let off_axis = |p: V3, origin: V3, axis: V3| radial(p, origin, axis).1;
+    match (*a, *b) {
+        (
+            Surface::Plane {
+                origin: o1,
+                axis: n1,
+            },
+            Surface::Plane {
+                origin: o2,
+                axis: n2,
+            },
+        ) => {
+            let (d1, d2) = (dot(n1, o1), dot(n2, o2));
+            let sign = if dot(n1, n2) < 0.0 { -1.0 } else { 1.0 };
+            parallel(n1, n2) && (d1 - sign * d2).abs() <= 1e-6 + 1e-9 * (d1.abs() + d2.abs())
+        }
+        (
+            Surface::Cylinder {
+                origin: o1,
+                axis: x1,
+                radius: r1,
+            },
+            Surface::Cylinder {
+                origin: o2,
+                axis: x2,
+                radius: r2,
+            },
+        ) => {
+            let tol = 1e-6 + 1e-9 * (norm(o1) + norm(o2) + r1 + r2);
+            parallel(x1, x2) && (r1 - r2).abs() <= tol && off_axis(o2, o1, x1) <= tol
+        }
+        (
+            Surface::Cone {
+                origin: o1,
+                axis: x1,
+                radius: r1,
+                half_angle: h1,
+            },
+            Surface::Cone {
+                origin: o2,
+                axis: x2,
+                radius: r2,
+                half_angle: h2,
+            },
+        ) => {
+            // The reference circle closes at the apex, R·cot(angle) back
+            // along the axis.
+            let apex = |o: V3, x: V3, r: f64, h: f64| sub(o, scale(x, r * h.cos() / h.sin()));
+            let (p1, p2) = (apex(o1, x1, r1, h1), apex(o2, x2, r2, h2));
+            parallel(x1, x2)
+                && (h1.abs() - h2.abs()).abs() <= DIRECTION
+                && norm(sub(p1, p2)) <= 1e-6 + 1e-9 * (norm(p1) + norm(p2))
+        }
+        (
+            Surface::Sphere {
+                origin: o1,
+                radius: r1,
+            },
+            Surface::Sphere {
+                origin: o2,
+                radius: r2,
+            },
+        ) => {
+            let tol = 1e-6 + 1e-9 * (norm(o1) + norm(o2) + r1 + r2);
+            (r1 - r2).abs() <= tol && norm(sub(o1, o2)) <= tol
+        }
+        (
+            Surface::Torus {
+                origin: o1,
+                axis: x1,
+                major: a1,
+                minor: b1,
+            },
+            Surface::Torus {
+                origin: o2,
+                axis: x2,
+                major: a2,
+                minor: b2,
+            },
+        ) => {
+            let tol = 1e-6 + 1e-9 * (norm(o1) + norm(o2) + a1 + a2);
+            parallel(x1, x2)
+                && (a1 - a2).abs() <= tol
+                && (b1 - b2).abs() <= tol
+                && norm(sub(o1, o2)) <= tol
+        }
+        _ => false,
+    }
+}
+
+/// Count what one of the kernel's STEP files holds (see [`FileCensus`]).
+/// `Err` when the file is not one the kernel wrote.
+pub fn file_census(step_text: &str) -> Result<FileCensus, String> {
+    let file = File::parse(step_text)?;
+    let mut census = FileCensus::default();
+    let mut seen: Vec<Surface> = Vec::new();
+    for e in file.entities.values() {
+        match e.name {
+            "MANIFOLD_SOLID_BREP" | "BREP_WITH_VOIDS" => census.solids += 1,
+            "ADVANCED_FACE" => {
+                let surface = file.surface(reference(File::arg(e, 2)?)?)?;
+                *census_slot(&mut census.faces_by_type, &surface) += 1;
+                if !seen.iter().any(|s| same_surface(s, &surface)) {
+                    seen.push(surface);
+                    *census_slot(&mut census.surfaces_by_type, &surface) += 1;
+                }
+                let bounds = file.face_bounds(e)?;
+                let mut edges: Vec<usize> = bounds.iter().flatten().copied().collect();
+                edges.sort_unstable();
+                let has_seam = edges.windows(2).any(|w| w[0] == w[1]);
+                let can_close = match surface {
+                    Surface::Plane { .. } => false,
+                    Surface::Cylinder { .. } => bounds.len() >= 2,
+                    _ => true,
+                };
+                if can_close && !has_seam {
+                    *census_slot(&mut census.seamless_by_type, &surface) += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(census)
 }
 
 /// One cubic Bézier piece of a rewritten curve.
@@ -486,6 +715,7 @@ impl Cubic {
 enum CurveOutcome {
     Refined(Vec<Cubic>),
     OffSurface,
+    DoubledBack,
     Unrefined,
 }
 
@@ -504,9 +734,22 @@ fn refine_polyline(
         stats.max_residual = stats.max_residual.max(d);
         on_surface &= d <= on_surface_tolerance(p);
     }
+    // Samples in order along one arc make chords that turn a little at each
+    // sample. Two consecutive chords at more than a right angle are a
+    // polyline that turns back on itself.
+    let chords: Vec<V3> = points
+        .windows(2)
+        .map(|w| sub(w[1], w[0]))
+        .filter(|c| norm(*c) > 0.0)
+        .collect();
+    let doubled_back = chords.windows(2).any(|w| dot(w[0], w[1]) <= 0.0);
     // The file's own sampling error: each chord's midpoint against the curve.
+    // A point is taken for the curve's only within half a chord of where the
+    // iteration started; a chord that turns too far for the arc it samples
+    // to be known is counted by its ratio below.
     let mut dense: Vec<V3> = vec![points[0]];
     let mut converged = true;
+    let mut coarse = false;
     for w in points.windows(2) {
         let (p, q) = (w[0], w[1]);
         let chord = sub(q, p);
@@ -520,6 +763,8 @@ fn refine_polyline(
                 let s = norm(sub(x, add(p, scale(chord, 0.5))));
                 stats.max_sagitta = stats.max_sagitta.max(s);
                 stats.sagitta_area += s * c;
+                stats.max_sagitta_over_chord = stats.max_sagitta_over_chord.max(s / c);
+                coarse |= s / c > MAX_SAGITTA_OVER_CHORD;
             }
             None => converged = false,
         }
@@ -534,6 +779,10 @@ fn refine_polyline(
     if !on_surface {
         return CurveOutcome::OffSurface;
     }
+    if doubled_back {
+        return CurveOutcome::DoubledBack;
+    }
+    stats.coarse += usize::from(coarse);
     if !converged || dense.len() < 2 {
         return CurveOutcome::Unrefined;
     }
@@ -595,7 +844,7 @@ pub fn refine_sampled_curves(step_text: &str, density: usize) -> Result<Refined,
     let file = File::parse(step_text)?;
     let edge_surfaces = file.edge_surfaces()?;
     // Sampled curve id → the edge that carries it.
-    let mut curve_edge: HashMap<usize, usize> = HashMap::new();
+    let mut curve_edge: BTreeMap<usize, usize> = BTreeMap::new();
     for (&id, e) in &file.entities {
         if e.name == "EDGE_CURVE" {
             curve_edge.insert(reference(File::arg(e, 3)?)?, id);
@@ -605,16 +854,12 @@ pub fn refine_sampled_curves(step_text: &str, density: usize) -> Result<Refined,
     let mut stats = RefineStats::default();
     let mut next_id = file.max_id + 1;
     let mut appended = String::new();
-    let mut replaced: HashMap<usize, String> = HashMap::new();
-    let mut ids: Vec<usize> = file
+    let mut replaced: BTreeMap<usize, String> = BTreeMap::new();
+    let sampled = file
         .entities
         .iter()
-        .filter(|(_, e)| e.name == "B_SPLINE_CURVE_WITH_KNOTS")
-        .map(|(&id, _)| id)
-        .collect();
-    ids.sort_unstable();
-    for id in ids {
-        let e = &file.entities[&id];
+        .filter(|(_, e)| e.name == "B_SPLINE_CURVE_WITH_KNOTS");
+    for (&id, e) in sampled {
         if real(File::arg(e, 1)?)? != 1.0 {
             continue;
         }
@@ -640,6 +885,7 @@ pub fn refine_sampled_curves(step_text: &str, density: usize) -> Result<Refined,
         };
         match refine_polyline(&points, &s1, &s2, density, &mut stats) {
             CurveOutcome::OffSurface => stats.off_surface += 1,
+            CurveOutcome::DoubledBack => stats.doubled_back += 1,
             CurveOutcome::Unrefined => stats.unrefined += 1,
             CurveOutcome::Refined(cubics) => {
                 stats.refined += 1;
@@ -931,6 +1177,14 @@ mod tests {
         );
         assert!(s.max_residual < 1e-14);
         assert!(close(s.max_sagitta, sagitta, 1e-13), "{}", s.max_sagitta);
+        // Chords of 22.5° turn further than the measured regime: the curve
+        // is refined and counted.
+        assert!(close(
+            s.max_sagitta_over_chord,
+            (step / 4.0).tan() / 2.0,
+            1e-13
+        ));
+        assert_eq!((s.coarse, s.doubled_back), (1, 0));
         assert!(close(s.sagitta_area, s.max_sagitta * s.length, 1e-13));
         // Every piece passes through its two samples and stays a hundred
         // times closer to the circle than its chord did: θ⁴/128 against
@@ -1009,6 +1263,303 @@ mod tests {
         assert_eq!(r.stats, RefineStats::default());
         assert_eq!(r.text, plain);
         assert!(refine_sampled_curves("not a step file", 1).is_err());
+    }
+
+    /// The turn of a chord of a circle whose sagitta is `ratio` of its
+    /// length: sagitta / chord = tan(θ/4) / 2.
+    fn turn_of(ratio: f64) -> f64 {
+        4.0 * (2.0 * ratio).atan()
+    }
+
+    #[test]
+    fn a_chord_at_the_bound_is_refined_quietly_and_one_beyond_it_is_counted() {
+        let at = |turn: f64| {
+            let points: Vec<V3> = (0..=3).map(|i| on_circle(i as f64 * turn)).collect();
+            refine_sampled_curves(&file_with_edge(&points, SPHERE), 4)
+                .unwrap()
+                .stats
+        };
+        let inside = at(turn_of(MAX_SAGITTA_OVER_CHORD * 0.999));
+        assert_eq!((inside.refined, inside.coarse), (1, 0));
+        assert!(close(
+            inside.max_sagitta_over_chord,
+            MAX_SAGITTA_OVER_CHORD * 0.999,
+            1e-12
+        ));
+        // Just beyond: still refined — the cubic is written — and counted.
+        let beyond = at(turn_of(MAX_SAGITTA_OVER_CHORD * 1.001));
+        assert_eq!((beyond.refined, beyond.coarse), (1, 1));
+        assert!(beyond.max_sagitta_over_chord > MAX_SAGITTA_OVER_CHORD);
+        // One coarse chord among fine ones counts its curve once.
+        let mut points: Vec<V3> = (0..=3).map(|i| on_circle(i as f64 * 0.1)).collect();
+        points.push(on_circle(0.3 + turn_of(0.05)));
+        let mixed = refine_sampled_curves(&file_with_edge(&points, SPHERE), 4)
+            .unwrap()
+            .stats;
+        assert_eq!((mixed.curves, mixed.refined, mixed.coarse), (1, 1, 1));
+        assert!(close(mixed.max_sagitta_over_chord, 0.05, 1e-12));
+    }
+
+    #[test]
+    fn a_polyline_that_turns_back_on_itself_is_left_as_written_and_counted() {
+        // Every point on the curve, the middle two out of order.
+        let points: Vec<V3> = [0.0, 0.2, 0.1, 0.3].iter().map(|&a| on_circle(a)).collect();
+        let text = file_with_edge(&points, SPHERE);
+        let r = refine_sampled_curves(&text, 4).unwrap();
+        let s = r.stats;
+        assert_eq!(
+            (
+                s.curves,
+                s.refined,
+                s.doubled_back,
+                s.off_surface,
+                s.unrefined
+            ),
+            (1, 0, 1, 0, 0)
+        );
+        assert_eq!(r.text, text);
+        // A repeated point is not a turn.
+        let points: Vec<V3> = [0.0, 0.1, 0.1, 0.2].iter().map(|&a| on_circle(a)).collect();
+        let s = refine_sampled_curves(&file_with_edge(&points, SPHERE), 4)
+            .unwrap()
+            .stats;
+        assert_eq!((s.refined, s.doubled_back, s.chords), (1, 0, 2));
+    }
+
+    #[test]
+    fn a_curve_through_a_point_where_its_surfaces_touch_is_left_as_written() {
+        // Viviani's curve: the unit cylinder about z and the sphere of
+        // radius 2 about (−1, 0, 0) touch at (1, 0, 0), where the curve
+        // crosses itself and n₁ × n₂ vanishes.
+        let sphere = "SPHERICAL_SURFACE('',#7,2.);\n\
+                      #7 = AXIS2_PLACEMENT_3D('',#8,#2,#3);\n\
+                      #8 = CARTESIAN_POINT('',(-1.,0.,0.))";
+        let viviani = |t: f64| [t.cos(), t.sin(), 2.0 * (t / 2.0).sin()];
+        let through: Vec<V3> = [-0.3, -0.15, 0.0, 0.15, 0.3]
+            .iter()
+            .map(|&t| viviani(t))
+            .collect();
+        let text = file_with_edge(&through, sphere);
+        let r = refine_sampled_curves(&text, 4).unwrap();
+        let s = r.stats;
+        assert!(s.max_residual < 1e-14, "{}", s.max_residual);
+        assert_eq!(
+            (
+                s.curves,
+                s.refined,
+                s.unrefined,
+                s.off_surface,
+                s.doubled_back
+            ),
+            (1, 0, 1, 0, 0)
+        );
+        assert_eq!(r.text, text);
+        // The same curve away from that point is refined.
+        let beside: Vec<V3> = [0.6, 0.7, 0.8, 0.9].iter().map(|&t| viviani(t)).collect();
+        let s = refine_sampled_curves(&file_with_edge(&beside, sphere), 4)
+            .unwrap()
+            .stats;
+        assert_eq!((s.refined, s.unrefined), (1, 0));
+    }
+
+    #[test]
+    fn a_closed_curve_is_refined_through_its_closing_point() {
+        // The whole circle in 36 chords; the last point is the first.
+        let step = std::f64::consts::TAU / 36.0;
+        let mut points: Vec<V3> = (0..36).map(|i| on_circle(i as f64 * step)).collect();
+        points.push(points[0]);
+        let r = refine_sampled_curves(&file_with_edge(&points, SPHERE), 1).unwrap();
+        let s = r.stats;
+        assert_eq!(
+            (s.curves, s.chords, s.refined, s.coarse, s.doubled_back),
+            (1, 36, 1, 0, 0)
+        );
+        let cubics = cubics_of(&r.text);
+        assert_eq!(cubics.len(), 36);
+        assert!(norm(sub(cubics[35].at(1.0), cubics[0].at(0.0))) < 1e-13);
+        let mut worst = 0.0f64;
+        for c in &cubics {
+            for k in 0..=8 {
+                worst = worst.max(distance_from_circle(c.at(k as f64 / 8.0)));
+            }
+        }
+        assert!(close(worst, step.powi(4) / 128.0, 1e-7), "{worst:e}");
+        // The two ends leave and arrive along one tangent: the curve closes
+        // smoothly.
+        let leaving = unit(sub(cubics[0].0[1], cubics[0].0[0])).unwrap();
+        let arriving = unit(sub(cubics[35].0[3], cubics[35].0[2])).unwrap();
+        assert!(norm(sub(leaving, arriving)) < 1e-12);
+    }
+
+    /// A kept file of the parity run of 2026-12-30: the intersection of two
+    /// cylinders, a solid of two planes and two cylinder faces whose curved
+    /// edges are eleven sampled curves.
+    const TWO_CYLINDERS: &str =
+        include_str!("../../corpora/occt_parity_cylinder_cylinder_intersection.step");
+
+    fn count(text: &str, entity: &str) -> usize {
+        text.matches(&format!("= {entity}(")).count()
+    }
+
+    #[test]
+    fn a_real_file_keeps_its_topology_and_is_rewritten_the_same_way_every_time() {
+        let first = refine_sampled_curves(TWO_CYLINDERS, 4).unwrap();
+        let s = first.stats;
+        assert_eq!(
+            (
+                s.curves,
+                s.refined,
+                s.off_surface,
+                s.unrefined,
+                s.coarse,
+                s.doubled_back
+            ),
+            (11, 11, 0, 0, 0, 0)
+        );
+        assert!(s.max_residual < 1e-9, "{}", s.max_residual);
+        assert!(
+            s.max_sagitta_over_chord > 0.0 && s.max_sagitta_over_chord < MAX_SAGITTA_OVER_CHORD
+        );
+        assert!(s.max_sagitta_refined < 1e-3 * s.max_sagitta);
+        // Only curves and their points change: every vertex, edge, face and
+        // solid of the file is still there, once.
+        for entity in [
+            "VERTEX_POINT",
+            "EDGE_CURVE",
+            "ORIENTED_EDGE",
+            "EDGE_LOOP",
+            "FACE_OUTER_BOUND",
+            "ADVANCED_FACE",
+            "CLOSED_SHELL",
+            "MANIFOLD_SOLID_BREP",
+            "B_SPLINE_CURVE_WITH_KNOTS",
+            "CYLINDRICAL_SURFACE",
+            "PLANE",
+        ] {
+            let before = count(TWO_CYLINDERS, entity);
+            assert!(before > 0, "the file has no {entity}");
+            assert_eq!(count(&first.text, entity), before, "{entity}");
+        }
+        assert_eq!(
+            first
+                .text
+                .matches("B_SPLINE_CURVE_WITH_KNOTS('',3,")
+                .count(),
+            11
+        );
+        assert_eq!(file_census(&first.text), file_census(TWO_CYLINDERS));
+        // The same bytes every time, and no entity id twice.
+        for _ in 0..8 {
+            assert!(refine_sampled_curves(TWO_CYLINDERS, 4).unwrap() == first);
+        }
+        let mut ids: Vec<&str> = first
+            .text
+            .lines()
+            .filter_map(|l| {
+                l.strip_prefix('#')?
+                    .split_once('=')
+                    .map(|(id, _)| id.trim())
+            })
+            .collect();
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n);
+    }
+
+    fn faces(plane: usize, cylinder: usize) -> FaceCensus {
+        FaceCensus {
+            plane,
+            cylinder,
+            ..FaceCensus::default()
+        }
+    }
+
+    #[test]
+    fn a_file_is_counted_from_its_own_entities() {
+        // The kept file: two planes and two cylinders, one face on each;
+        // each cylinder face has one bound, so none can close around.
+        assert_eq!(
+            file_census(TWO_CYLINDERS),
+            Ok(FileCensus {
+                solids: 1,
+                faces_by_type: faces(2, 2),
+                surfaces_by_type: faces(2, 2),
+                seamless_by_type: faces(0, 0),
+            })
+        );
+
+        // Three faces on one cylinder in space, written as two surface
+        // entities: a band between two circles with no seam, a face closed
+        // by a seam (its edge #22 used twice), and a patch with one bound.
+        let text = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n\
+            #1 = CARTESIAN_POINT('',(0.,0.,0.));\n\
+            #2 = DIRECTION('',(0.,0.,1.));\n\
+            #3 = DIRECTION('',(1.,0.,0.));\n\
+            #4 = AXIS2_PLACEMENT_3D('',#1,#2,#3);\n\
+            #5 = CYLINDRICAL_SURFACE('',#4,1.);\n\
+            #6 = CARTESIAN_POINT('',(0.,0.,5.));\n\
+            #7 = DIRECTION('',(0.,0.,-1.));\n\
+            #8 = AXIS2_PLACEMENT_3D('',#6,#7,#3);\n\
+            #9 = CYLINDRICAL_SURFACE('',#8,1.);\n\
+            #10 = PLANE('',#4);\n\
+            #30 = ORIENTED_EDGE('',*,*,#20,.T.);\n\
+            #31 = ORIENTED_EDGE('',*,*,#21,.T.);\n\
+            #32 = ORIENTED_EDGE('',*,*,#22,.T.);\n\
+            #33 = ORIENTED_EDGE('',*,*,#22,.F.);\n\
+            #34 = ORIENTED_EDGE('',*,*,#23,.T.);\n\
+            #35 = ORIENTED_EDGE('',*,*,#24,.T.);\n\
+            #40 = EDGE_LOOP('',(#30));\n\
+            #41 = EDGE_LOOP('',(#31));\n\
+            #42 = EDGE_LOOP('',(#31,#32,#34,#33));\n\
+            #43 = EDGE_LOOP('',(#35));\n\
+            #50 = FACE_OUTER_BOUND('',#40,.T.);\n\
+            #51 = FACE_BOUND('',#41,.T.);\n\
+            #52 = FACE_OUTER_BOUND('',#42,.T.);\n\
+            #53 = FACE_OUTER_BOUND('',#43,.T.);\n\
+            #54 = FACE_OUTER_BOUND('',#40,.T.);\n\
+            #60 = ADVANCED_FACE('',(#50,#51),#5,.T.);\n\
+            #61 = ADVANCED_FACE('',(#52),#9,.T.);\n\
+            #62 = ADVANCED_FACE('',(#53),#5,.T.);\n\
+            #63 = ADVANCED_FACE('',(#54),#10,.T.);\n\
+            #70 = CLOSED_SHELL('',(#60,#61,#62,#63));\n\
+            #71 = MANIFOLD_SOLID_BREP('',#70);\n\
+            #72 = BREP_WITH_VOIDS('',#70,(#70));\n\
+            ENDSEC;\nEND-ISO-10303-21;\n";
+        assert_eq!(
+            file_census(text),
+            Ok(FileCensus {
+                solids: 2,
+                faces_by_type: faces(1, 3),
+                surfaces_by_type: faces(1, 1),
+                seamless_by_type: faces(0, 1),
+            })
+        );
+        // A cylinder of another radius, or about another axis, is another
+        // surface.
+        for other in [
+            "#9 = CYLINDRICAL_SURFACE('',#8,1.001);",
+            "#6 = CARTESIAN_POINT('',(0.5,0.,5.));",
+        ] {
+            let id = other.split(' ').next().unwrap();
+            let moved: String = text
+                .lines()
+                .map(|l| {
+                    if l.starts_with(&format!("{id} ")) {
+                        other
+                    } else {
+                        l
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert_eq!(
+                file_census(&moved).unwrap().surfaces_by_type,
+                faces(1, 2),
+                "{other}"
+            );
+        }
+        assert!(file_census("not a step file").is_err());
     }
 
     #[test]
