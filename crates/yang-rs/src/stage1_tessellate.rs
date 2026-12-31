@@ -3192,6 +3192,77 @@ pub(crate) fn tessellate_cap_face(
     Ok(())
 }
 
+/// The closed boundary curves of face `f`, each as the edges of one loop, and
+/// the face's seams.
+///
+/// A B-Rep lists a face's boundary as edge lists, and one list may hold more
+/// than one closed curve: a tube lists both of its rims, with the ruling that
+/// joins them passed out and back. An edge the list passes twice — or two
+/// line edges between the same two vertices — has the face on both of its
+/// sides: it is a seam, a curve inside the face, and no part of its
+/// boundary. What is left closes into loops: a closed edge is a loop of its
+/// own, and the others close where their chain returns to a vertex it has
+/// left.
+pub(crate) fn face_boundary_loops(f: &BRepFace, edges: &[BRepEdge]) -> (Vec<Vec<u32>>, Vec<u32>) {
+    let mut loops: Vec<Vec<u32>> = Vec::with_capacity(1 + f.inner_loops.len());
+    let mut seams: Vec<u32> = Vec::new();
+    for lp in std::iter::once(&f.outer_loop).chain(f.inner_loops.iter()) {
+        let ends = |e: u32| edges.get(e as usize).map(|ed| (ed.start, ed.end));
+        let is_line = |e: u32| {
+            matches!(
+                edges.get(e as usize).map(|ed| &ed.curve),
+                Some(Curve::LineSegment)
+            )
+        };
+        let twin = |i: usize| -> bool {
+            let Some((s, t)) = ends(lp[i]) else {
+                return false;
+            };
+            lp.iter().enumerate().any(|(j, &o)| {
+                j != i
+                    && (o == lp[i]
+                        || (s != t
+                            && is_line(lp[i])
+                            && is_line(o)
+                            && ends(o).is_some_and(|(a, b)| (a, b) == (t, s) || (a, b) == (s, t))))
+            })
+        };
+        let mut open: Vec<u32> = Vec::new();
+        // The vertices the open chain has an odd number of ends at.
+        let mut odd: Vec<u32> = Vec::new();
+        for (i, &e) in lp.iter().enumerate() {
+            if lp.len() > 1 && twin(i) {
+                if !seams.contains(&e) {
+                    seams.push(e);
+                }
+                continue;
+            }
+            match ends(e) {
+                Some((s, t)) if s == t => loops.push(vec![e]),
+                Some((s, t)) => {
+                    open.push(e);
+                    for v in [s, t] {
+                        match odd.iter().position(|&o| o == v) {
+                            Some(at) => {
+                                odd.swap_remove(at);
+                            }
+                            None => odd.push(v),
+                        }
+                    }
+                    if odd.is_empty() {
+                        loops.push(std::mem::take(&mut open));
+                    }
+                }
+                None => open.push(e),
+            }
+        }
+        if !open.is_empty() {
+            loops.push(open);
+        }
+    }
+    (loops, seams)
+}
+
 /// A cylinder or cone face that is not one of the structured families (the
 /// tube, the strips, the frustum band): a patch bounded by any loops
 /// [`loop_polyline`] samples — lines, circle and ellipse arcs, closed
@@ -3221,12 +3292,11 @@ pub(crate) fn tessellate_lateral_holed_cdt(
     face_d_eps: Option<f64>,
     axis_point: Point3,
     axis_dir: Vector3,
+    points: &[u32],
     out_tris: &mut Vec<[u32; 3]>,
 ) -> Result<(), YangError> {
-    // Sample every boundary loop into a global-vertex polyline. `loop_polyline`
-    // handles Line + Arc (Circle start≠end); a full-circle rim or degree-4 edge
-    // is rejected there (loud, typed — the later-slice boundary).
-    let outer_poly = loop_polyline(f_idx, &f.outer_loop, edges, chains)?;
+    // The face's boundary loops, one closed curve each, and its seams.
+    let (loops, seam_edges) = face_boundary_loops(f, edges);
     // Task #145 diagnosis probe (read-only, env-gated): per-vertex edge
     // attribution + loop edge kinds, to localize a chain zigzag to a stored
     // edge sequence vs a rebuilt arc chain.
@@ -3247,23 +3317,58 @@ pub(crate) fn tessellate_lateral_holed_cdt(
             f.surface
         );
     }
-    let mut inner_polys: Vec<Vec<u32>> = Vec::with_capacity(f.inner_loops.len());
-    for inner in &f.inner_loops {
-        inner_polys.push(loop_polyline(f_idx, inner, edges, chains)?);
+    // A seam is inside the face: its end points are where the chart cuts the
+    // domain, and the samples between them are points the face holds.
+    let mut seams: Vec<(u32, u32)> = Vec::with_capacity(seam_edges.len());
+    let mut held: Vec<u32> = points.to_vec();
+    for &e in &seam_edges {
+        // A line edge with no samples of its own runs between its two
+        // vertices.
+        let ends = [edges[e as usize].start, edges[e as usize].end];
+        let chain: &[u32] = chains.get(&e).map_or(&ends, |c| c.as_slice());
+        if let (Some(&a), Some(&b)) = (chain.first(), chain.last()) {
+            seams.push((a, b));
+            for &v in &chain[1..chain.len().saturating_sub(1)] {
+                if !held.contains(&v) {
+                    held.push(v);
+                }
+            }
+        }
     }
+    let points = held.as_slice();
+    let mut cycles: Vec<Vec<u32>> = Vec::with_capacity(loops.len());
+    for lp in &loops {
+        cycles.push(loop_polyline(f_idx, lp, edges, chains)?);
+    }
+    // A loop of one closed edge has no direction of its own.
+    let undirected: Vec<bool> = loops
+        .iter()
+        .map(|lp| {
+            lp.len() == 1 && {
+                let ed = &edges[lp[0] as usize];
+                ed.start == ed.end
+            }
+        })
+        .collect();
+    crate::stage4_patch_chart::orient_undirected_loops(
+        &f.surface,
+        out_verts,
+        &mut cycles,
+        &undirected,
+        f.reversed,
+    )
+    .map_err(|e| {
+        YangError::MalformedTopology(format!(
+            "face {f_idx}: the face's loops do not mesh on its parameter domain: {e:?}"
+        ))
+    })?;
     // P0008: planar-neighbor tags of every boundary vertex (the planar face
     // across the B-Rep edge(s) it lies on) — the split pass below runs on
-    // the final triangulation of either path (`planar_neighbor_chords`).
+    // the final triangulation (`planar_neighbor_chords`).
     let planar_tags = {
-        let mut loops_attr: Vec<Vec<(u32, u32)>> = Vec::with_capacity(1 + f.inner_loops.len());
-        loops_attr.push(loop_polyline_attributed(
-            f_idx,
-            &f.outer_loop,
-            edges,
-            chains,
-        )?);
-        for inner in &f.inner_loops {
-            loops_attr.push(loop_polyline_attributed(f_idx, inner, edges, chains)?);
+        let mut loops_attr: Vec<Vec<(u32, u32)>> = Vec::with_capacity(loops.len());
+        for lp in &loops {
+            loops_attr.push(loop_polyline_attributed(f_idx, lp, edges, chains)?);
         }
         vertex_planar_tags(f_idx, &loops_attr, edge_planar)
     };
@@ -3277,14 +3382,23 @@ pub(crate) fn tessellate_lateral_holed_cdt(
             "face {f_idx}: a curved face of a model with no d_ε"
         )));
     };
-    let mut cycles: Vec<Vec<u32>> = Vec::with_capacity(1 + inner_polys.len());
-    cycles.push(outer_poly);
-    cycles.extend(inner_polys);
     let kind = match f.surface {
         Surface::Cone { .. } => "cone",
         _ => "cylinder",
     };
-    let meshed = mesh_face_on_chart(f_idx, f, &cycles, &[], d_eps, out_verts, sources);
+    let meshed = mesh_face_on_chart(
+        f_idx,
+        f,
+        &cycles,
+        crate::stage4_patch_chart::FaceInside {
+            points,
+            seams: &seams,
+            ..Default::default()
+        },
+        d_eps,
+        out_verts,
+        sources,
+    );
     if let Err(e) = &meshed {
         log_face_mesh(f_idx, kind, &format!("REFUSED\t{}", e.tag()));
     }
@@ -3309,7 +3423,7 @@ pub(crate) fn tessellate_lateral_holed_cdt(
         Err(FaceMeshError::Flipped(flipped)) => {
             let mut chord_owner: std::collections::HashMap<(u32, u32), u32> =
                 std::collections::HashMap::new();
-            for lp in std::iter::once(&f.outer_loop).chain(f.inner_loops.iter()) {
+            for lp in &loops {
                 let attr = loop_polyline_attributed(f_idx, lp, edges, chains)?;
                 for k in 0..attr.len() {
                     let ((a, e), (b, _)) = (attr[k], attr[(k + 1) % attr.len()]);
@@ -3712,6 +3826,7 @@ pub(crate) fn tessellate_lateral_face(
             chart_budget.d_eps(),
             axis_point,
             axis_dir,
+            &[],
             out_tris,
         );
     }
@@ -3937,6 +4052,7 @@ pub(crate) fn tessellate_lateral_face(
             chart_budget.d_eps(),
             axis_point,
             axis_dir,
+            &[],
             out_tris,
         );
     }

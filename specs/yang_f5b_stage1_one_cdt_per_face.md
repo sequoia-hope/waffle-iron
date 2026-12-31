@@ -264,27 +264,91 @@ The landed build is 359C / 0W / 10E / 5EE / 0T. Of yang-rs's unit tests
   there, so the seam edge is a chain of mesh edges; a seam's own samples
   are held points.
 
-**What is left, nine cases.**
+**Run 4** is run 3 with kernel-v2's flip rule
+(`specs/kv2_cdt_triangulation_core.md` §6h): 352C / 0W / 12E / 5EE / 5T.
+`R0044`, run 3's WRONG, is CORRECT: its one non-manifold render edge was
+the flip pass minting one ear on both faces of a curved edge. With the
+switch on the mesher makes 49,961 face meshes in 222 cases, for 3,718
+in 66.
+
+**What is left, eight cases, each read.**
 
 | cases | what stops | whose |
 |---|---|---|
-| `R0044` | **WRONG**: one non-manifold render edge, Euler 1 for 0 | unread; nothing is wired with it |
-| `C0056`, `F0059`, `F0060`, `R0003` → TIMEOUT; `P0026` ERROR → TIMEOUT | the 900 s budget. A face refined by k is meshed to d_ε / k², one more four-way split for every doubling: 4× the triangles a rung, where a tube's two rings gave 2× | §7 item 3, and the §4.5.2 ladder (N67) |
-| `C0058` | Stage 3 `AmbiguousCurve` on an intersection edge | unread |
+| `C0058`, `F0059`, `F0060` (the last two as TIMEOUT: the loop climbs on the same stop) | Stage 3 `AmbiguousCurve { candidates: 2, matched: 2 }` on an intersection edge 1e-17 to 1e-15 long. Two equal cylinders whose axes meet; both grids count their columns from the pinned frame, so a ruling of one crosses a ruling of the other within roundoff and the arrangement leaves the two piercings as two vertices. Near the crossing of the two ellipses both are inside the band, and the edge has no direction to choose by (13 such edges on the three cases; none is decided, none wrongly) | F4: Stage 3 types an edge before its points converge (N45, N46 and the direction rule) |
+| `C0056` (TIMEOUT, the same way) | Stage 3 `AmbiguousCurve { candidates: 1, matched: 0 }`: an intersection edge 0.073 from the tangent ruling of two internally tangent cylinders, band 0.049. The ruling is a mesh edge of both (with the chord below); beside it the two meshes are no longer two prisms, and where one is finer than the other they cross. At a tangency the band d_ε / sin α has no bound | F4, the same item; and §4.3.3 |
+| `P0026` ERROR → TIMEOUT | `LocalRefinementRequired` at a minted exact tangency, at every rung | adjudicated row; F4 |
+| `R0003` → TIMEOUT | 77 failures at the natural density (`CurveLeftDomain` ×27, `IllegalIntersection` ×25, `ReversalUnresolved` ×13, `BoundaryDomainFire` ×8, `MissedIntersection` ×4) and not cleared inside the budget; its first rung is 138 s on 71,276 triangles, the landed build's 21 s on 10,916 | the gear cases' §4.5.1 corridor family (F3), and the cost of the four-way split (§7 item 3, N67) |
 | `C0063` | `Stage1SelfContact`, one operand's own mesh | N88, increment 5 |
 | `R0019` | kernel-v2 render: `patch triangle below render resolution` | kernel-v2 render tessellation |
 
-With the switch on the mesher makes 49,541 face meshes in 222 cases, for
-3,718 in 66.
+A face refined by k is meshed to d_ε / k², one more four-way split for
+every doubling: 4× the triangles a rung, where a tube's two rings gave
+2×. On `C0056` the loop reaches 523,394 triangles an operand at its
+fifth rung.
 
-Of the 30 unit tests, some pin the structured arms' triangle counts or
-the splice (they move with the arms), three are the Stage 0 cylinder
-overlay declining a lateral with interior rows (§3's first reader), and
-the rest are unread.
+**The generator's chord (measured, not in the tree).** The §4.3.3 mint
+gives two tangent tubes one ruling by putting a sample on each rim at its
+azimuth: a strip joins them. The mesher does not, and the ruling has to
+be said: the mint records it as chords of the face between the points it
+put on it, the chords ride the planar faces' constraint channel
+(`FaceConstraints`, standing with the operand), and the mesher takes them
+as constraint edges of its one triangulation, clear of grid nodes like a
+boundary chord. Built on a scratch tree; with it `C0056` stops at the
+same place, on the edge beside the ruling. It lands with the mechanism
+that makes it enough.
 
-What the runs cannot show: a cylinder pair that Stage 0 declines without
-stopping builds through Stages 2–4 instead and may still be CORRECT.
-That needs its own census (`STAGE0_NONE reason=ring_count`).
+**The edge with no length (measured, not in the tree).** The Stage-4
+roundoff merge (`collapse_subtauwork_mesh_edges`, N89 item 1) takes any
+mesh edge shorter than `TAU_WORK·(1 + scale)`: such an edge is no edge of
+a curve. With Stage 3 leaving it untyped where it would stop on it,
+`C0058` and `F0059` are CORRECT under the switch and **`F0060` is WRONG**
+(four solids, six non-manifold render edges; the landed build's four
+solids pass). `F0060` is the line pinch (N74): the six edges are the
+last 0.075 of its four pinch lines `x = 0, z = ±0.3`, each under four
+triangles of four faces, and the untyped edges are elsewhere, beside the
+two points where the cylinders touch. So the WRONG reads as the pinch on
+a grid mesh, not the rule. Stage 4 does split the lines: read with
+`YANG_NM_EDGE_PROBE`, the arrangement hands over every edge of both lines
+with the `2 × A cap + 2 × B lateral` signature, the six among them, and
+no edge of either line is over-2 at any checkpoint after the entry split
+(the landed build carries each line as one over-2 edge to the end of the
+stage and passes). The six edges are each the first edge of a line from
+the rim, to the first grid row (0.225 = three quarters of the radius), so
+what joins them again is after Stage 4 and is unread. The band family
+does not wire while it stands.
+
+**Position against direction (measured, not in the tree).** Of the
+189,179 intersection edges of the landed corpus that more than one
+candidate admits and Stage 3 then decides, 188,756 are decided the same by distance
+alone — the candidate whose farther endpoint is nearer than every
+rival's nearer one, read with `geom::ssi_curve_point_distance` for every
+curve kind — and none differently; the other 423 lie beside a crossing of
+two branches (`F0056` – `F0060`, `C0058`) and only the direction rule
+decides them. That rule, read ahead of the direction rule and in place of the two
+line-only position arms (N45 and the parallel-line arm), gives a `results.json` identical to
+theirs, timings apart. It answers nothing the edge with no length does
+not, so it is F4's to take when the bands are re-adjudicated, not this
+increment's.
+
+**Stage 0.** No corpus case reaches the coincident-cylinder overlay's
+two-ring rule under the switch (`YANG_CYL_STAGE0_CENSUS`: two cases
+detect a pair, `C0044` and `C0048`, both same-sense, and the overlay is
+not entered). Its customers are three unit tests.
+
+Of the 30 unit tests that fail under the switch, some pin the structured
+arms' triangle counts or the splice (they move with the arms), three are
+that Stage 0 overlay declining a lateral with interior rows (§3's first
+reader), and the rest are unread.
+
+**What this says about the order.** The structured arms are what the
+Stage-1 mints lean on: a shared ruling, rings that pair. One
+triangulation per face takes that away, and what the arrangement then
+leaves beside a tangency or a branch crossing — vertices a rounding
+apart, an edge with no length, a loop beside a tangent line — is what
+§4.3 optimizes and Fig. 11(b) merges before anything is typed. Stage 3
+types first, against a band. Five of the eight cases wait on that (F4's
+"re-adjudicate on touch" list), not on a reader of §3.
 
 ## 6. Increments
 
@@ -390,6 +454,17 @@ meshes and is measured on the corpus, the sweep and a seed.
    overlay), a constraint channel for the generator ruling, the cap ring
    and the split generators read from chains. Coaxial propagation is
    deleted. Then N106's retirement re-runs from `n106-inc2-land`.
+
+   *Built 2026-12-31, and reached only by the faces with holes the mesher
+   already has:* a face's edge lists read as loops and seams
+   (`face_boundary_loops`), the direction of a loop of one closed edge
+   (`orient_undirected_loops`), the points a face holds carried by its
+   chart and the chart's cut at the face's own seam (`FaceInside`). The
+   corpus is the same row for row with them. §5c's switch, which sends
+   the band family through them, is not in the tree; what it leaves is
+   §5c's table. Five of its eight cases are Stage 3 typing an edge
+   before its points converge, which is F4's: the band family follows
+   that item.
 4. **Sphere and torus** on the chart; trimmed spheres stop being a wall.
 5. **N88 and the self-contact guard** retire into the certificate and the
    §4.5.2 loop.
@@ -425,8 +500,16 @@ not an approval.
    length, is left out (`NODE_CLEARANCE`), and so is a node that lies
    beyond a chord as the surface sees it (§6 item 2).*
 7. B-Rep seam edges as the chart's seam, against N122's chosen seam; an
-   apex or pole on a boundary.
+   apex or pole on a boundary. *Increment 3, UNSIGNED: an edge a face's
+   list passes twice is a seam inside the face, and the chart cuts a band
+   or a cap there when the cut is clear.*
 8. Stage-0 crossings minted on chords as boundary vertices of a
    parameter-domain triangulation (until F6's 2D Boolean on the curves).
 9. Whether the planar fan and the cap's centre vertex stay (N9).
 10. The ceiling of the §4.5.2 loop once the base density doubles.
+11. Which way a face walks a loop of one closed edge, which `BRepFace`
+    does not record. *Increment 3, UNSIGNED: the way its face needs —
+    two loops round the axis bound the band between them; a loop that
+    goes round nothing is a hole beside a loop that does, and the
+    largest is the outer boundary otherwise. A torus band needs the
+    sense on the edge.*

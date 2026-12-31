@@ -224,7 +224,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20; a torus with holes in it is charted as its whole domain, and the fan rebuilds run on it, since 2026-12-05) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam (both periods: along one circle of each family), an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
 | N123 | OPEN (2026-12-05; F6 — found by the F2 review of the patch merge, audit 4.4-21) | `merge_same_plane_patches` joins edge-adjacent patches on one plane across original B-Rep boundary edges and emits them as one face, dropping the boundary curve §4.4.2 keeps (`:586-590`); off, the corpus holds and 13 rotation-sweep lines are lost (`R0015`, `R0079`, `R0021`, `R0023`, `C0043`), one of them quietly |
 | N124 | OPEN (2026-12-22; F3 L2b — found reading R0081 moved rigidly; the freeze was the audit's unledgered "pre-scan `exact_junctions`" line) | Before Stage 4 builds its curve maps, a vertex on three or more distinct surfaces and within the roundoff band of every one is frozen: it enters no curve map, no junction map and no audit. The paper optimizes point pairs of two surfaces and collects those that "cannot converge to a distance of 0" (`:641-642`); it has no such pre-check. Until 2026-12-22 the check read a cone's radial residual, which is the distance times sec α, against the distance band, and refused vertices 5e-15 … 1.2e-12 from near-flat cones (888 readings in seven sweep cases); it reads the distance now, and R0081 under motion 1 converts |
-| N125 | OPEN — UNSIGNED readings (2026-12-31; F5b item 3, `specs/yang_f5b_stage1_one_cdt_per_face.md` §7) | Where §4.1.1–§4.1.2 are silent, the Stage-1 face mesher took a reading without the owner's: the base partition is spans of a quarter turn from the pinned frame's u = 0; the "rectangular u-v domain" of a trimmed cylinder or cone face is the bounding rectangle of its loops; both directions are split together, one level per face; every node goes into one triangulation with the boundary, and a triangle of nodes from more than one cell carries its own d(T); a node within a quarter of a cell of a chord, or beyond a chord as the surface sees it, is left out |
+| N125 | OPEN — UNSIGNED readings (2026-12-31; F5b item 3, `specs/yang_f5b_stage1_one_cdt_per_face.md` §7) | Where §4.1.1–§4.1.2 are silent, the Stage-1 face mesher took a reading without the owner's: the base partition is spans of a quarter turn from the pinned frame's u = 0; the "rectangular u-v domain" of a trimmed cylinder or cone face is the bounding rectangle of its loops; both directions are split together, one level per face; every node goes into one triangulation with the boundary, and a triangle of nodes from more than one cell carries its own d(T); a node within a quarter of a cell of a chord, or beyond a chord as the surface sees it, is left out; a loop of one closed edge takes the direction its face needs, and an edge a face's list passes twice is a seam inside it |
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
 
@@ -11201,15 +11201,39 @@ not given:
    area read on the mesh (15,141 nodes on 649 of the 3,718 face meshes,
    all on cones, whose rim chords sag along the surface as well as into
    it).
+7. *A loop of one closed edge takes the direction its face needs*
+   (`stage4_patch_chart::orient_undirected_loops`). `BRepFace` lists a
+   closed circle by its edge alone, and the same edge bounds the face on
+   its other side. Two loops round the axis, on a domain open across them,
+   are the band between them however they are drawn; with a loop round
+   the domain present a loop that goes round nothing is a hole; with none,
+   the largest is the outer boundary. A torus band is not decided this
+   way.
+8. *An edge a face's list passes twice is a seam*
+   (`stage1_tessellate::face_boundary_loops`) — as are two line edges
+   between the same two vertices. It is inside the face and no part of
+   its boundary; the chart cuts a band along it, and its samples are
+   points the face holds.
 
 **How it departs from the paper.** Items 1–3 choose a patch structure the
 paper's input brings with it. Items 4–6 decide which grid points survive
 the boundary's reconstruction, which the paper leaves to CGAL and to
-[Diazzi et al. 2023].
+[Diazzi et al. 2023]. Items 7–8 read a B-Rep the paper does not have: its
+faces are trimmed patches whose loops are oriented curves in the patch's
+own rectangle, and a closed surface's seam is that rectangle's edge.
+
+**Built, not reached by a build.** A point the face holds before it is
+meshed (`FaceInside::points`) is carried by the chart — on its cut, or
+inside as input of the triangulation — and one within `TAU_MODEL·(1 +
+scale)` of another vertex of the face is refused. No face is given one:
+the junction mint is still spliced into a tube's finished triangles, and
+only faces with holes reach the mesher, whose loops come one to a list.
+The band family is increment 3 (spec §5c).
 
 **Remediation.** The owner's reading of each
 (`specs/yang_f5b_stage1_one_cdt_per_face.md` §7). Items 1–2 go when a face
-carries its own patch and seam (D14). **State: OPEN, UNSIGNED** (2026-12-31).
+carries its own patch and seam (D14), and item 7 when an edge carries its
+sense in each face's loop. **State: OPEN, UNSIGNED** (2026-12-31).
 
 Measured with the mesher wired (one build, 2026-12-31): corpus 359C / 0W /
 10E / 5EE with no case changing category; rotation sweep 1,383 OK for

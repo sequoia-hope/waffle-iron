@@ -635,6 +635,21 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       sampled-curve rows (gate 1.4), which differ by the chord error of
       such edges.*
 - [ ] T6 detection floor from the paper's d_ε (N89 item 2).
+- [ ] **An intersection edge is typed after its points converge**
+      (§4.3.2 `:497-520`, §4.3.3, Fig. 11(b); N11, N39, N45, N46 and the
+      direction rule). Stage 3 picks each edge's curve from the
+      arrangement's positions, inside a band of d_ε / sin α that has no
+      bound at a tangency, and by the edge's direction where two
+      branches are both inside it. The paper optimizes each point to the
+      intersection nearest it and merges what lands together; nothing is
+      typed against a band. Customers, measured with the band family on
+      the §4.1 grid (`specs/yang_f5b_stage1_one_cdt_per_face.md` §5c):
+      `C0058`, `F0059`, `F0060` (an edge 1e-15 long where two grids'
+      rulings cross within roundoff: no direction, both branches in the
+      band) and `C0056` (an edge 0.073 beside a tangent ruling, band
+      0.049). No case of the landed corpus stops there: the structured
+      Stage-1 arms keep rulings shared and rings paired, which is what
+      F5b's increment 3 removes.
 - **Re-adjudicate on touch:** N11, N38, N39, N45, N46 (Stage-3 membership
   bands), N29 (exact conic parameters versus the tangent-angle proxy).
 
@@ -672,8 +687,15 @@ must absorb first.
       (`stage1_tessellate::face_mesh`); the seeded refinement, its halving
       ladder, the universal cover, the ribbon and the cone development
       are deleted, N61 is closed, and the readings the paper leaves open
-      are N125, UNSIGNED. Corpus held with no mover. Next: increment 3 —
-      the band family, whose readers (spec §3) move first.)*
+      are N125, UNSIGNED. Corpus held with no mover. Increment 3, the
+      band family: a face's edge lists read as loops and seams, the
+      direction of a loop of one closed edge, held points and the seam
+      cut are built, reached only by the faces the mesher already has;
+      the corpus is the same. A scratch switch sending the whole band
+      family through them gives 352C / 0W / 12E / 5EE / 5T (spec §5c):
+      of its eight movers five are Stage 3 typing an intersection edge
+      before its points converge — F4's item below — so the band family
+      follows that item, not a reader of spec §3.)*
 - [ ] **The d(T) refusal becomes the paper's per-triangle bound (N106):**
       accept the patch CDT, carry d(T) as each boundary triangle's d_ε(T)
       (§4.1.2 `:357-378`) into the consumers that read d_ε, retire I2d / I2e.
@@ -877,3 +899,4 @@ the first known item.
 | 2026-12-30 | **F3, N90: region by region** (ledger N90, fourth amendment of the day; `specs/yang_451_optimize_across_boundaries.md` §21; matrix `4.5.1-01` PARTIAL → FAITHFUL, `4.5-07` and `4.5.1-02` reworded). "For each erroneous region" the first strategy is tried, and the second is for the regions it cannot answer (`:659-667`): `s451_plan_repairs` returns the declined regions' failures beside the others' plans, each Fig. 12 seat is tried on its own copy, and only the declined failures are recorded for §4.5.2. **Scoreboard: debt 75, not-faithful rows 153 (154 → 153; N90 stays OPEN on its two unsigned readings).** Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical; rotation sweep's 1,865 lines identical. Six corpus relocations have a declined region; two (P0015) have regions planned beside it, and its natural build records 4 failures for 8. |
 | 2026-12-30 | **F5b item 1: d_ε from the model's bounding box** (N85 RESOLVED, N38 with it; matrix `4.1-18` DEVIATES → FAITHFUL; `specs/yang_41_deps_from_bbox.md` §6). One operand-level `d_ε = 10⁻² · d` of the B-Rep model's AABB (`:391-395`) sizes every Stage-1 chain, chart, grid and patch, and every Stage 3 / 4 / 6 readback is that value; no per-kind scale is read. **Scoreboard: debt 73 (75 → 73), not-faithful rows 152 (153 → 152).** Corpus **359C / 0W / 10E / 5EE / 0T**: `F0064` → ERROR (`RefinementExhausted`, `MissedIntersection` ×3 at ×64 — its last site closes two thirds of a rung past the ceiling on a bound 2.56 × coarser), a named dip against F3's §4.5.2 loop. Rotation sweep 1,384 OK for 1,389: three builds lost loudly (`F0067` m1 on the coplanar wall, N25 / F6; `P0045` m3 on an operand's own chart face, F5b item 3; `R0059` m3 on kernel-v2 `VertexOffSurface`, N82 / N86, F6), one gained (`R0059` m0). Seed 6: 185C / 12E / 3T for 189C / 9E / 2T, no WRONG — a torus face with no bound of its own (F5b item 3), a relocation stop the loop takes no rung after (F3 L2b), a cone patch kernel-v2's render tessellation refuses (gate 3), and one build at the 600 s budget's edge that completes alone in 529 s. In the same commit, unwired: a face charted from its loops alone (`stage4_patch_chart::face_chart`, the §4.4.1 chart split into what it reads from triangles and what it reads from loops; spec `yang_f5b_stage1_one_cdt_per_face.md` §5b). On the corpus (21,720 curved-face rows, `YANG_S1_FACE_LOOP_CENSUS`) the loops' chart is the triangles' chart on all 21,641 disc, azimuth-band and cap rows, every hole on the period copy its outer loop encloses; torus tube bands (70) and loop-less spheres and tori (9) are refused by name. Nothing meshes a face from it yet. |
 | 2026-12-31 | **F5b item 3, increment 2: a cylinder or cone chart face is the §4.1.1 grid and one constrained triangulation** (`stage1_tessellate::face_mesh::mesh_face_on_chart`; N61 RESOLVED, N125 opened for the six readings §4.1.1–§4.1.2 leave to us, UNSIGNED; matrix `4.1-10`, `4.1-16` DEVIATES → PARTIAL; spec `yang_f5b_stage1_one_cdt_per_face.md` §6 item 2). The face is charted from its loops, the rectangle it covers is split four ways to Theorem A.2's bound at the face's d_ε, and the nodes inside go into one triangulation with the boundary. Deleted: the seed step and its halving ladder, `Stage1ChartChordBound`, the universal cover, the ribbon, the cone development (1,150 lines). A grid node beyond a chord as the surface sees it is left out as trimmed area; a triangle that faces against the surface between loop vertices re-samples its rim. **Scoreboard: debt 74 (73 → 74, N125), not-faithful rows 152 (PARTIAL 106 → 108, DEVIATES 35 → 33).** Corpus **359C / 0W / 10E / 5EE / 0T**, no case changes category; 3,718 face meshes in 66 cases. Rotation sweep 1,383 OK / 99 ERR / 10 DIFF for 1,384 / 98 / 10; seed 6 190C / 7E / 3T for 185C / 12E / 3T, 0 WRONG — six candidates gained, three of them on the deleted chart's own walls. Found by seed 6 and fixed in the same commit, kernel-v2, no Yang mechanism: a render triangle above its face's f32 floor and below its body's was a silent wrong mesh (candidate 176 on the new sampling; `P0007` motion 3 on the old one too); `body_subresolution_gate` refuses it typed at the face (`specs/kv2_patch_render_degeneracy_gate.md` §6c). Both are loud losses named against kernel-v2's render tessellation. |
+| 2026-12-31 | **F5b item 3, increment 3, first pieces: loops, seams and held points** (`stage1_tessellate::face_boundary_loops`, `stage4_patch_chart::orient_undirected_loops`, `FaceInside`; N125 items 7 and 8 added, UNSIGNED; matrix `4.1-22` reworded; spec `yang_f5b_stage1_one_cdt_per_face.md` §6 item 3, §5c). A face's edge lists are read as its loops and the seams it is cut at, a loop of one closed edge takes the direction its face needs, a point the face holds is a vertex of its one triangulation, and a band is cut at the seam its face has. Only the faces the mesher already takes reach them: the band family is not wired. **Scoreboard unchanged: debt 74, not-faithful rows 152.** Corpus **359C / 0W / 10E / 5EE / 0T**, `results.json` identical but one digit of `R0098` (kernel-v2's flip rule, `a4e69fa9`: the render flip pass never mints a triangle under the f32 height floor at the body's scale); rotation sweep 1,383 OK / 99 ERR / 10 DIFF with four lines differing by mesh hash alone; seed 6 190C / 7E / 3T, every candidate the same. **Measured, scratch switch, the band family on the grid: 352C / 0W / 12E / 5EE / 5T.** `R0044`'s WRONG of the earlier trial is the flip rule's and is gone; of the eight movers five (`C0056`, `C0058`, `F0059`, `F0060`, `P0026`) stop in Stage 3, which types an edge from the arrangement's positions against a band — F4's new item — and three are named elsewhere (`C0063` N88, `R0019` the render refusal, `R0003` 77 failures at 6.5 times the triangles). `F0060` under the switch is WRONG once Stage 3 lets it through (the line pinch's first edge from each rim), so nothing wires until it is read. |

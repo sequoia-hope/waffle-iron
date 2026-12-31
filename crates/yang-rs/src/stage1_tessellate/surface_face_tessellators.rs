@@ -242,6 +242,7 @@ pub(crate) fn tessellate_cone_face(
             face_d_eps,
             apex,
             axis_dir,
+            &[],
             out_tris,
         );
     }
@@ -400,6 +401,7 @@ pub(crate) fn tessellate_cone_face(
             face_d_eps,
             apex,
             axis_dir,
+            &[],
             out_tris,
         );
     }

@@ -232,7 +232,10 @@ pub(crate) fn maybe_log_stage1_face_loop_census(
                     &tess.verts,
                     trim,
                     f.reversed,
-                    &apex,
+                    crate::stage4_patch_chart::FaceInside {
+                        apex: &apex,
+                        ..Default::default()
+                    },
                     budget,
                 ) {
                     Ok(l) => {

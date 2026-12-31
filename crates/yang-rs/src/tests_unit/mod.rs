@@ -11,6 +11,7 @@ mod adversary;
 mod attribution;
 mod boolean_functional;
 mod construction_stage1;
+mod face_boundary_loops;
 mod i13_junction_overrun;
 mod i5_seam_density;
 mod i6_subres_pleat;

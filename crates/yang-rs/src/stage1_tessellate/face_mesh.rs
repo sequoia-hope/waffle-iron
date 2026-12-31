@@ -12,7 +12,7 @@
 
 use super::*;
 use crate::param_surface::{uniform_subdivision_level, AnalyticInverse, ParamRect, ParamSurface};
-use crate::stage4_patch_chart::{face_chart, ChartVert, DomainClass, DomainRefusal};
+use crate::stage4_patch_chart::{face_chart, ChartVert, DomainClass, DomainRefusal, FaceInside};
 use crate::stage4_project::point_in_polygon;
 use cad_primitives::Point2;
 
@@ -83,6 +83,13 @@ pub(crate) enum FaceMeshError {
     /// A triangle collapsed onto fewer than three vertices away from a
     /// degenerate point, or a new vertex is in no triangle.
     Topology,
+    /// A point the face must hold as a vertex is not inside its boundary on
+    /// the chart.
+    Point(u32),
+    /// A point the face must hold is within the weld band
+    /// `TAU_MODEL·(1 + scale)` of another vertex the face has: §4.3 would
+    /// merge the two downstream.
+    PointBand(u32, u32),
 }
 
 impl FaceMeshError {
@@ -176,11 +183,12 @@ pub(crate) fn mesh_face_on_chart(
     f_idx: usize,
     f: &BRepFace,
     cycles: &[Vec<u32>],
-    apex: &[u32],
+    inside: FaceInside<'_>,
     d_eps: f64,
     out_verts: &mut Vec<Point3>,
     sources: &mut Vec<TessellationSource>,
 ) -> Result<(Vec<[u32; 3]>, FaceMesh), FaceMeshError> {
+    let points = inside.points;
     let surface = f.surface;
     // A vertex pair at one point is read after the crossings: a crossing is
     // the boundary's sampling, which a denser sampling may clear, and a
@@ -199,8 +207,27 @@ pub(crate) fn mesh_face_on_chart(
             return Err(FaceMeshError::OffSurface(v));
         }
     }
+    for (k, &v) in points.iter().enumerate() {
+        let p = out_verts
+            .get(v as usize)
+            .ok_or(FaceMeshError::Topology)?
+            .as_array();
+        let scale = p.iter().fold(0.0f64, |m, c| m.max(c.abs()));
+        let band = cad_primitives::TAU_MODEL * (1.0 + scale);
+        let others = cycles.iter().flatten().chain(points[..k].iter());
+        for &w in others {
+            let q = out_verts
+                .get(w as usize)
+                .ok_or(FaceMeshError::Topology)?
+                .as_array();
+            let d2: f64 = (0..3).map(|i| (p[i] - q[i]) * (p[i] - q[i])).sum();
+            if w != v && d2 <= band * band {
+                return Err(FaceMeshError::PointBand(v, w));
+            }
+        }
+    }
     let pinch = loops_pinch(&surface, out_verts, cycles)?;
-    let chart = match face_chart(&surface, out_verts, cycles, f.reversed, apex, d_eps) {
+    let chart = match face_chart(&surface, out_verts, cycles, f.reversed, inside, d_eps) {
         Ok(c) => c,
         Err(e) => return Err(pinch.unwrap_or(FaceMeshError::Chart(e))),
     };
@@ -278,6 +305,10 @@ pub(crate) fn mesh_face_on_chart(
         best
     };
     let rings = || std::iter::once(&chart.polygon.boundary).chain(chart.polygon.holes.iter());
+    // The points the face already holds inside it — §4.1.2's re-sampling
+    // does not make them, an earlier stage did — are vertices of its mesh
+    // where they stand: on the chart's cut, or inside the polygon.
+    let held: Vec<Point2> = chart.interior.iter().map(|&i| pv[i as usize]).collect();
     // The grid's nodes inside the face, each with its (i, j).
     let mut nodes: Vec<(Point2, [usize; 2])> = Vec::new();
     let mut near = 0usize;
@@ -293,7 +324,12 @@ pub(crate) fn mesh_face_on_chart(
             {
                 continue;
             }
-            if rings().any(|r| dist2(p, r) < clear2) {
+            if rings().any(|r| dist2(p, r) < clear2)
+                || held.iter().any(|q| {
+                    let (dx, dy) = (mu * (q.x() - p.x()), mv * (q.y() - p.y()));
+                    dx * dx + dy * dy < clear2
+                })
+            {
                 near += 1;
                 continue;
             }
@@ -399,6 +435,9 @@ pub(crate) fn mesh_face_on_chart(
         // Every vertex of every loop is a vertex of the face's mesh.
         if cycles.iter().flatten().any(|v| !used.contains(v)) {
             return Err(FaceMeshError::Topology);
+        }
+        if let Some(&v) = points.iter().find(|v| !used.contains(v)) {
+            return Err(FaceMeshError::Point(v));
         }
         // The chart's counter-clockwise against the surface's normal, read over
         // the whole face; a reversed face looks the other way.
@@ -636,7 +675,7 @@ mod tests {
                     7,
                     &face(s, reversed),
                     &cycles,
-                    &[],
+                    FaceInside::default(),
                     d_eps,
                     &mut verts,
                     &mut sources,
@@ -704,7 +743,7 @@ mod tests {
                 0,
                 &face(s, false),
                 &cycles,
-                &[],
+                FaceInside::default(),
                 d_eps,
                 &mut verts,
                 &mut Vec::new(),
@@ -734,7 +773,7 @@ mod tests {
             0,
             &face(s, false),
             &cycles,
-            &[],
+            FaceInside::default(),
             1e-2,
             &mut verts,
             &mut sources,
@@ -763,7 +802,15 @@ mod tests {
         let n = verts.len();
         let mut sources = Vec::new();
         let mut run = |verts: &mut Vec<Point3>| {
-            mesh_face_on_chart(0, &face(s, false), &cycles, &[], d_eps, verts, &mut sources)
+            mesh_face_on_chart(
+                0,
+                &face(s, false),
+                &cycles,
+                FaceInside::default(),
+                d_eps,
+                verts,
+                &mut sources,
+            )
         };
         let got = run(&mut verts);
         assert!(matches!(got, Err(FaceMeshError::OffSurface(5))), "{got:?}");
@@ -816,7 +863,7 @@ mod tests {
                 0,
                 &face(s, false),
                 &cycles,
-                &[],
+                FaceInside::default(),
                 d_eps,
                 &mut verts,
                 &mut sources,
@@ -870,5 +917,133 @@ mod tests {
         let (fine, _, _) = band(96, 96);
         let (_, m) = fine.expect("the finely sampled band meshes");
         assert_eq!(m.beyond, 0);
+    }
+    /// A tube: two rims round the axis, the face between them.
+    fn tube(verts: &mut Vec<Point3>, n: usize) -> Vec<Vec<u32>> {
+        let s = cylinder();
+        let lo: Vec<(f64, f64)> = (0..n)
+            .map(|k| (std::f64::consts::TAU * k as f64 / n as f64, 0.0))
+            .collect();
+        let mut hi: Vec<(f64, f64)> = lo.iter().map(|&(u, _)| (u, 1.0)).collect();
+        hi.reverse();
+        vec![ring(&s, verts, &lo), ring(&s, verts, &hi)]
+    }
+
+    /// A point the face holds before it is meshed is a vertex of its mesh
+    /// where it stands — inside the band, or on the ruling the chart cuts
+    /// the band along — and the mesh is still bounded by the two rims alone.
+    #[test]
+    fn a_point_the_face_holds_is_a_vertex_of_its_mesh() {
+        let s = cylinder();
+        for (u, v) in [
+            (2.0, 0.37),
+            (0.0, 0.5),
+            (std::f64::consts::TAU / 16.0, 0.25),
+        ] {
+            let mut verts = Vec::new();
+            let cycles = tube(&mut verts, 16);
+            let held = ring(&s, &mut verts, &[(u, v)]);
+            let n_given = verts.len();
+            let mut sources = Vec::new();
+            let (tris, m) = mesh_face_on_chart(
+                0,
+                &face(s, false),
+                &cycles,
+                FaceInside {
+                    points: &held,
+                    ..Default::default()
+                },
+                1.0e-2,
+                &mut verts,
+                &mut sources,
+            )
+            .unwrap_or_else(|e| panic!("({u}, {v}): {}", e.tag()));
+            assert_eq!(m.class, DomainClass::UBand);
+            assert!(tris.iter().flatten().any(|&g| g == held[0]), "({u}, {v})");
+            assert_eq!(verts.len(), n_given + sources.len());
+            let mut want: BTreeMap<(u32, u32), i32> = BTreeMap::new();
+            for c in &cycles {
+                for k in 0..c.len() {
+                    want.insert((c[k], c[(k + 1) % c.len()]), 1);
+                }
+            }
+            assert_eq!(directed_boundary(&tris), want, "({u}, {v})");
+        }
+    }
+
+    /// The chart cuts a band along the seam its face already has, so the
+    /// seam is an edge of the mesh, and a sample on the seam is a vertex of
+    /// it there.
+    #[test]
+    fn a_band_is_cut_at_the_seam_its_face_has() {
+        let s = cylinder();
+        let n = 16usize;
+        for k in [0usize, 5, 11] {
+            let mut verts = Vec::new();
+            let cycles = tube(&mut verts, n);
+            // Rim vertex `k` and the one above it.
+            let (a, b) = (cycles[0][k], cycles[1][n - 1 - k]);
+            let u = std::f64::consts::TAU * k as f64 / n as f64;
+            let mid = ring(&s, &mut verts, &[(u, 0.5)]);
+            let mut sources = Vec::new();
+            let (tris, _) = mesh_face_on_chart(
+                0,
+                &face(s, false),
+                &cycles,
+                FaceInside {
+                    points: &mid,
+                    seams: &[(a, b)],
+                    ..Default::default()
+                },
+                1.0e-2,
+                &mut verts,
+                &mut sources,
+            )
+            .unwrap_or_else(|e| panic!("seam {k}: {}", e.tag()));
+            let has = |x: u32, y: u32| {
+                tris.iter()
+                    .any(|t| (0..3).any(|i| (t[i], t[(i + 1) % 3]) == (x, y)))
+            };
+            for (x, y) in [(a, mid[0]), (mid[0], b)] {
+                assert!(has(x, y) && has(y, x), "seam {k}: {x}–{y} is a mesh edge");
+            }
+        }
+    }
+
+    /// A held point outside the face, and one within the weld band of a
+    /// vertex the face already has, are refused; nothing is appended.
+    #[test]
+    fn a_held_point_the_face_cannot_take_is_refused() {
+        let s = cylinder();
+        let mut verts = Vec::new();
+        let cycles = tube(&mut verts, 16);
+        let outside = ring(&s, &mut verts, &[(1.0, 1.5)]);
+        let near = ring(&s, &mut verts, &[(1.0, 0.5), (1.0, 0.5 + 1.0e-9)]);
+        let n_given = verts.len();
+        let mut sources = Vec::new();
+        let mut run = |held: &[u32], verts: &mut Vec<Point3>| {
+            mesh_face_on_chart(
+                0,
+                &face(s, false),
+                &cycles,
+                FaceInside {
+                    points: held,
+                    ..Default::default()
+                },
+                1.0e-2,
+                verts,
+                &mut sources,
+            )
+            .map(|_| ())
+        };
+        assert!(matches!(
+            run(&outside, &mut verts),
+            Err(FaceMeshError::Point(v)) if v == outside[0]
+        ));
+        assert!(matches!(
+            run(&near, &mut verts),
+            Err(FaceMeshError::PointBand(v, w)) if (v, w) == (near[1], near[0])
+        ));
+        assert_eq!(verts.len(), n_given);
     }
 }
