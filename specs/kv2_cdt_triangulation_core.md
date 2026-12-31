@@ -288,7 +288,7 @@ endpoints weld), cherchi-rs
 
 | # | Configuration | Behavior |
 |---|---|---|
-| M1c | A candidate M1 flip whose replacement pair contains a triangle the loud emit gates refuse (`f32_render_degenerate`, or the render SUB-RESOLUTION rule `render_subresolution_triangle`: area < 1e-12 AND height < 4 f32 ulps of the face's coordinate scale — the corpus oracle's own degenerate rule, the P10 net of 2026-09-18) | REFUSED. Acceptance is the lexicographic severity pair `(gate-refused count, below-grid count)` over the two triangles, which must strictly decrease; each accepted flip lowers the global pair, so the fixpoint still terminates |
+| M1c | A candidate M1 flip whose replacement pair contains a refused triangle: `f32_render_degenerate`, or lower than 4 f32 ulps of the face's coordinate scale (§6h: the emit gates' SUB-RESOLUTION rule without its area clause) | REFUSED. Acceptance is the lexicographic severity pair `(refused count, below-grid count)` over the two triangles, which must strictly decrease; each accepted flip lowers the global pair, so the fixpoint still terminates |
 
 **Measured mechanism (R0085 op 3, cone face 1761, chart dumped with
 `KV2_SUBRES_DUMP` and replayed through `cdt_polygon_with_holes_floodfill`
@@ -481,6 +481,45 @@ starts at the generator's TOP there — the configuration is the loop
 rotation yang's assembly happens to emit), so the app-level pin is the
 `assay_kv2` smoke row. The un-minimized index-90 lineage no longer
 raises the auto-union STOP.
+
+## 6h. M1c reads "refused" at the render channel's scale (2026-12-31, R0044 under F5b)
+
+The emit gates' sub-resolution rule is the corpus oracle's: area < 1e-12
+AND height < 4 f32 ulps of the coordinates. The area is absolute. On a
+body thousands of units across no triangle is under it, so M1c, which
+borrowed the rule, never refused a flip there.
+
+**Measured (R0044, scale 4e3, with its cone bands meshed on the §4.1
+grid — `specs/yang_f5b_stage1_one_cdt_per_face.md` §5c).** The second
+operation's union leaves a plane∩cone hyperbola as 16 arcs where the
+landed Stage 1 leaves 2 (a finer cone mesh, more curve samples). Its last
+arc, 0.31 long, is sampled 0.063 apart; the body's weld grid is 0.082, so
+a fan triangle over one sample step is below the grid. The emitted mesh
+held the ear over three consecutive samples — 6.6e-7 high, area 4.1e-8,
+where four f32 ulps of the coordinates are about 3e-3 — on both faces of
+the edge: the chord under the ear is used by four triangles.
+`watertight_mesh`: one non-manifold edge, Euler 1 for 0, a silent WRONG.
+No gate reads it: the area is above 1e-12, and the fold tripwire skips a
+normal that short.
+
+The flip pass now counts as refused any triangle lower than the height
+floor, whatever its area. R0044 on that build is CORRECT with no ear.
+
+**On the landed Stage 1 the rule moves no corpus case** (359C / 0W / 10E
+/ 5EE, one digit of R0098's mesh volume). Render triangles lower than
+their body's floor, counted over every tessellated body of the corpus:
+
+| | triangles | cases | of them facing against their surface |
+|---|---|---|---|
+| area clause in M1c | 920 | `F0067` 2, `P0005` 56, `R0003` 75, `R0053` 7, `R0085` 775, `R0098` 5 | 7 (`R0003` 5, `R0085` 2) |
+| height alone | 806 | `P0005` 49, `R0003` 40, `R0085` 717 | 0 |
+
+What the 806 are is not read here. The emit gates keep the oracle's
+rule: read by height alone they would refuse those three CORRECT cases.
+
+Pin: `cdt_core_m1c_tests::m1c_flip_never_mints_an_ear_below_the_height_floor_at_any_scale`
+— §6e's strip at a scale of thousands with bulges of two f32 ulps, RED
+with the area clause (two ears minted), GREEN without.
 
 ## 7. Research basis
 

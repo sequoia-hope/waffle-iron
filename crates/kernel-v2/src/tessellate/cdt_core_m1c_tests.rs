@@ -194,3 +194,47 @@ fn m1c_keeps_the_concyclic_tie_flip() {
         "the concyclic tie must still flip to the fat diagonal"
     );
 }
+
+/// The strip of [`r0085_strip`] at a body's scale of thousands, its bulges
+/// two f32 ulps out: an ear over three run vertices is 1.8 × 1e-3 — a
+/// thousandth of a square unit, never under the oracle's absolute area —
+/// and 1e-3 high where the render channel resolves 3.6e-3.
+#[rustfmt::skip]
+fn strip_at_scale() -> Vec<Point3> {
+    let x0 = 7600.0;
+    let seg = 1.76;
+    let bulge = 1.0e-3;
+    let run: Vec<Point3> = (0..6)
+        .map(|k| {
+            let x = if k % 2 == 1 { x0 - bulge } else { x0 };
+            Point3::new(x, seg * k as f64, 0.0)
+        })
+        .collect();
+    let a = Point3::new(x0 + 8.0, 276.0, 0.0);
+    let b = Point3::new(x0 + 8.0, -276.0, 0.0);
+    let mut ring = vec![run[0], b, a];
+    ring.extend(run[1..].iter().rev().copied());
+    ring
+}
+
+/// The flip pass reads "refused" at the render channel's own scale: a flip
+/// never mints a triangle lower than four f32 ulps of the coordinates,
+/// whatever its area. With the oracle's absolute area in the rule the pass
+/// was idle on a body thousands of units across, and minted the ear over
+/// three consecutive samples of a curved edge on BOTH of the edge's faces:
+/// one chord, four triangles (R0044 with its cone bands on the §4.1 grid).
+#[test]
+fn m1c_flip_never_mints_an_ear_below_the_height_floor_at_any_scale() {
+    let pts = strip_at_scale();
+    let (arena, fid) = build_planar_loop(&pts);
+    let mut mesh = RenderMesh::default();
+    tessellate_planar_face(&arena, fid, 32, &mut mesh).expect("the strip tessellates");
+    assert_eq!(mesh.indices.len() / 3, pts.len() - 2, "n − 2 triangles");
+    let on_run = |i: u32| i == 0 || i >= 3;
+    let ears: Vec<&[u32]> = mesh
+        .indices
+        .chunks(3)
+        .filter(|t| on_run(t[0]) && on_run(t[1]) && on_run(t[2]))
+        .collect();
+    assert!(ears.is_empty(), "an ear over the run was minted: {ears:?}");
+}

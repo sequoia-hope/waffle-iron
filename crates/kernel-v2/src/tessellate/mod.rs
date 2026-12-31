@@ -781,6 +781,13 @@ fn render_subresolution_triangle(
     pc: [f64; 3],
     height_floor: f64,
 ) -> bool {
+    let (area, height) = render_area_and_height(pa, pb, pc);
+    area < 1e-12 && height < height_floor
+}
+
+/// A triangle's area and its height over its longest side, in f32 arithmetic
+/// on the f32-rounded positions: the render channel's own view of it.
+fn render_area_and_height(pa: [f64; 3], pb: [f64; 3], pc: [f64; 3]) -> (f64, f64) {
     let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
     let (fa, fb, fc) = (f(pa), f(pb), f(pc));
     let (ax, ay, az) = (fb[0] - fa[0], fb[1] - fa[1], fb[2] - fa[2]);
@@ -797,7 +804,7 @@ fn render_subresolution_triangle(
     } else {
         0.0
     };
-    (area as f64) < 1e-12 && (height as f64) < height_floor
+    (area as f64, height as f64)
 }
 
 /// The render sub-resolution height floor for a set of positions: four f32
@@ -878,7 +885,7 @@ fn other_tri_on_edge(tris: &[[u32; 3]], ti: usize, p: u32, q: u32) -> Option<usi
 /// form a STRICTLY convex quad (exact orient2d, all four turns strict — this
 /// also guarantees both replacements are strictly CCW, so winding is preserved,
 /// I4) AND the flip STRICTLY reduces the severity pair
-/// `(gate-refused count, grid-degenerate count)` among the two (M1c, below —
+/// `(refused count, grid-degenerate count)` among the two (M1c, below —
 /// the grid count alone once traded two legal flat fan triangles for a
 /// render-sub-resolution ear). Each accepted flip strictly lowers that global
 /// pair in lexicographic order, so the fixpoint terminates in finitely many
@@ -920,11 +927,19 @@ fn grid_degeneracy_flip_pass(
     // vertices (height 1.3e-8, area 1.5e-13 — render SUB-RESOLUTION, the
     // oracle's own degenerate rule) plus one above-grid triangle reads as a
     // 2 → 1 "improvement". The acceptance is therefore lexicographic:
-    // (gate-refused triangles, below-grid triangles) must strictly decrease.
+    // (refused triangles, below-grid triangles) must strictly decrease.
+    //
+    // "Refused" is read at the render channel's own scale: lower than four
+    // f32 ulps of the coordinates, whatever the area (§6h). The emit gates'
+    // rule also asks for an area under 1e-12, which no triangle of a body
+    // thousands of units across has; with it here the pass minted the ear
+    // over three consecutive samples of a curved edge on BOTH of the edge's
+    // faces — one chord under four triangles (R0044 with its cone bands on
+    // the §4.1 grid: samples 0.063 apart, the body's weld grid 0.082).
     let height_floor = render_height_floor(p3.iter());
     let refused = |t: &[u32; 3]| -> bool {
         let (pa, pb, pc) = (p3[t[0] as usize], p3[t[1] as usize], p3[t[2] as usize]);
-        f32_render_degenerate(pa, pb, pc) || render_subresolution_triangle(pa, pb, pc, height_floor)
+        f32_render_degenerate(pa, pb, pc) || render_area_and_height(pa, pb, pc).1 < height_floor
     };
     let severity = |x: &[u32; 3], y: &[u32; 3]| -> (usize, usize) {
         (
