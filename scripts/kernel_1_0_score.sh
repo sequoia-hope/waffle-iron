@@ -162,6 +162,14 @@ refined = t.get("agree_refined", 0)
 print(f"   OCCT parity (assay_occt_parity, commit {r['commit']}, OCCT {r['occt_version']}, "
       f"band {r['band']:g} relative): {t['agree']} of {steps} boolean steps AGREE, "
       f"{refined} more with their sampled curves refined (AGREE_REFINED)")
+reruns = r.get("reruns") or []
+if reruns:
+    # Cases replayed since the run on a later kernel (`rerun_cases`): their
+    # rows are that kernel's, every other row is the run's commit's.
+    at = ", ".join(sorted({x["commit"] for x in reruns}))
+    print(f"   {len(reruns)} case(s) replayed since on the kernel of {at}: "
+          + "; ".join(f"{x['case']} {x['category']}, {len(x['rows_in_run'])} row(s) → {len(x['rows_now'])}"
+                      for x in reruns))
 print(f"   not agreeing, each owed a written verdict: {t['disagree']} DISAGREE / {t['occt_failed']} OCCT_FAILED / "
       f"{t['export_mismatch']} EXPORT_MISMATCH / {t['kernel_error']} KERNEL_ERROR")
 a = r.get("adjudication")

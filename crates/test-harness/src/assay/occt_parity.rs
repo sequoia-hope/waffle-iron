@@ -1625,7 +1625,165 @@ pub struct ParityReport {
     /// The rows that do not agree, held against the adjudication table.
     #[serde(default)]
     pub adjudication: Option<AdjudicationSummary>,
+    /// Cases replayed since the run on another kernel ([`CaseRerun`]):
+    /// their rows are that kernel's, every other row is `commit`'s.
+    #[serde(default)]
+    pub reruns: Vec<CaseRerun>,
     pub rows: Vec<ParityRow>,
+}
+
+/// The category the assay gives a case whose booleans are compared.
+pub const CORRECT: &str = "SUPPORTED_CORRECT";
+
+/// One case of a finished run, replayed on the kernel of a later commit —
+/// how a kernel fix is measured against a run without replaying its other
+/// cases. The report's rows of the case are the rerun's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CaseRerun {
+    pub case: String,
+    pub suite: String,
+    /// The commit whose kernel replayed the case.
+    pub commit: String,
+    /// The category the assay gave the case on that kernel
+    /// (`Category::label`). Only a [`CORRECT`] case has rows: the booleans
+    /// of any other are not compared.
+    pub category: String,
+    /// The rows the run held for the case, as `(step, verdict)`, and the
+    /// rows it holds now.
+    pub rows_in_run: Vec<(usize, Verdict)>,
+    pub rows_now: Vec<(usize, Verdict)>,
+}
+
+impl CaseRerun {
+    /// `X: SUPPORTED_CORRECT at 1a2b3c4d; rows 0 DISAGREE, 1 AGREE → 0 AGREE, 1 AGREE`.
+    pub fn line(&self) -> String {
+        let rows = |v: &[(usize, Verdict)]| {
+            if v.is_empty() {
+                "none".to_string()
+            } else {
+                v.iter()
+                    .map(|(step, verdict)| format!("{step} {}", verdict.label()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        };
+        format!(
+            "{}: {} at {}; rows {} → {}",
+            self.case,
+            self.category,
+            self.commit,
+            rows(&self.rows_in_run),
+            rows(&self.rows_now)
+        )
+    }
+}
+
+impl ParityReport {
+    /// Put the rows of one replayed case in place of the rows the report
+    /// holds for it, and bring the suite's counts and the report's totals,
+    /// distributions and coverage with them (`adjudication` is the
+    /// caller's to apply). `rows` must be empty unless `category` is
+    /// [`CORRECT`].
+    ///
+    /// The report keeps no category per case, so the case must be one whose
+    /// category in the report is known: one it holds rows for (it was
+    /// CORRECT) or one already replayed. `Err` otherwise — a case the run
+    /// did not find CORRECT, or one with no boolean, is measured by running
+    /// its suite again.
+    pub fn replace_case(
+        &mut self,
+        case: &str,
+        commit: &str,
+        category: &str,
+        rows: Vec<ParityRow>,
+    ) -> Result<&CaseRerun, String> {
+        if category != CORRECT && !rows.is_empty() {
+            return Err(format!("{case}: {category}, with rows to compare"));
+        }
+        if let Some(other) = rows.iter().find(|r| r.case_id != case) {
+            return Err(format!("{case}: handed a row of {}", other.case_id));
+        }
+        let earlier = self.reruns.iter().position(|r| r.case == case);
+        let held: Vec<&ParityRow> = self.rows.iter().filter(|r| r.case_id == case).collect();
+        let (suite, was, rows_in_run) = match (earlier, held.first()) {
+            (Some(i), _) => {
+                let e = &self.reruns[i];
+                (e.suite.clone(), e.category.clone(), e.rows_in_run.clone())
+            }
+            (None, Some(first)) => (
+                first.suite.clone(),
+                CORRECT.to_string(),
+                held.iter().map(|r| (r.recorded.step, r.verdict)).collect(),
+            ),
+            (None, None) => {
+                return Err(format!(
+                    "{case}: the report holds no row of it, so its category in the run is not \
+                     known; run its suite again"
+                ))
+            }
+        };
+        let summary = self
+            .suites
+            .iter_mut()
+            .find(|s| s.name == suite)
+            .ok_or_else(|| format!("{case}: the report has no suite {suite}"))?;
+        let had_no_boolean = was == CORRECT && held.is_empty();
+        let has_no_boolean = category == CORRECT && rows.is_empty();
+
+        let at = self
+            .rows
+            .iter()
+            .position(|r| r.case_id == case)
+            .unwrap_or(self.rows.len());
+        let rows_now = rows.iter().map(|r| (r.recorded.step, r.verdict)).collect();
+        self.rows.retain(|r| r.case_id != case);
+        let at = at.min(self.rows.len());
+        self.rows.splice(
+            at..at,
+            rows.into_iter().map(|mut r| {
+                r.suite.clone_from(&suite);
+                r
+            }),
+        );
+
+        if was != category {
+            match summary.categories.get_mut(&was) {
+                Some(n) if *n > 0 => *n -= 1,
+                _ => return Err(format!("{case}: suite {suite} counts no {was} case")),
+            }
+            summary.categories.retain(|_, n| *n > 0);
+            *summary.categories.entry(category.to_string()).or_insert(0) += 1;
+            summary.correct_cases = summary.correct_cases + usize::from(category == CORRECT)
+                - usize::from(was == CORRECT);
+        }
+        summary.correct_cases_without_boolean = summary.correct_cases_without_boolean
+            + usize::from(has_no_boolean)
+            - usize::from(had_no_boolean);
+        summary.counts = VerdictCounts::of(self.rows.iter().filter(|r| r.suite == suite));
+        self.totals = VerdictCounts::of(&self.rows);
+        self.distributions = distributions(&self.rows, self.band);
+        self.coverage = Coverage::of(&self.rows);
+
+        let rerun = CaseRerun {
+            case: case.to_string(),
+            suite,
+            commit: commit.to_string(),
+            category: category.to_string(),
+            rows_in_run,
+            rows_now,
+        };
+        let i = match earlier {
+            Some(i) => {
+                self.reruns[i] = rerun;
+                i
+            }
+            None => {
+                self.reruns.push(rerun);
+                self.reruns.len() - 1
+            }
+        };
+        Ok(&self.reruns[i])
+    }
 }
 
 // ── Adjudication ────────────────────────────────────────────────────────────
@@ -3524,6 +3682,133 @@ mod tests {
         assert!(Fingerprint::of(&census(8))
             .matches(&Fingerprint::of(&faces))
             .is_err());
+    }
+
+    #[test]
+    fn a_replayed_case_takes_its_rows_place_and_the_counts_follow() {
+        let named = |mut row: ParityRow, id: &str, step: usize| {
+            row.case_id = id.to_string();
+            row.recorded.step = step;
+            row
+        };
+        let agreeing = |id: &str, step: usize| named(row_of(self::step(), report()), id, step);
+        let disagreeing = |id: &str, step: usize| {
+            let mut r = report();
+            r.result.as_mut().unwrap().solids = 2;
+            named(row_of(self::step(), r), id, step)
+        };
+        let rows = vec![
+            agreeing("a", 0),
+            disagreeing("b", 0),
+            agreeing("b", 1),
+            agreeing("c", 0),
+        ];
+        let mut report = ParityReport {
+            commit: "run".to_string(),
+            occt_version: "7.9.2".to_string(),
+            band: REL_BAND,
+            suites: vec![SuiteSummary {
+                name: "t".to_string(),
+                source: String::new(),
+                cases: 5,
+                categories: [(CORRECT.to_string(), 4), ("ERROR".to_string(), 1)].into(),
+                correct_cases: 4,
+                correct_cases_without_boolean: 1,
+                recording_secs_total: 0.0,
+                recording_secs_max: 0.0,
+                counts: VerdictCounts::of(&rows),
+            }],
+            totals: VerdictCounts::of(&rows),
+            distributions: distributions(&rows, REL_BAND),
+            coverage: Coverage::of(&rows),
+            run: Value::Null,
+            adjudication: None,
+            reruns: Vec::new(),
+            rows,
+        };
+        assert_eq!((report.totals.agree, report.totals.disagree), (3, 1));
+        assert_eq!(
+            crate::assay::categorize::Category::SupportedCorrect.label(),
+            CORRECT
+        );
+
+        // A case the report holds no row of: its category in the run is
+        // not known (ERROR, or CORRECT without a boolean).
+        let before = report.clone();
+        assert!(report
+            .replace_case("d", "fix", CORRECT, vec![agreeing("d", 0)])
+            .unwrap_err()
+            .contains("holds no row"));
+        // Rows of another case, or rows of a case that is not CORRECT.
+        assert!(report
+            .replace_case("b", "fix", CORRECT, vec![agreeing("c", 0)])
+            .is_err());
+        assert!(report
+            .replace_case("b", "fix", "ERROR", vec![agreeing("b", 0)])
+            .is_err());
+        assert_eq!(report, before, "a refused replay changes nothing");
+
+        // The fixed kernel: both rows of `b` agree, in `b`'s place.
+        let mut new = vec![agreeing("b", 0), agreeing("b", 1)];
+        new[0].suite = "single".to_string();
+        let line = report
+            .replace_case("b", "fix", CORRECT, new)
+            .unwrap()
+            .line();
+        assert_eq!(
+            line,
+            "b: SUPPORTED_CORRECT at fix; rows 0 DISAGREE, 1 AGREE → 0 AGREE, 1 AGREE"
+        );
+        let keys: Vec<String> = report.rows.iter().map(ParityRow::key).collect();
+        assert_eq!(keys, ["a#0", "b#0", "b#1", "c#0"]);
+        assert!(report.rows.iter().all(|r| r.suite == "t"));
+        assert_eq!((report.totals.agree, report.totals.disagree), (4, 0));
+        assert_eq!(report.suites[0].counts, report.totals);
+        assert_eq!(report.suites[0].categories, before.suites[0].categories);
+        assert_eq!(report.commit, "run", "the run's commit is the other rows'");
+
+        // A later kernel returns a typed error for the case: it is not
+        // CORRECT, its booleans are not compared, its rows leave.
+        let rerun = report
+            .replace_case("b", "later", "ERROR", Vec::new())
+            .unwrap()
+            .clone();
+        assert_eq!(
+            rerun.rows_in_run,
+            [(0, Verdict::Disagree), (1, Verdict::Agree)]
+        );
+        assert!(rerun.rows_now.is_empty());
+        assert_eq!(
+            rerun.line(),
+            "b: ERROR at later; rows 0 DISAGREE, 1 AGREE → none"
+        );
+        assert_eq!(report.reruns.len(), 1);
+        assert_eq!(report.totals.total(), 2);
+        let s = &report.suites[0];
+        assert_eq!(
+            (s.correct_cases, s.correct_cases_without_boolean, s.cases),
+            (3, 1, 5)
+        );
+        assert_eq!(s.categories[CORRECT], 3);
+        assert_eq!(s.categories["ERROR"], 2);
+
+        // And back, with one boolean: the category is known from the
+        // replay before, the run's rows are still the run's.
+        let rerun = report
+            .replace_case("b", "last", CORRECT, vec![agreeing("b", 0)])
+            .unwrap()
+            .clone();
+        assert_eq!(rerun.rows_in_run.len(), 2);
+        assert_eq!(rerun.rows_now, [(0, Verdict::Agree)]);
+        assert_eq!(report.rows.last().unwrap().key(), "b#0");
+        assert_eq!(report.suites[0].categories, before.suites[0].categories);
+        assert_eq!(report.suites[0].correct_cases, 4);
+
+        // A report written before reruns existed reads with none.
+        let mut json = serde_json::to_value(&before).unwrap();
+        json.as_object_mut().unwrap().remove("reruns");
+        let old: ParityReport = serde_json::from_value(json).unwrap();
+        assert!(old.reruns.is_empty());
     }
 
     #[test]

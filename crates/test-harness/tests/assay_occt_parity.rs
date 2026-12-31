@@ -43,6 +43,7 @@
 //!   after the seed directory.
 //! - `OCCT_PARITY_OUT` — report path (default `target/occt-parity/report.json`).
 //! - `OCCT_PARITY_KEEP=1` — keep the STEP files of AGREE rows too.
+//! - `OCCT_PARITY_CASES` — comma list of case ids for `rerun_cases`.
 //! - `OCCT_PARITY_OCCT_TIMEOUT_SECS` — wall limit of one OCCT run (default 600).
 //! - `OCCT_PARITY_ADJUDICATIONS` — the adjudication table (default the
 //!   checked-in one).
@@ -58,6 +59,13 @@
 //! `summary` prints its summary and applies the table as it is now (the
 //! report's adjudication block is rewritten); `adjudication_entries` prints
 //! a table entry for each of its rows that has none.
+//!
+//! `rerun_cases` measures a kernel fix against a finished run: it replays
+//! the cases named in `OCCT_PARITY_CASES` on the kernel of this checkout
+//! and puts their rows in the report in place of the ones it holds:
+//!   `OCCT_PARITY_CASES=X00000006-00121 OCCT_PARITY_SEED_DIRS=target/prospect/seed-6 cargo test --release -p test-harness --test assay_occt_parity rerun_cases -- --ignored --exact --nocapture`
+//! The report names each such case with its commit (`reruns`); every other
+//! row stays the run's. A case that is no longer CORRECT has no row.
 //!
 //! Without the sidecar binary every test prints a `SKIP` line and passes.
 
@@ -80,7 +88,7 @@ use test_harness::assay::occt_parity::{
     adjudicate, distributions, finding_signatures, judge, refine_step_files, refined_path,
     write_steps, AdjudicatedAs, Adjudication, AdjudicationSummary, AdjudicationTable, Coverage,
     Evidence, Fingerprint, KernelResult, ParityReport, ParityRow, RecordedStep, SuiteSummary,
-    Verdict, VerdictCounts, REL_BAND,
+    Verdict, VerdictCounts, CORRECT, REL_BAND,
 };
 use test_harness::assay::pair_matrix::{
     build_pair_case, parse_case_id, resolve_git_commit, MatrixOp, ALL_SURFACE_PAIRS,
@@ -794,6 +802,118 @@ fn rejudge() {
         report.commit,
         path.display()
     );
+    print_reruns(&report);
+}
+
+/// Replay the cases of `OCCT_PARITY_CASES` on the kernel of this checkout,
+/// run OCCT on their booleans, and put the rows in an existing report in
+/// place of the rows it holds for those cases
+/// (`ParityReport::replace_case`). The report's other rows are untouched;
+/// `reruns` names each replayed case, the commit that replayed it, its
+/// category, and its rows before and after. A case that is no longer
+/// CORRECT leaves the compared set: its booleans are not compared, so it
+/// has no row, and a table entry of it is reported absent.
+///
+/// The replay overwrites the case's STEP files under
+/// `target/occt-parity/work/`: copy them first if the run's are evidence.
+#[test]
+#[ignore = "kernel 1.0 gate 1.4 measurement — needs the OCCT sidecar and an existing report"]
+fn rerun_cases() {
+    let Some(bin) = occt_boolean_bin() else {
+        return;
+    };
+    let ids: Vec<String> = std::env::var("OCCT_PARITY_CASES")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    assert!(
+        !ids.is_empty(),
+        "rerun_cases: OCCT_PARITY_CASES names no case"
+    );
+    let (path, mut report) = read_report();
+    let budget_secs = env_secs("ASSAY_CASE_TIMEOUT_SECS", DEFAULT_CASE_TIMEOUT_SECS);
+    let occt_timeout = Duration::from_secs(env_secs(
+        "OCCT_PARITY_OCCT_TIMEOUT_SECS",
+        DEFAULT_OCCT_TIMEOUT_SECS,
+    ));
+    let keep = std::env::var_os("OCCT_PARITY_KEEP").is_some();
+    let commit = resolve_git_commit();
+    // As in the full run: the workers stay quiet about OCCT.
+    std::env::set_var("OCCT_PARITY_WORKER", "1");
+
+    let (outcomes, _wall) = run_batch_with_extra(
+        &ids,
+        default_assay_jobs(),
+        Duration::from_secs(budget_secs),
+        |id, budget| {
+            let (o, rec) = evaluate_case_with_timeout(id, budget);
+            (
+                o,
+                Some(serde_json::to_value(&rec).expect("serialize CaseRecording")),
+            )
+        },
+    );
+    assert_eq!(outcomes.len(), ids.len(), "driver lost a case outcome");
+    for (o, extra) in outcomes {
+        let category = o.category.label();
+        println!("OCCT_PARITY rerun {}: {category} — {}", o.id, o.detail);
+        let steps = if o.category == Category::SupportedCorrect {
+            let rec: CaseRecording = extra
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_else(|| panic!("{}: CORRECT without a recording", o.id));
+            assert_eq!(
+                rec.steps.len(),
+                rec.booleans,
+                "{}: recorded steps were lost",
+                o.id
+            );
+            rec.steps
+        } else {
+            Vec::new()
+        };
+        let rows = parallel_map(&steps, default_assay_jobs(), |step| {
+            judge_step(&bin, "rerun", &o.id, step.clone(), occt_timeout)
+        });
+        for r in &rows {
+            print!("{}", row_text(r));
+            if r.verdict == Verdict::Agree && !keep {
+                remove_step_files(&r.recorded);
+            }
+        }
+        assert_eq!(
+            category == CORRECT,
+            o.category == Category::SupportedCorrect
+        );
+        let rerun = report
+            .replace_case(&o.id, &commit, &category, rows)
+            .unwrap_or_else(|e| panic!("rerun_cases: {e}"));
+        println!("OCCT_PARITY rerun {}", rerun.line());
+    }
+    for s in &report.suites {
+        println!("OCCT_PARITY suite {}: {}", s.name, s.counts.line());
+    }
+    report.adjudication = Some(print_summary(&report.rows, &report.occt_version));
+    print_reruns(&report);
+    fs::write(&path, serde_json::to_string_pretty(&report).unwrap())
+        .unwrap_or_else(|e| panic!("cannot write {path:?}: {e}"));
+}
+
+/// The cases of a report that were replayed after its run, one line each.
+fn print_reruns(report: &ParityReport) {
+    if report.reruns.is_empty() {
+        return;
+    }
+    println!(
+        "OCCT_PARITY the run is commit {}'s; {} case(s) replayed since:",
+        report.commit,
+        report.reruns.len()
+    );
+    for r in &report.reruns {
+        println!("OCCT_PARITY rerun {}", r.line());
+    }
 }
 
 /// Print a table entry, as JSON, for every row of an existing report that
@@ -839,6 +959,7 @@ fn summary() {
         println!("OCCT_PARITY suite {}: {}", s.name, s.counts.line());
     }
     report.adjudication = Some(print_summary(&report.rows, &report.occt_version));
+    print_reruns(&report);
     fs::write(&path, serde_json::to_string_pretty(&report).unwrap())
         .unwrap_or_else(|e| panic!("cannot write {path:?}: {e}"));
 }
@@ -1204,6 +1325,7 @@ fn write_report(
         coverage: Coverage::of(rows),
         run: prov.to_json(None),
         adjudication: Some(adjudicate(rows, &adjudication_table())),
+        reruns: Vec::new(),
         rows: rows.to_vec(),
     };
     let path = report_path();
