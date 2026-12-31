@@ -885,7 +885,11 @@ checker). An entry counts only while every one of them is still that
 shape: the counts equal and each measure within the 1e-6 band of the
 recorded one. (The kernel's own area per surface type is not held: a
 curved face's is the area of its mesh, which moves with the tessellation
-and not with the shape.) It is each
+and not with the shape.) An entry must also HOLD the kernel's result: one
+whose row has no exact kernel volume or area of the result and no reading
+of it by OCCT — a kernel error, a result OCCT could not read — is stale
+from the day it is written, because it would count whatever the kernel
+returned next. It is each
 side that is held, not the difference between the sides: on a row
 adjudicated as OCCT's error the entry is all that holds the kernel's
 result. Otherwise the entry is *stale* and the row counts as not
@@ -912,7 +916,13 @@ case with the commit that replayed it, its category there and its rows
 before and after — so a report that mixes two kernels says which rows are
 whose. A case that is no longer CORRECT has no row (its booleans are not
 compared; the assay's own category counts it), and its entry is listed
-absent. The replay overwrites the case's STEP files under
+absent. A replay that FAILED is not that: a case that did not load (a seed
+case without `OCCT_PARITY_SEED_DIRS`), whose files could not be written,
+or whose worker was cut off also comes back `ERROR` with no rows, and
+`rerun_cases` refuses it — and a case whose document is not the one the
+report recorded (`documents`: a hash per case, written by the run and by
+each replay) — before anything is replaced: the test fails and the report
+is unchanged. The replay overwrites the case's STEP files under
 `target/occt-parity/work/`.
 
 Reading a result:
@@ -998,7 +1008,10 @@ Reading a result:
   area the reading is still held to it, but of the 46 shapes forgiven on
   the run of 2026-12-30 none has an exact kernel area and 23 have no exact
   volume either. For those the comparison of the two results is what
-  holds the shape.
+  holds the shape. Also unchecked: that the extra faces ARE the halves of
+  a seamless face. The rule counts per type; a face OCCT split for another
+  reason (one that is not connected, say) on a type that has a seamless
+  face elsewhere passes as that face's split.
 - **Faces are not compared by count.** Two kernels split one surface into
   different faces. What is judged is the number of distinct surfaces per
   type (faces on one plane, or one cylinder, count once) and the area per
