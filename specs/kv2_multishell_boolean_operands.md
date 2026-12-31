@@ -219,3 +219,47 @@ the cylinder, `[2, 1]` shells, exact voided volume). The Amendment 2 pins
 (`void_shell_stays_with_its_lump.rs`) and the Amendment 1 operand oracles are
 unchanged and green. `wasm-bridge/tests/render_view_parity.rs` green again
 with the unchanged golden (R0052 back to two bodies).
+
+## Amendment 4 (2026-12-30) — a void files with the lump that ENCLOSES it; boxes only rule lumps out
+
+**Finding (the OCCT parity oracle, seed 6 `X00000006-00121`, boolean steps
+9, 10, 15, 16).** The union of a body with a cavity and a disjoint body
+returned two bodies with the cavity filed under the wrong one: the STEP file
+wrote `BREP_WITH_VOIDS` on the body that does not contain the void, and the
+cavity's own body lost it. Total volume was right, so no volume oracle saw
+it; OpenCASCADE read the file as three solids. Amendment 3's rule 2 read
+containment off boxes, and rule 3 treated a shell with no cheap box (an
+edge on a hyperbola or a surface-pair curve) as "contained by and
+containing everything": of two such lumps the first took every void. The
+same rule misfiles with honest boxes too — a frame standing round one arm
+of a larger body has the smaller box and holds that arm's cavity's box.
+
+**Rule.** `split_solid_into_bodies` clusters by ORIENTATION and
+CONTAINMENT (`shell_body_clusters`):
+
+1. A shell whose signed volume is positive is a LUMP and a body of its own
+   (unchanged).
+2. A shell whose signed volume is not positive is a VOID, and belongs to
+   the lump it lies inside. The shells of a valid solid do not meet, so a
+   void is wholly inside or wholly outside each lump, and its B-Rep
+   vertices decide: each votes with the winding number of the lump's closed
+   render mesh about it (`lump_encloses`). Of several lumps that enclose
+   the void — a lump inside a cavity of another, with a cavity of its own —
+   the innermost is the one that encloses the least volume.
+3. A box only rules a lump OUT: the conservative box bounds the lump's
+   surface, so a void with a vertex outside it is not inside that lump. A
+   lump with no cheap box is ruled out by nothing. When the boxes leave one
+   lump, it is the host without a mesh being built.
+4. One lump holds every void without a test; a solid with no outward shell
+   is one body.
+5. Loud, never a guess: votes that disagree (a void vertex within the
+   mesh's chord error of a lump's surface), no vote at all, or a void no
+   lump encloses is `InvalidBooleanOutput`, naming which.
+
+**Oracles.** kernel-v2 `tests/disjoint_body_split.rs`:
+`a_cavity_stays_with_its_bar_when_a_frame_stands_round_it` (honest boxes,
+the frame's smaller — exact volumes of both bodies),
+`a_cavity_goes_to_the_lump_it_is_in_when_no_lump_has_a_box` (two crossed
+cylinder lumps, the reported shape) and
+`a_cavity_of_a_lump_inside_a_cavity_goes_to_the_inner_lump`. The first two
+are RED under Amendment 3's rule. The Amendment 1–3 oracles are unchanged.

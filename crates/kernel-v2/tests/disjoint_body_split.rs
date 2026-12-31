@@ -137,3 +137,163 @@ fn a_void_files_with_its_enclosing_lump_not_an_overlapping_neighbour() {
         "voided cylinder volume {v} vs {expect}"
     );
 }
+
+/// A cavity stays with the body it is IN when another lump's box holds it
+/// too and is the smaller box. The bar [0, 10] × [0, 1]² has a cavity at
+/// x ∈ [4.4, 4.6]; a square frame stands round the bar at x ∈ [4, 5]
+/// without touching it (its opening is [−0.5, 1.5]², the bar is [0, 1]²).
+/// The frame's box [4, 5] × [−1, 2]² has volume 9 against the bar's 10 and
+/// holds the cavity's box, so "the smallest box that contains the void's"
+/// filed the bar's cavity under the frame. RED before containment was read
+/// from the shells themselves.
+#[test]
+fn a_cavity_stays_with_its_bar_when_a_frame_stands_round_it() {
+    let mut arena = BrepArena::new();
+    let bar = make_box(&mut arena, [0.0, 0.0, 0.0], [10.0, 1.0, 1.0]);
+    let cavity = make_box(&mut arena, [4.4, 0.4, 0.4], [4.6, 0.6, 0.6]);
+    let voided = boolean_op(&mut arena, bar, cavity, BoolOp::Subtract).unwrap();
+    assert_eq!(
+        arena.solid(voided).unwrap().shells.len(),
+        2,
+        "fixture: bar + cavity"
+    );
+    let plate = make_box(&mut arena, [4.0, -1.0, -1.0], [5.0, 2.0, 2.0]);
+    let opening = make_box(&mut arena, [3.5, -0.5, -0.5], [5.5, 1.5, 1.5]);
+    let frame = boolean_op(&mut arena, plate, opening, BoolOp::Subtract).unwrap();
+    assert_eq!(
+        arena.solid(frame).unwrap().shells.len(),
+        1,
+        "fixture: the frame is one shell with a through opening"
+    );
+    // The frame first, so no rule of order hides the choice.
+    adopt_shells(&mut arena, frame, voided);
+    let bodies = split_solid_into_bodies(&mut arena, frame).unwrap();
+    assert_eq!(bodies.len(), 2, "the frame and the bar");
+    let volumes: Vec<f64> = bodies
+        .iter()
+        .map(|b| geom::signed_volume(&arena, *b).unwrap())
+        .collect();
+    let frame_volume = 9.0 - 4.0;
+    let bar_volume = 10.0 - 0.2 * 0.2 * 0.2;
+    assert!(
+        (volumes[0] - frame_volume).abs() < 1e-9 && (volumes[1] - bar_volume).abs() < 1e-9,
+        "frame {frame_volume} and bar-with-cavity {bar_volume}, got {volumes:?}"
+    );
+    let shell_counts: Vec<usize> = bodies
+        .iter()
+        .map(|b| arena.solid(*b).unwrap().shells.len())
+        .collect();
+    assert_eq!(shell_counts, vec![1, 2], "the cavity went with the bar");
+}
+
+/// A cylinder of `radius` about the x axis through `(0, cy, cz)`,
+/// x ∈ [x0, x0 + length].
+fn cylinder_x(
+    arena: &mut BrepArena,
+    x0: f64,
+    cy: f64,
+    cz: f64,
+    radius: f64,
+    length: f64,
+) -> SolidId {
+    let p = Profile::circle(
+        Point3::new(x0, cy, cz),
+        Vector3::new(0.0, 1.0, 0.0),
+        Vector3::new(0.0, 0.0, 1.0),
+        Point2::new(0.0, 0.0),
+        radius,
+    )
+    .unwrap();
+    extrude(arena, &p, Vector3::new(1.0, 0.0, 0.0), length)
+        .unwrap()
+        .solid
+}
+
+/// A cylinder of radius 1 about the z axis through `(cx, 0)`, z ∈ [0, 2],
+/// crossed by a cylinder of radius 0.5 about the x axis at z = 1: a lump
+/// whose edges include the two cylinders' intersection curve, for which no
+/// cheap box exists (`conservative_shell_aabb` is `None`).
+fn crossed_cylinders(arena: &mut BrepArena, cx: f64) -> SolidId {
+    let p = Profile::circle(
+        Point3::new(cx, 0.0, 0.0),
+        Vector3::new(1.0, 0.0, 0.0),
+        Vector3::new(0.0, 1.0, 0.0),
+        Point2::new(0.0, 0.0),
+        1.0,
+    )
+    .unwrap();
+    let upright = extrude(arena, &p, Vector3::new(0.0, 0.0, 1.0), 2.0)
+        .unwrap()
+        .solid;
+    let across = cylinder_x(arena, cx - 2.0, 0.0, 1.0, 0.5, 4.0);
+    boolean_op(arena, upright, across, BoolOp::Union).unwrap()
+}
+
+/// Of two lumps with no cheap box, the cavity goes to the one it is in —
+/// not to the first. Seed 6 `X00000006-00121` (found by the OCCT oracle,
+/// 2026-12-30): the union of a cavity body with a disjoint body whose
+/// edges include hyperbolas filed the cavity under the disjoint body, and
+/// the STEP file said so (`BREP_WITH_VOIDS` on the wrong solid). A shell
+/// with no box was "contained by and containing everything", and the
+/// first such lump won. RED before containment was read from the shells.
+#[test]
+fn a_cavity_goes_to_the_lump_it_is_in_when_no_lump_has_a_box() {
+    let mut arena = BrepArena::new();
+    let near = crossed_cylinders(&mut arena, 0.0);
+    let far = crossed_cylinders(&mut arena, 10.0);
+    for s in [near, far] {
+        let sh = arena.solid(s).unwrap().shells[0];
+        assert!(
+            introspect::conservative_shell_aabb(&arena, sh)
+                .unwrap()
+                .is_none(),
+            "fixture: a lump with a surface-pair edge has no cheap box"
+        );
+    }
+    let cavity = make_box(&mut arena, [9.8, -0.2, 0.8], [10.2, 0.2, 1.2]);
+    let voided = boolean_op(&mut arena, far, cavity, BoolOp::Subtract).unwrap();
+    assert_eq!(
+        arena.solid(voided).unwrap().shells.len(),
+        2,
+        "fixture: the far lump + its cavity"
+    );
+    adopt_shells(&mut arena, near, voided);
+    let bodies = split_solid_into_bodies(&mut arena, near).unwrap();
+    assert_eq!(bodies.len(), 2, "two lumps are two bodies");
+    let shell_counts: Vec<usize> = bodies
+        .iter()
+        .map(|b| arena.solid(*b).unwrap().shells.len())
+        .collect();
+    assert_eq!(
+        shell_counts,
+        vec![1, 2],
+        "the cavity went with the far lump, which it is in"
+    );
+}
+
+/// A lump inside a cavity of another lump, with a cavity of its own: the
+/// inner cavity is enclosed by BOTH lumps and belongs to the inner one,
+/// the one that encloses the least volume.
+#[test]
+fn a_cavity_of_a_lump_inside_a_cavity_goes_to_the_inner_lump() {
+    let mut arena = BrepArena::new();
+    let outer = make_box(&mut arena, [0.0, 0.0, 0.0], [10.0, 10.0, 10.0]);
+    let room = make_box(&mut arena, [2.0, 2.0, 2.0], [8.0, 8.0, 8.0]);
+    let hollow = boolean_op(&mut arena, outer, room, BoolOp::Subtract).unwrap();
+    let inner = make_box(&mut arena, [4.0, 4.0, 4.0], [6.0, 6.0, 6.0]);
+    let pocket = make_box(&mut arena, [4.5, 4.5, 4.5], [5.5, 5.5, 5.5]);
+    let inner_hollow = boolean_op(&mut arena, inner, pocket, BoolOp::Subtract).unwrap();
+    // A second lump beside the first, so the boxes rule nothing in alone.
+    adopt_shells(&mut arena, hollow, inner_hollow);
+    assert_eq!(arena.solid(hollow).unwrap().shells.len(), 4);
+    let bodies = split_solid_into_bodies(&mut arena, hollow).unwrap();
+    assert_eq!(bodies.len(), 2, "the hollow box and the box inside it");
+    let volumes: Vec<f64> = bodies
+        .iter()
+        .map(|b| geom::signed_volume(&arena, *b).unwrap())
+        .collect();
+    assert!(
+        (volumes[0] - (1000.0 - 216.0)).abs() < 1e-9 && (volumes[1] - (8.0 - 1.0)).abs() < 1e-9,
+        "hollow box 784 and inner box 7, got {volumes:?}"
+    );
+}

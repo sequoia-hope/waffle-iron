@@ -43,6 +43,43 @@ after the reconciliation run (release, 8 jobs, 360 s; wall 577 s, F0085
 regression since 2026-08-01 is outstanding (checked over every commit of
 `results.json`).
 
+## 2026-12-30 (kernel-v2, a WRONG found by the OCCT oracle) — **a cavity was filed under the wrong body: the splitter read containment off boxes; it now reads it off the shells**
+
+Spec `specs/kv2_multishell_boolean_operands.md` Amendment 4; no Yang
+mechanism (the ledger does not move). Seed 6 `X00000006-00121`, boolean
+steps 9, 10, 15 and 16: the union of a body with a cavity and a disjoint
+body. The STEP file wrote `BREP_WITH_VOIDS` on the body that does not
+contain the void; OpenCASCADE read three solids. Total volume was right.
+
+- **Cause, read from the code and reproduced.** `shell_body_clusters`
+  filed a void with the lump whose conservative box was the smallest that
+  held the void's box, and a shell with no cheap box (an edge on a
+  hyperbola or a surface-pair curve) was "contained by and containing
+  everything": of two such lumps the first took every void. Both lumps of
+  the reported union have such edges.
+- **The same rule misfiles with honest boxes.** A frame standing round one
+  arm of a bar has the smaller box and holds that arm's cavity's box
+  (`a_cavity_stays_with_its_bar_when_a_frame_stands_round_it`, RED on the
+  old rule with exact volumes).
+- **The rule now.** A void belongs to the lump it is inside: its B-Rep
+  vertices vote with the winding number of the lump's closed render mesh;
+  of several enclosing lumps the one that encloses the least volume is the
+  innermost. A box only rules a lump out. Votes that disagree, or a void
+  no lump encloses, are `InvalidBooleanOutput` — never a guess.
+- **Not a Yang mechanism — no deviation.** The paper ends at the output
+  B-Rep's faces and curves (§4.4.2–§4.4.3); sorting its shells into bodies
+  is kernel-v2's own step after the pipeline, and its rule is containment.
+- **Other rows.** The oracle's report holds no other result with a void
+  outside its body (11 kept STEP files with a void, all this case; over
+  the 2,000 rows only these four export N solids and read back M).
+- **Measured.** The case under the oracle again
+  (`ASSAY_CASE=X00000006-00121 … assay_occt_parity single_case`): steps 9,
+  10, 15 and 16 AGREE, the other 13 rows as they were. Corpus 360C / 0W /
+  9E / 5EE / 0T, `results.json` byte-identical; kernel-v2's
+  `disjoint_body_split` 7 passed (two of its three new tests RED on the
+  old rule); rewrite tier and always-on harness (107 binaries, 723 passed)
+  pass.
+
 ## 2026-12-30 (a WRONG ahead of F4: §4.3.3's "only one point left") — **`pm_06_cylinder_cone_cut_s1` returned one body for two; a curve the removals reduce to one point is now read as a point on a small loop and refined; the corpus holds**
 
 Ledger N91's 2026-12-30 amendment (and N29's); spec
@@ -87,6 +124,25 @@ oracles pass a result that lacks a 743 mm³ sliver body.
   pair inverts when a boundary chord is split in 3D and its neighbour on
   the surface. **Named dip → F4, §4.3.4 refinement for every curve**: the
   refinement that evens a polyline covers periodic conics only.
+  **Corrected by measurement the same day → F6 (§4.4.2 restoration), not
+  F4 alone:** with §4.3.4 applied to the open curves (counted, then
+  applied, one binary; not landed) the pair's degree-4 curves take 18,274
+  points, the build 93 s for 20 s, and the intersect stops at the same
+  check on the large cone face (18,685 → 295,809 render triangles). Every
+  polyline point of a surface-pair curve is a B-Rep vertex (matrix
+  `4.4-23`, N94), so refinement makes the boundary denser, not the edge
+  better. The answer is one fitted edge per curve; the refinement comes
+  after it.
+  **The fold itself, read with a seed probe** (`tessellate/developable.rs`):
+  the lens is a fan from one tip, and every diagonal of the fan joins two
+  nodes of the same neighbour's boundary, so the P0008 rule splits each at
+  its on-surface midpoint. Two B-Rep vertices 1.2e-4 m apart give a
+  diagonal that runs 3e-6 m beside a boundary chord; the triangle between
+  them stands on edge against the cone (the cone's sagitta over the chord
+  is 2e-5 m), the walk splits the boundary chord at its 3D midpoint, and
+  that midpoint is 4e-5 m off the surface the diagonal's midpoint is on.
+  A curve handed over as one edge is sampled evenly by kernel-v2 itself
+  and has no such pair.
 - **Seed 6:** 189 CORRECT / 9 ERROR / 2 TIMEOUT, case for case as before.
 - **Contact matrix:** 117 CORRECT / 0 WRONG / 27 TIMEOUT / 81 ERROR / 21
   NotSupported / 9 blocked over 255 runs; 19 of 74 cells. It had not been

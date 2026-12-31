@@ -856,43 +856,49 @@ fn record_evolution_from_sources(
 }
 
 /// Cluster a solid's shells into BODIES: one cluster per outward shell (a
-/// lump), each inward shell (a void) filed with the innermost lump whose
-/// conservative box contains its own. Returned in the order the lumps appear
-/// in `shells` (deterministic).
+/// lump), each inward shell (a void) filed with the innermost lump that
+/// ENCLOSES it. Returned in the order the lumps appear in `shells`
+/// (deterministic).
 ///
-/// Orientation, not box overlap, is the criterion (spec
-/// `kv2_multishell_boolean_operands` Amendment 3). A void is a shell whose
-/// signed volume is negative — `mass::shell_signed_volume`, the exact arm
-/// where a face has one and render triangles otherwise — and a valid solid
-/// encloses every void in some lump, so the void's extent lies inside that
-/// lump's and its box inside the lump's conservative box
-/// (`introspect::conservative_shell_aabb`, a bound of the surface). Two
-/// outward shells are two bodies no matter how their boxes sit: a gear
-/// revolve and an oblique gear extrude that never meet have overlapping
-/// boxes (R0052), and the earlier box-overlap union-find glued them into
-/// one body once the boxes became honest (Amendment 2). Before that the
-/// boxes were vertex hulls and under-covered curved shells, so a cavity in
-/// a cylinder boss clustered with nothing (P0041). Both were the same
-/// mistake — reading containment off a proxy that only approximates it in
-/// one direction.
+/// A shell is a lump or a void by its orientation: the sign of the volume
+/// it encloses (`mass::shell_signed_volume`, the exact arm where a face has
+/// one and render triangles otherwise). Two outward shells are two bodies
+/// no matter how their boxes sit (R0052; spec
+/// `kv2_multishell_boolean_operands` Amendment 3).
 ///
-/// The splitter's standing rule is never to OVER-split: a void whose box no
-/// lump's box contains (a void box over-estimated by a conic edge's full
-/// circle) goes to the lump whose box overlaps it most, then to the first
-/// lump; a shell with no cheap bound (`None`) is treated as contained by and
-/// containing everything; a solid with no outward shell at all is one body.
+/// A void belongs to the lump it lies inside, and that is read as
+/// containment, not off a box ([`lump_encloses`]): the shells of a valid
+/// solid do not meet, so a void is wholly inside or wholly outside each
+/// lump, and one point of it decides. Boxes only rule lumps OUT: a lump's
+/// conservative box (`introspect::conservative_shell_aabb`) bounds its
+/// surface, so a void with a vertex outside it is not inside that lump; a
+/// lump with no cheap box is ruled out by nothing. Of several lumps that
+/// enclose the void (a lump inside a cavity of another, with a cavity of
+/// its own) the innermost is the one that encloses the least volume.
+///
+/// The boxes were once the whole test — vertex hulls first (a cavity in a
+/// cylinder boss clustered with nothing, P0041), conservative boxes next —
+/// and both read containment off a proxy: a void went to the smallest box
+/// that held its own, so a clamp around the arm of a larger body took that
+/// arm's cavity, and of two lumps with no cheap box the first took every
+/// void (seed 6 `X00000006-00121`, found by the OCCT oracle: the union of a
+/// cavity body with a disjoint body filed the cavity under the wrong one).
+///
+/// One lump holds every void without a test: a valid solid encloses each
+/// void in some lump. A solid with no outward shell at all is one body. A
+/// void no lump encloses is not a solid and is refused, never filed by a
+/// guess.
 fn shell_body_clusters(
     arena: &BrepArena,
     shells: &[ShellId],
 ) -> Result<Vec<Vec<ShellId>>, KernelV2Error> {
-    type Bx = Option<([f64; 3], [f64; 3])>;
-    let mut boxes: Vec<Bx> = Vec::with_capacity(shells.len());
-    let mut lumps: Vec<usize> = Vec::new();
+    // (index into `shells`, enclosed volume) per lump; index per void.
+    let mut lumps: Vec<(usize, f64)> = Vec::new();
     let mut voids: Vec<usize> = Vec::new();
     for (i, &sh) in shells.iter().enumerate() {
-        boxes.push(crate::introspect::conservative_shell_aabb(arena, sh)?);
-        if crate::mass::shell_signed_volume(arena, sh)? > 0.0 {
-            lumps.push(i);
+        let volume = crate::mass::shell_signed_volume(arena, sh)?;
+        if volume > 0.0 {
+            lumps.push((i, volume));
         } else {
             voids.push(i);
         }
@@ -900,43 +906,148 @@ fn shell_body_clusters(
     if lumps.is_empty() {
         return Ok(vec![shells.to_vec()]);
     }
+    let mut groups: Vec<Vec<ShellId>> = lumps.iter().map(|&(i, _)| vec![shells[i]]).collect();
+    if voids.is_empty() {
+        return Ok(groups);
+    }
+    if lumps.len() == 1 {
+        groups[0].extend(voids.iter().map(|&v| shells[v]));
+        return Ok(groups);
+    }
 
-    let contains = |outer: &Bx, inner: &Bx| match (outer, inner) {
-        (Some(o), Some(i)) => (0..3).all(|k| o.0[k] <= i.0[k] && i.1[k] <= o.1[k]),
-        _ => true,
-    };
-    let box_volume = |b: &Bx| match b {
-        Some(b) => (0..3).map(|k| (b.1[k] - b.0[k]).max(0.0)).product::<f64>(),
-        None => f64::INFINITY,
-    };
-    let overlap_volume = |a: &Bx, b: &Bx| match (a, b) {
-        (Some(a), Some(b)) => (0..3)
-            .map(|k| (a.1[k].min(b.1[k]) - a.0[k].max(b.0[k])).max(0.0))
-            .product::<f64>(),
-        _ => f64::INFINITY,
-    };
-
-    let mut groups: Vec<Vec<ShellId>> = lumps.iter().map(|&i| vec![shells[i]]).collect();
+    let mut boxes = Vec::with_capacity(lumps.len());
+    for &(l, _) in &lumps {
+        boxes.push(crate::introspect::conservative_shell_aabb(
+            arena, shells[l],
+        )?);
+    }
+    let mut meshes: Vec<Option<Vec<[[f64; 3]; 3]>>> = vec![None; lumps.len()];
     for &v in &voids {
-        // The innermost enclosing lump: smallest containing box.
-        let enclosing = lumps
-            .iter()
-            .enumerate()
-            .filter(|(_, &l)| contains(&boxes[l], &boxes[v]))
-            .min_by(|(_, &a), (_, &b)| box_volume(&boxes[a]).total_cmp(&box_volume(&boxes[b])))
-            .map(|(g, _)| g);
-        let host = enclosing.unwrap_or_else(|| {
-            lumps
-                .iter()
-                .enumerate()
-                .map(|(g, &l)| (g, overlap_volume(&boxes[l], &boxes[v])))
-                .filter(|&(_, ov)| ov > 0.0)
-                .max_by(|a, b| a.1.total_cmp(&b.1))
-                .map_or(0, |(g, _)| g)
-        });
+        let points = shell_vertex_points(arena, shells[v])?;
+        // Lumps a box does not rule out.
+        let mut candidates: Vec<usize> = (0..lumps.len())
+            .filter(|&g| match &boxes[g] {
+                Some((lo, hi)) => points
+                    .iter()
+                    .all(|p| (0..3).all(|k| lo[k] <= p[k] && p[k] <= hi[k])),
+                None => true,
+            })
+            .collect();
+        let host = if candidates.len() == 1 {
+            candidates[0]
+        } else {
+            if candidates.is_empty() {
+                candidates = (0..lumps.len()).collect();
+            }
+            let mut host: Option<usize> = None;
+            for g in candidates {
+                if meshes[g].is_none() {
+                    meshes[g] = Some(shell_triangles(arena, shells[lumps[g].0])?);
+                }
+                let mesh = meshes[g].as_deref().unwrap_or(&[]);
+                if lump_encloses(mesh, &points)? && host.is_none_or(|h| lumps[g].1 < lumps[h].1) {
+                    host = Some(g);
+                }
+            }
+            host.ok_or(KernelV2Error::InvalidBooleanOutput(
+                "a void shell is enclosed by no outward shell of its solid",
+            ))?
+        };
         groups[host].push(shells[v]);
     }
     Ok(groups)
+}
+
+/// The B-Rep vertices of `shell`, each once per use by a loop (the points a
+/// containment vote is taken at).
+fn shell_vertex_points(arena: &BrepArena, shell: ShellId) -> Result<Vec<[f64; 3]>, KernelV2Error> {
+    let mut points = Vec::new();
+    for &f in &arena.shell(shell)?.faces {
+        let face = arena.face(f)?;
+        for lid in std::iter::once(face.outer_loop).chain(face.inner_loops.iter().copied()) {
+            for h in arena.loop_half_edges(lid)? {
+                points.push(arena.vertex(arena.half_edge(h)?.origin)?.point.as_array());
+            }
+        }
+    }
+    Ok(points)
+}
+
+/// The render triangles of every face of `shell`: a closed mesh of it.
+fn shell_triangles(arena: &BrepArena, shell: ShellId) -> Result<Vec<[[f64; 3]; 3]>, KernelV2Error> {
+    let mut tris = Vec::new();
+    for &f in &arena.shell(shell)?.faces {
+        let mesh = crate::tessellate::tessellate_face(arena, f)?;
+        let point = |i: u32| -> [f64; 3] {
+            let i = i as usize * 3;
+            [
+                mesh.positions[i],
+                mesh.positions[i + 1],
+                mesh.positions[i + 2],
+            ]
+        };
+        for t in mesh.indices.chunks_exact(3) {
+            tris.push([point(t[0]), point(t[1]), point(t[2])]);
+        }
+    }
+    Ok(tris)
+}
+
+/// How many times the closed mesh `tris` winds about `p` (the solid angle
+/// it subtends over 4π, Van Oosterom & Strackee 1983): ±1 inside a simple
+/// closed mesh, 0 outside, and an integer wherever `p` is off the mesh.
+fn winding_number(tris: &[[[f64; 3]; 3]], p: [f64; 3]) -> f64 {
+    let sub = |a: [f64; 3]| [a[0] - p[0], a[1] - p[1], a[2] - p[2]];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let norm = |a: [f64; 3]| dot(a, a).sqrt();
+    let mut omega = 0.0;
+    for tri in tris {
+        let (a, b, c) = (sub(tri[0]), sub(tri[1]), sub(tri[2]));
+        let (la, lb, lc) = (norm(a), norm(b), norm(c));
+        let cross = [
+            b[1] * c[2] - b[2] * c[1],
+            b[2] * c[0] - b[0] * c[2],
+            b[0] * c[1] - b[1] * c[0],
+        ];
+        let num = dot(a, cross);
+        let den = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb;
+        omega += 2.0 * num.atan2(den);
+    }
+    omega / (4.0 * std::f64::consts::PI)
+}
+
+/// Whether the lump whose closed render mesh is `lump` encloses the shell
+/// whose vertices are `points`.
+///
+/// Every vertex votes with the mesh's winding number about it. The shells
+/// of a solid do not meet, so the votes agree; a vertex within the mesh's
+/// chord error of the lump's surface can read the wrong side, and a vertex
+/// on the mesh reads no integer and does not vote. Votes that disagree, or
+/// no vote at all, are refused loudly: the mesh cannot tell which side the
+/// shell is on, and a body is not filed by a guess.
+fn lump_encloses(lump: &[[[f64; 3]; 3]], points: &[[f64; 3]]) -> Result<bool, KernelV2Error> {
+    let (mut inside, mut outside) = (0usize, 0usize);
+    for &p in points {
+        let w = winding_number(lump, p);
+        if (w - w.round()).abs() >= 0.25 {
+            continue;
+        }
+        if w.round() == 0.0 {
+            outside += 1;
+        } else {
+            inside += 1;
+        }
+    }
+    match (inside, outside) {
+        (0, 0) => Err(KernelV2Error::InvalidBooleanOutput(
+            "a void shell cannot be placed: no vertex of it is clear of an outward shell's mesh",
+        )),
+        (_, 0) => Ok(true),
+        (0, _) => Ok(false),
+        _ => Err(KernelV2Error::InvalidBooleanOutput(
+            "a void shell cannot be placed: its vertices lie on both sides of an outward shell's mesh",
+        )),
+    }
 }
 
 /// Decompose a solid into separate body solids: one body per outward shell

@@ -438,6 +438,14 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   end and `results.json` is NOT rewritten, so a byte-compare then reads
   the checked-out file and says "identical". `mkdir <worktree>/target`
   before the run, and check the log for "UI results.json written".
+- **A box is evidence against containment, never for it.** kernel-v2's
+  body splitter filed a cavity with "the smallest box that holds its box",
+  and treated a shell with no cheap box as holding everything: a union
+  filed a cavity under the wrong body (seed 6 `X00000006-00121`, total
+  volume right, found only by the OCCT oracle reading the STEP file).
+  Containment is read from the shells (`lump_encloses`); a box only rules a
+  lump out. Third time this splitter was wrong by a box proxy (P0041,
+  R0052): do not add a fourth.
 - **Before blaming a trigger for a feature the result lacks, check that the
   arrangement holds the feature at all.** `pm_06_cylinder_cone_cut_s1`
   dropped a sliver body; T6's census showed 36 skipped near pairs and I
