@@ -109,9 +109,10 @@ fn tongued_strip() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
             radius: 1.0,
         },
         outer_loop,
+        // The top rim and the window run against the lower loop.
         inner_loops: vec![
-            (top_first..top_first + n_top as u32).collect(),
-            (win_first..win_first + 4).collect(),
+            (top_first..top_first + n_top as u32).rev().collect(),
+            (win_first..win_first + 4).rev().collect(),
         ],
         reversed: false,
     }];
@@ -256,9 +257,10 @@ fn stepped_strip() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
             radius: 1.0,
         },
         outer_loop,
+        // The top rim and the window run against the lower loop.
         inner_loops: vec![
-            (top_first..top_first + n_top as u32).collect(),
-            (win_first..win_first + 4).collect(),
+            (top_first..top_first + n_top as u32).rev().collect(),
+            (win_first..win_first + 4).rev().collect(),
         ],
         reversed: false,
     }];

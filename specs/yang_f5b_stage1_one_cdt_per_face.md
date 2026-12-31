@@ -246,11 +246,75 @@ meshes and is measured on the corpus, the sweep and a seed.
      (an equal, azimuth-matched ring pair gives the same triangle list):
      their index pairing is deleted, no mesh changes.
 2. **The chart faces first** (the cylinder chart and the cone charts),
-   boundary chains untouched: the paper's grid plus one constrained
-   triangulation replaces the seeded refinement. Deletes the seed step and
+   boundary chains untouched. *Built 2026-12-31:*
+   `stage1_tessellate::face_mesh::mesh_face_on_chart`, called by
+   `tessellate_lateral_holed_cdt` for every cylinder or cone face that is
+   not one of the structured families. The face is charted from its
+   loops (`face_chart`); the rectangle of the domain it covers is split
+   four ways until every cell passes Theorem A.2 at the face's d_ε
+   (`uniform_subdivision_level`); the grid's nodes inside the face and
+   the re-sampled boundary go into one constrained triangulation; a node
+   takes the (u, v) it was sampled at as its source. The seed step and
    its halving ladder, `Stage1ChartChordBound`, the universal cover, the
-   ribbon and its seam validation. Closes N61 for cones. No cross-face
+   ribbon and its seam validation, and the cone development with its
+   chart-crossing scan are deleted (1,150 lines of
+   `stage1_tessellate.rs`). N61 is closed for cones. No cross-face
    contract moves.
+
+   What the face is held to, each loud:
+   - *Its loops are its oriented boundary* (`BRepFace`: the outer loop
+     counter-clockwise seen from outside, a hole clockwise; a band's two
+     rims run against each other). Loops that bound no face on the domain
+     are refused (`DomainRefusal::Cycles`). The seeded path read no
+     direction; fourteen hand-built test fixtures broke the contract and
+     are oriented now. No corpus face does.
+   - *Its loop vertices are on its surface*, within d_ε
+     (`FaceMeshError::OffSurface`): the triangles' bound is a bound on
+     triangles whose corners are on the surface.
+   - *A disc is embedded*: its outer loop does not meet its own copy a
+     period on (`DomainRefusal::SelfOverlap`).
+   - *Its boundary does not return to a point it has left*
+     (`Stage1SelfTouchingLoop`, N74 / N78, read on the chart).
+   - *Its chords do not cross on the domain* (`Stage1ChartCrossing`,
+     §4.5.4).
+   - *Every triangle faces the way the face does.* A grid node the chart
+     holds inside the boundary may lie beyond a chord as the surface sees
+     it, because the chord is straight in space and not in the domain;
+     the triangle it makes there faces against the surface. Such a node
+     is outside the face's mesh boundary and is left out with the trimmed
+     area (§4.1.2). A triangle that faces against the surface between the
+     loops' own vertices is the boundary's sampling: where it stands on a
+     rim circle's chord the rim is re-sampled until its sagitta is inside
+     half the far vertex's distance (`flipped_rim_demand`, the rule the
+     planar faces already hold), and otherwise the face stops.
+
+   Measured on the corpus (`YANG_S1_FACE_MESH_LOG`; 359C / 0W / 10E /
+   5EE, no case changes category against the build before it): 3,718
+   face meshes in 66 cases — 2,923 cone discs, 575 cylinder azimuth
+   bands, 220 cylinder discs. 15,141 nodes on 649 of them lay beyond a
+   chord and were left out. 125 triangles on 79 of them join grid nodes
+   of more than one cell (§7 item 5). The facing check asked for denser
+   rims on 23 face meshes of six cases (`P0005`, `P0014`, `R0019`,
+   `R0032`, `R0044`, `R0100`), all CORRECT. With a node kept wherever
+   the chart holds it inside (no clearance), `P0049` stops at assembly
+   (`reassembled output would be non-2-manifold`): §7 item 6.
+
+   Rotation sweep: 1,383 OK / 99 ERR / 10 DIFF for 1,384 / 98 / 10 over
+   1,865 lines; 257 lines carry another mesh hash. The one mover,
+   `P0007` motion 3, is not the mesher's: its render mesh holds a
+   triangle under its body's f32 resolution, which the sweep does not
+   read and kernel-v2 now refuses
+   (`specs/kv2_patch_render_degeneracy_gate.md` §6c) — on the Stage 1
+   before this increment too. Prospector seed 6: 190C / 7E / 3T for
+   185C / 12E / 3T, 0 WRONG. Six candidates build that did not: 51 (the
+   deleted chart's `no seam wedge` wall), 105 and 144 (its `cone
+   periodic strip not yet supported` wall), 78 (`RefinementExhausted`),
+   102 (`RelocationCrossedCarrierVertex`), 97 (past the 600 s budget).
+   Candidate 107 stops on the budget where it stopped on
+   `RefinementExhausted`. Candidate 176 is lost loudly to the same
+   render refusal as `P0007` motion 3: on this increment's sampling its
+   render triangles stand 7.3e-9 tall under a floor of 8.0e-9, on the
+   sampling before it 2.0e-8.
 3. **The band family** (tube, zipper, frustum, strips) on the same chart.
    Cylinders get interior rows here, and §3's readers must move first:
    coincident-cylinder Stage 0 without the two-ring rule (N103's (rθ, z)
@@ -263,19 +327,34 @@ meshes and is measured on the corpus, the sweep and a seed.
 
 ## 7. Where the paper is silent
 
-Each needs the owner's reading before the increment that depends on it.
+Each needs the owner's reading. An increment that had to take one took
+the reading below and records it as UNSIGNED (ledger N125): open debt,
+not an approval.
 
 1. The base Bézier partition of an analytic surface (ours: spans of at
    most a quarter turn) and where u = 0 sits (the pinned frame, or the
-   B-Rep's seam vertex).
+   B-Rep's seam vertex). *Increment 2, UNSIGNED: quarter-turn spans from
+   the pinned frame's u = 0.*
 2. The finite "rectangular u-v domain" of a plane, cylinder or cone face.
+   *Increment 2, UNSIGNED: the bounding rectangle of the face's loops on
+   its chart.*
 3. Whether a ruled direction is split with the other (the literal "four
    sub-patches"), and whether the level is one per face or one per base
-   patch.
-4. The density at which the boundary curves are re-sampled.
+   patch. *Increment 2, UNSIGNED: both directions split together, one
+   level per face.*
+4. The density at which the boundary curves are re-sampled. *Untouched by
+   increment 2: the operand's rim count, raised where a rim chord passes
+   beyond a vertex of the face.*
 5. What "around the boundaries" keeps: which grid cells stay untouched,
-   and whether an all-grid triangle the CDT made is "inner".
-6. A grid point on, or within roundoff of, a boundary chord.
+   and whether an all-grid triangle the CDT made is "inner". *Increment
+   2, UNSIGNED: one triangulation of every node with the boundary; a
+   triangle of grid nodes from more than one cell is counted
+   (`FaceMesh::wide_inner`) and carries its own d(T) like a boundary
+   triangle.*
+6. A grid point on, or within roundoff of, a boundary chord. *Increment
+   2, UNSIGNED: a node nearer a chord than a quarter of a cell, in arc
+   length, is left out (`NODE_CLEARANCE`), and so is a node that lies
+   beyond a chord as the surface sees it (§6 item 2).*
 7. B-Rep seam edges as the chart's seam, against N122's chosen seam; an
    apex or pole on a boundary.
 8. Stage-0 crossings minted on chords as boundary vertices of a

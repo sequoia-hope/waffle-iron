@@ -13,6 +13,43 @@ When a probe confirms a diagnosis, replace PROBE with CONFIRMED + source.
 Re-generate the baseline column only from a committed `results.json`.
 
 
+## 2026-12-31 (F5b item 3 increment 2: cylinder and cone chart faces as the §4.1.1 grid and one triangulation — N61 RESOLVED; a render refusal at the body's scale)
+
+A cylinder or cone face outside the structured families is charted from
+its loops, its rectangle split four ways to Theorem A.2's bound, and its
+nodes triangulated once with the boundary
+(`stage1_tessellate::face_mesh::mesh_face_on_chart`;
+`refs/text/yang2025_hybrid_boolean.txt:316-321`, `:404-408`). Ledger N61,
+N125; matrix `4.1-10`, `4.1-16`; `specs/yang_f5b_stage1_one_cdt_per_face.md`
+§6 item 2.
+
+- **Corpus:** 359C / 0W / 10E / 5EE / 0T (release, 8 jobs, 900 s). No
+  category mover, 33 detail strings.
+- **Rotation sweep:** 1,383 OK / 99 ERR / 10 DIFF for 1,384 / 98 / 10 over
+  1,865 lines, 257 with another mesh hash. One mover, `P0007` motion 3:
+  `TessellationFailed { "render triangle collapsed at the body's render
+  precision" }` at the union. The refusal is new in kernel-v2 and holds
+  on the Stage 1 before this increment as well: that build's render mesh
+  already held a triangle under its body's f32 floor, and the sweep reads
+  bodies, Euler numbers and volumes, not triangles.
+- **Seed 6:** 190C / 7E / 3T for 185C / 12E / 3T, 0 WRONG.
+  - Gained: 51 (`no seam wedge`), 105 and 144 (`cone periodic strip not
+    yet supported`) — walls of the deleted chart; 78
+    (`RefinementExhausted`, `IllegalIntersection`); 102
+    (`RelocationCrossedCarrierVertex`); 97 (past the budget).
+  - 107: `RefinementExhausted` at 140 s → past the 600 s budget. Loud
+    both ways; F3's §4.5.2 loop.
+  - 176: CORRECT → ERROR at the render refusal. Without the refusal it
+    is WRONG (`no_degenerate_triangles`, 8 of 9,489): a boolean-output
+    cylinder face reaching 6.3 mm in a body reaching 16.7 mm holds pairs
+    of render nodes 1.3e-8 apart, triangles 7.3e-9 tall, over the face's
+    floor (3.0e-9) and under the body's (8.0e-9). The pairs are there on
+    the Stage 1 before this increment, 3.6e-8 apart and 2.0e-8 tall. The
+    B-Rep is the same either way (exact volume equal to ten digits);
+    customer of kernel-v2's render tessellation
+    (`specs/kv2_patch_render_degeneracy_gate.md` §6c), not of a Yang
+    milestone.
+
 ## 2026-12-30 (F5b item 1: d_ε from the model's bounding box — N85 RESOLVED; F0064 a named dip)
 
 `d_ε = 10⁻² · d`, `d` the diagonal of the B-Rep model's AABB

@@ -171,10 +171,10 @@ being applied to a channel this path does not read.
 N, `face_bounds[f] = cur / 2` with `cur` the bound in force
 (`current_face_bounds[f]`, else the operand chord budget
 `curved_chord_bound(edges).or(ellipse_rim_chord_bound)` — the same value
-`stage1_tessellate_once` hands the chart as `budget`). `cylinder_seed_step`
-already takes `sag_bound = min(budget, demand)`, so the seed step AND the
-interior census tighten together: round k enforces every interior chord's
-sagitta ≤ 1.496 / 2^k. On P0037 the body is clean after three rounds (bound
+`stage1_tessellate_once` hands the chart as `budget`). The face's d_ε is
+`min(budget, demand)` (`ChartBudget::d_eps`), and its grid is split until
+every cell passes Theorem A.2 at that bound (`face_mesh`): round k asks for
+1.496 / 2^k. On P0037 the body is clean after three rounds (bound
 0.187, N 33). The certificate for termination is the census itself: at
 bound 0.0935 (round 4) every interior chord spans ≤ 8.26° < 8.54°, so no
 corner chord can reach x < 36 whatever the grid phase.

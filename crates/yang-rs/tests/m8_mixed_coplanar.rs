@@ -623,7 +623,10 @@ fn windowed_half_cylinder(r: f64, z0: f64, z1: f64, a: f64, w0: f64, w1: f64) ->
                 axis_dir: Vector3::new(0.0, 0.0, 1.0),
                 radius: r,
             },
-            outer_loop: vec![0, 4, 1, 5],
+            // Counter-clockwise seen from outside: along the bottom arc, up
+            // the −x seam, back along the top arc, down the +x seam. The
+            // window runs the other way.
+            outer_loop: vec![0, 5, 1, 4],
             inner_loops: vec![vec![6, 8, 7, 9]],
             reversed: false,
         },

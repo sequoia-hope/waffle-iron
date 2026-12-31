@@ -1,6 +1,13 @@
 # Spec: yang Stage-1 curved holed-patch tessellation (partial-patch re-entry wall)
 
-Status: DRAFT (census complete; implementation not started)
+Status: the capability stands; the chart path this spec built for cylinder
+and cone faces (Slices A–I: the isometric unroll, the periodic ribbon, the
+seeded refinement and its halving ladder, the universal cover) is replaced by
+the paper's grid and one constrained triangulation per face
+(`specs/yang_f5b_stage1_one_cdt_per_face.md` §6 item 2, 2026-12-31). What
+this spec still describes of the live kernel: the planar chart crossing and
+`chart_rim_demand`, the P0008 planar-neighbour chord split, the torus patch,
+and the kernel-v2 conversion.
 Owner area: `crates/yang-rs` (Stage-1 tessellation) + `crates/kernel-v2` (to_yang_brep conversion)
 Milestone tag: **KV14** (curved partial-patch re-entry)
 References: [#24] Yang 2025 §4.1 (bijective Stage-1 tessellation); [#39] Livesu 2021 (simplified earcut CDT)

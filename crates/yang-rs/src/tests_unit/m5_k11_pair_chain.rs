@@ -73,7 +73,8 @@ fn tube_with_pair_window() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
             end: 1,
             curve: Curve::Circle {
                 center: Point3::new(0.0, 0.0, 1.0),
-                normal: Vector3::new(0.0, 0.0, 1.0),
+                // The top rim runs against the bottom one.
+                normal: Vector3::new(0.0, 0.0, -1.0),
                 radius: 1.0,
             },
         },

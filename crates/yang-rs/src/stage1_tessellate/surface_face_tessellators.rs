@@ -219,6 +219,7 @@ pub(crate) fn tessellate_cone_face(
     apex: Point3,
     axis_dir: Vector3,
     half_angle: f64,
+    face_d_eps: Option<f64>,
     out_verts: &mut Vec<Point3>,
     sources: &mut Vec<TessellationSource>,
     out_tris: &mut Vec<[u32; 3]>,
@@ -238,10 +239,9 @@ pub(crate) fn tessellate_cone_face(
             edge_planar,
             out_verts,
             sources,
-            ChartBudget::default(),
+            face_d_eps,
             apex,
             axis_dir,
-            LateralKind::Cone { half_angle },
             out_tris,
         );
     }
@@ -397,10 +397,9 @@ pub(crate) fn tessellate_cone_face(
             edge_planar,
             out_verts,
             sources,
-            ChartBudget::default(),
+            face_d_eps,
             apex,
             axis_dir,
-            LateralKind::Cone { half_angle },
             out_tris,
         );
     }

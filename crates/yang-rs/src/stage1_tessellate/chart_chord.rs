@@ -1,17 +1,16 @@
-//! KV14 Slice G — the Stage-1 chart chord contract (spec
-//! `yang_stage1_curved_holed_patch` §"Slice G"; Yang §4.1: "triangulate the
-//! rectangular u-v domain until reaching the given distance tolerance d_ε").
+//! The bound a cylinder or cone chart face is meshed to (Yang §4.1.1: "until
+//! reaching the given distance tolerance d_ε"), and a census of a cylinder
+//! mesh's edges against a sagitta bound.
 //!
-//! Stage 3 / Stage 4 read the operand's chord budget back as an upper bound
-//! on how far a mesh point sits from its analytic surface. For a flat
-//! triangle on a cylinder of radius `r` the worst radial deficit is at the
-//! midpoint of its widest-azimuth edge, `r·(1 − cos(Δθ/2))`. The canonical
-//! tube meets the budget by construction (every edge spans one rim step);
-//! a boundary-only chart CDT does not (R0026: 39°–41° diagonals against a
-//! 32.7° rim step, 1.50 × d_ε). These helpers derive the domain-grid step
-//! from the budget and census the emitted edges against it.
+//! For a flat triangle on a cylinder of radius `r` the worst radial deficit
+//! is at the midpoint of its widest-azimuth edge, `r·(1 − cos(Δθ/2))`. The
+//! face's grid meets its bound by Theorem A.2 (`face_mesh`); the census is
+//! the tests' independent reading of the mesh that came out (R0026: a
+//! boundary-only triangulation fanned a rim vertex across 39°–41° against a
+//! 32.7° rim step, 1.50 × d_ε).
 
 /// Wrapped azimuth difference `|θ_b − θ_a|` in `[0, π]`.
+#[cfg(test)]
 pub(crate) fn azimuth_span(a: f64, b: f64) -> f64 {
     let two_pi = 2.0 * std::f64::consts::PI;
     let d = (b - a).rem_euclid(two_pi);
@@ -20,6 +19,7 @@ pub(crate) fn azimuth_span(a: f64, b: f64) -> f64 {
 
 /// Radial deficit at the midpoint of a flat chord spanning `dtheta` of
 /// azimuth on a cylinder of radius `radius`.
+#[cfg(test)]
 pub(crate) fn cylinder_chord_sag(radius: f64, dtheta: f64) -> f64 {
     radius * (1.0 - (0.5 * dtheta).cos())
 }
@@ -33,47 +33,23 @@ pub(crate) struct ChartBudget {
     /// A per-face demand from the self-contact guard (`face_chord_demands`):
     /// a skin thinner than the surface's own chord sag. Never looser.
     pub(crate) demand: Option<f64>,
-    /// The global rim step `2π / n_seg` the operand's rims were sampled at —
-    /// a CAP on the grid step so the domain grid is phase-matched to the
-    /// rims (it never tightens the bound: a short arc edge's chain step is
-    /// its whole sweep, not the rim density — the R0026 first-cut trap).
-    pub(crate) rim_step: Option<f64>,
 }
 
-/// The domain-grid azimuth step for a cylinder chart and the sagitta bound it
-/// enforces: `sag_bound = min(budget, demand)` and `Δθ_seed = 2·acos(1 −
-/// sag_bound / r)`, capped at the rim step and at the tube's N = 3 floor
-/// (2π/3). The rim step, derived from `max_r`, is never coarser than the
-/// budget's own step at `r ≤ max_r`, so a budget-bounded face gets a grid
-/// phase-matched to its rims. `None` when no budget or demand is known —
-/// the caller stays boundary-only rather than invent a constant.
-pub(crate) fn cylinder_seed_step(radius: f64, b: ChartBudget) -> Option<(f64, f64)> {
-    if !(radius.is_finite() && radius > 0.0) {
-        return None;
+impl ChartBudget {
+    /// The face's own d_ε: the operand's bound, or the tighter demand the
+    /// face carries (a §4.5.2 refinement, a thin skin).
+    pub(crate) fn d_eps(&self) -> Option<f64> {
+        let pos = |x: Option<f64>| x.filter(|v| v.is_finite() && *v > 0.0);
+        match (pos(self.budget), pos(self.demand)) {
+            (Some(x), Some(y)) => Some(x.min(y)),
+            (Some(x), None) | (None, Some(x)) => Some(x),
+            (None, None) => None,
+        }
     }
-    let floor_step = 2.0 * std::f64::consts::PI / 3.0;
-    let pos = |x: Option<f64>| x.filter(|v| v.is_finite() && *v > 0.0);
-    let sag_bound = match (pos(b.budget), pos(b.demand)) {
-        (Some(x), Some(y)) => x.min(y),
-        (Some(x), None) | (None, Some(x)) => x,
-        (None, None) => return None,
-    };
-    let c = 1.0 - sag_bound / radius;
-    let mut step = if c <= -1.0 {
-        floor_step
-    } else {
-        (2.0 * c.clamp(-1.0, 1.0).acos()).min(floor_step)
-    };
-    if let Some(r) = pos(b.rim_step) {
-        step = step.min(r);
-    }
-    if !(step.is_finite() && step > 0.0) {
-        return None;
-    }
-    Some((step, sag_bound))
 }
 
 /// Census of a cylinder chart triangulation's edges against a sagitta bound.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ChartSagCensus {
     pub(crate) n_interior: usize,
@@ -90,6 +66,7 @@ pub(crate) struct ChartSagCensus {
 /// azimuth about the cylinder axis, `is_boundary_chord` says whether the edge
 /// is a boundary chord (governed by its own sampling contract) rather than an
 /// interior diagonal the CDT chose. Violation = `sag > bound·(1 + 1e-9)`.
+#[cfg(test)]
 pub(crate) fn chart_sag_census(
     tris: &[[u32; 3]],
     radius: f64,
@@ -126,13 +103,4 @@ pub(crate) fn chart_sag_census(
         }
     }
     c
-}
-
-thread_local! {
-    /// Test-only override of the chart seed — per THREAD, so parallel unit
-    /// tests never interfere: `Some(false)` forces the boundary-only CDT (the
-    /// pre-Slice-G path), `Some(true)` or `None` (production) the seeded path.
-    /// (The `YANG_S1_CHART_SEED` env gate was deleted 2026-10-16.)
-    pub(crate) static CHART_SEED_OVERRIDE: std::cell::Cell<Option<bool>> =
-        const { std::cell::Cell::new(None) };
 }

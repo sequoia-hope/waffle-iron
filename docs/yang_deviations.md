@@ -60,7 +60,7 @@ Written 2026-10-14 under the directive. Each row names the mechanism the convers
 | P0035 (10-12) | kernel-v2 seam bridge clears boundary nodes by the render floor | kernel-v2 render tessellator — **no yang deviation** | — |
 | P0036 (10-12) | §4.5.3 carried-curve overtake arm (exact parameter order) | **N29 amended** (second detector arm; faithful in direction, N29's posture) | §4.5.3 |
 | P0037 (10-12) | self-contact guard halves the cylinder CHART bound | **substitute** for §4.1 d_ε certificate (N5/N61) | §4.1 |
-| P0038 (10-12) | universal-cover chart for a sheared lateral | **N5/N61 amended** — a chart choice inside "discretize each patch independently" (`:397-402`); folds into Phase 3 | §4.1.2 |
+| P0038 (10-12) | universal-cover chart for a sheared lateral | **N5/N61 amended** — a chart choice inside "discretize each patch independently" (`:397-402`); since 2026-12-31 the face chart walks every loop on the cover of its domain and the separate unroll is deleted (N61) | §4.1.2 |
 | P0039 (10-12) | §4.5.2 STOP ladder runs to the ceiling | **N62/N67 amended — faithful**: "repeated if optimization failure persists" (`:667-668`) | §4.5.2 |
 | P0040 + generalization (10-12/13) | §4.5.1 transit certifies the landing side; a crease's divider is its OTHER surface for every planar conic | ~~**faithful**~~ — §4.5.1 step rescaling onto the boundary curve (`:680-686`). **Withdrawn 2026-10-17 (N87):** the transit applies that step to a boundary / corner point, the class the paper sends to §4.5.2 (`:635-657`) | §4.5.1 |
 | P0041 (10-12) | kernel-v2 body splitter clusters by orientation + containment | kernel-v2 — **no yang deviation**; adopted N33's conservative AABB | — |
@@ -160,7 +160,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N58 | **OPEN** (reopened 2026-10-30; amended 2026-11-24: `repair_fan_cluster` and its seam-order canonicalization are DELETED — the §4.4.1 update replaces lapping triangles by the CDT of their boundary. What stays open is the chain decimation: `stage4_chain_decimate::decimate_patch_chains_441` decimates arrangement polylines by forward §4.3.4 where the paper inserts by parameter-domain midpoint subdivision, the `0`-operand-vertex closed-loop `point_cmp` start sample, and `N105` class-(b) elision) | §4.4.1 polyline chain decimation (formerly also the #169 P3b inc-4c Stage-4 post-merge fan re-CDT + seam-order canonicalization) |
 | N59 | RESOLVED 2026-08-24 (same-session fix; P5 convention) | §4.5.3 reversal sweep covered TYPED chains only — pair-relocated (untyped) chains never swept; fixed by the pair-site arm (spec `yang_453_pair_chain_reversal.md`), R0028+R0025 convert, R0032 advances to a NotSupported boundary |
 | N60 | RESOLVED (flipped always-on 2026-08-26; blockers R0054/F0085 fixed structurally; amended 2026-10-30 — every chord between two different surfaces, one curved, typed from carried curves or the surfaces' intersection) | §4.4.2 output boundary-curve restoration — carried same-input circles re-typed onto their input rims; the KV9-F2a fold family's owner |
-| N61 | RESOLVED for cylinders (2026-09-11, KV14 Slice G); OPEN for cones | Stage-1 curved chart CDT (holed / partial laterals) was boundary-only — no §4.1 domain triangulation to d_ε; interior diagonals exceeded the chord budget downstream bands read back (R0026) |
+| N61 | **RESOLVED 2026-12-31** (roadmap F5b item 3, increment 2: a cylinder or cone chart face is the §4.1.1 grid and one constrained triangulation, `stage1_tessellate::face_mesh`; the cylinder's seeded refinement of 2026-09-11 is deleted with its halving ladder) | Stage-1 curved chart CDT (holed / partial laterals) was boundary-only — no §4.1 domain triangulation to d_ε; interior diagonals exceeded the chord budget downstream bands read back (R0026) |
 | N62 | **OPEN — reopened 2026-10-17** (matrix M-1: whole-op recompute, region from the site not C_p, no splice); the loop itself landed 2026-10-14 (Phase 1c), its ceiling LOUD 2026-10-16 | §4.5.2 refines the WHOLE op at d_ε/2, d_ε/4 under the Q3 guard shell instead of the traversed patches + one-ring with a local splice — strictly more refinement, paid only by an already-failed op |
 | N63 | RESOLVED (2026-09-21, B2 pipe checkpoint 1) | Stage-4 torus implicit-pair relocation STOPped on an operand's OWN G1 cylinder↔torus rim (a tangent pair, rank-deficient by construction) although the vertex lies on the shared rim exactly; now skipped at a tangent pair off the intersection curve. NOTE: the projection of an operand's own transversal rim vertices is KEPT — it corrects Stage-1 samples of recovered rims that sit off the torus (R0026), a §4.4.2 restoration gap in its own right. **EXTENDED 2026-10-02 (SI5 C5b)**: the same skip in the TRIPLE arm (torus + two partners) for an operand's own vertex where the torus is tangent to either partner — every fillet CORNER is one (torus G1 to the cylinder it rounds + the third face), and the first boolean on an ingested fillet STOPped there (`LocalRefinementRequired`, `relocate_onto_implicit_triple` None); a tangency ON an intersection curve stays the loud STOP |
 | N64 | PROPOSED (extension, 2026-09-27, P0001; paper silent; awaiting a prose sign-off request — A15.7; amended 2026-11-13: arm 2's customer measured) | §4.5.5 is applied one dimension DOWN: an edge (or vertex) of one operand within the #178 coincidence line of a partner planar face is identified onto the plane and its sub-segments inside the face become identically-sampled shared mesh edges (crossings minted into every copy of both crossed edges, inside endpoints as interior Steiner points, the sub-segment as an interior CDT constraint). The paper's §4.5.5 addresses coplanar FACE pairs only; its stated rationale (discretization does not maintain coplanarity) and remedy (identical sampling on the shared part) are what the arm implements |
@@ -192,7 +192,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED; the seating reads its window from the mesh — a crossing on a crease vertex, a strip that reaches the crease at a vertex, a first row thinner than the arc — and declines only a continued point outside S1's triangles; one planner for both collections of failures, on every surface pair; a region that declines goes to §4.5.2 on its own) | §4.5.1 for INTERIOR points: two readings unsigned |
 | N91 | OPEN (2026-10-16, matrix M-3; 2026-10-27 F4 Steps 2–4: §4.3 tangency-point Newton, Stage-1 `cyl_cyl_tangent_points` retirement, `GaussMap` admission + Bajaj small-loop tracing + §4.3.4 midpoint refinement + §4.4.1 / Fig. 11(c) local chart CDT, exact Fig. 10(c) barycenter seeding, and `:502-506` L curve-redundancy removal landed) | Tangent points, small loops and sub-band contacts: all §4.2.2/§4.3 tangency & interior small-loop mechanisms (`stage4_tangency.rs`, `gauss_map.rs`, `stage4_small_loop.rs`, `C0116`) landed; non-cylinder 0D tangent mesh insertion (`N82`), post-collapse single-survivor census (`N81`), and external 0D solid kiss policy (`C0107`–`C0109`) remain open |
 | N92 | **RESOLVED** (2026-10-27, roadmap F4 Step 3; folded into N91 from parked branch `agy/f4-n92-gaussmap` `1519f6ed`) | Closed-form conservative `GaussMap` (`crates/yang-rs/src/gauss_map.rs`, all 5 analytic surfaces) is wired in its §4.2.2 (`:440-446` R, Fig. 10(b) `:489-491` L) role as the admission test for `< 2d_ε` non-crossing small-loop / tangency candidate areas (`stage4_small_loop.rs`, `stage4_tangency.rs`) with zero trim-boundary exemption (`C0116` admitted unconditionally; orthogonal proximity pruned); Bézier Theorem 4.1 remains out of scope under D14 |
-| N93 | OPEN (2026-10-16, matrix M-6; 2026-10-27: Stage-1 `d(T)` (`BRep::tri_dt`) + loud `DtError` certificate check LIVE; inner Theorem A.2 `ω + d < d_ε` subdivision open under F5 item 3 / N5 / N61; 2026-12-30: the A.2 test and the uniform level built in `param_surface`, unwired) | Stage 1 computes and checks `d(T)` per triangle (`BRep::tri_dt`), while inner `≤ d_ε` certification awaits Theorem A.2 sub-patch subdivision |
+| N93 | OPEN (2026-10-16, matrix M-6; 2026-10-27: Stage-1 `d(T)` (`BRep::tri_dt`) + loud `DtError` certificate check LIVE; inner Theorem A.2 `ω + d < d_ε` subdivision open under F5 item 3 / N5 / N61; 2026-12-30: the A.2 test and the uniform level built in `param_surface`, wired for cylinder and cone chart faces 2026-12-31, whose grid cells pass it by construction; the structured families, spheres and tori wait on increments 3–4) | Stage 1 computes and checks `d(T)` per triangle (`BRep::tri_dt`), while inner `≤ d_ε` certification awaits Theorem A.2 sub-patch subdivision |
 | N94 | PROPOSED (2026-10-16, matrix M-7; its pairing with a D14 analytic-only signature lapsed 2026-10-27 — re-adjudicated with F5's generic surface interface) | Boundary curves are restored as 3D analytic curves; no parametric-domain p-curves (`:581-594`) |
 | N95 | **RESOLVED** (2026-10-17, found and fixed the same day; corpus 350C / 0W / 19E / 5EE / 0T, R0044 TIMEOUT → CORRECT, zero drift) | cherchi-rs Stage-2 detection and input prep departed from the Cherchi 2020 reference in COMPLEXITY: an O(n²) broad phase, every shared-vertex / shared-edge neighbour pair reported (the reference reports only `INTERSECT`), and two O(n²) linear interners where the reference hashes |
 | N96 | **RESOLVED** (2026-10-18, found and fixed the same day; corpus 353C / 0W / 16E / 5EE / 0T, P0005 / P0020 / R0070 ERROR → CORRECT, zero drift) | The §4.5 domain certificate (T2) tested a crossing of a curved crease on its WHOLE circle / conic, not on the edge's arc — steps crossing a flank plane centimetres from a millimetre arc fired as leaving the face |
@@ -224,6 +224,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N122 | OPEN (2026-11-18; F2 — the update's one chart since 2026-11-20; a torus with holes in it is charted as its whole domain, and the fan rebuilds run on it, since 2026-12-05) | The §4.4.1 domain chart supplies the seam and degenerate edges our faces lack: a patch that wraps a period is cut along a chosen seam (both periods: along one circle of each family), an apex or pole inside a patch is a degenerate polygon edge whose double-degenerate CDT triangles are dropped, and the CDT's Delaunay criterion runs in the chart scaled to arc length at the patch centre; the paper's NURBS faces carry seams and degenerate edges in the face loop (`:560-561`) |
 | N123 | OPEN (2026-12-05; F6 — found by the F2 review of the patch merge, audit 4.4-21) | `merge_same_plane_patches` joins edge-adjacent patches on one plane across original B-Rep boundary edges and emits them as one face, dropping the boundary curve §4.4.2 keeps (`:586-590`); off, the corpus holds and 13 rotation-sweep lines are lost (`R0015`, `R0079`, `R0021`, `R0023`, `C0043`), one of them quietly |
 | N124 | OPEN (2026-12-22; F3 L2b — found reading R0081 moved rigidly; the freeze was the audit's unledgered "pre-scan `exact_junctions`" line) | Before Stage 4 builds its curve maps, a vertex on three or more distinct surfaces and within the roundoff band of every one is frozen: it enters no curve map, no junction map and no audit. The paper optimizes point pairs of two surfaces and collects those that "cannot converge to a distance of 0" (`:641-642`); it has no such pre-check. Until 2026-12-22 the check read a cone's radial residual, which is the distance times sec α, against the distance band, and refused vertices 5e-15 … 1.2e-12 from near-flat cones (888 readings in seven sweep cases); it reads the distance now, and R0081 under motion 1 converts |
+| N125 | OPEN — UNSIGNED readings (2026-12-31; F5b item 3, `specs/yang_f5b_stage1_one_cdt_per_face.md` §7) | Where §4.1.1–§4.1.2 are silent, the Stage-1 face mesher took a reading without the owner's: the base partition is spans of a quarter turn from the pinned frame's u = 0; the "rectangular u-v domain" of a trimmed cylinder or cone face is the bounding rectangle of its loops; both directions are split together, one level per face; every node goes into one triangulation with the boundary, and a triangle of nodes from more than one cell carries its own d(T); a node within a quarter of a cell of a chord, or beyond a chord as the surface sees it, is left out |
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
 
@@ -6172,12 +6173,20 @@ with a ≤ 3-halving ladder and the typed `Stage1ChartChordBound` STOP
 §"Slice G"). Category-identical corpus (281C / 0W / 25E / 4EE / 0T); R0026
 advances to Stage 4.
 
-**State:** RESOLVED for the cylinder kind (2026-09-11); **OPEN for the cone
-kind** (Slice E) — a cone chord's deficit depends on the local radius along
-the chart, not Δθ alone; 2,275 cone chart faces in the corpus census are still
-boundary-only (no case is known to STOP on it; R0044's thin-band cone faces
-are the likely first customer). Related: N9 (planar no-Steiner CDT — a plane
-has no chord error, so N9 stays PERMANENT).
+**State:** RESOLVED (2026-12-31, roadmap F5b item 3 increment 2). The
+seeded refinement was a stand-in for the paper's grid on cylinders only,
+and cone charts had none. Both kinds are now meshed as §4.1.1 + §4.1.2
+describe (`stage1_tessellate::face_mesh::mesh_face_on_chart`): the face is
+charted on its surface's parameter domain from its loops, the rectangle it
+covers is split four ways until every cell passes Theorem A.2 at the
+face's d_ε, and the grid's nodes inside the face are triangulated once
+with the re-sampled boundary. `cylinder_seed_step`, the halving ladder and
+its `Stage1ChartChordBound` stop, the universal cover, the ribbon and the
+cone development are deleted. Corpus 359C / 0W / 10E / 5EE, no case
+changing category; 3,718 face meshes in 66 cases. The readings the mesher
+had to take where the paper is silent are N125 (UNSIGNED). Related: N9
+(planar no-Steiner CDT — a plane has no chord error, so N9 stays
+PERMANENT).
 
 ### N62 — §4.5.2 refines the WHOLE op, not the traversed patches + one-ring (flipped always-on 2026-09-17, C0065)
 
@@ -9721,8 +9730,10 @@ boundary in the mesh's direction (20,056 of 20,057), a primitive's face
 carries its seam in its loop (1,663), and the loops' chart is the
 triangles' chart on all 21,641 disc, azimuth-band and cap rows, each hole
 on the period copy its outer loop encloses. Torus tube
-bands (70) and whole spheres and tori (9) are refused by name. Nothing
-meshes a face from it yet (spec §5b, §6).
+bands (70) and whole spheres and tori (9) are refused by name. Since
+2026-12-31 the cylinder and cone chart faces are meshed from it (N61,
+N125; spec §6 item 2); a disc whose outer loop meets its own copy a period
+on is refused (`DomainRefusal::SelfOverlap`).
 
 ### N94 — Boundary curves are restored as 3D analytic curves; no parametric-domain (p-)curves (matrix M-7)
 
@@ -11150,6 +11161,60 @@ a recorded fast path with a pin. **State: OPEN** (found and built
 Read on `R0023` only: a later feature of the document meets two faces on one plane where the merge leaves one, and Stage 0's overlay refuses a face that overlaps more than one coplanar face (N25). What the other four lack was not read.
 
 **Remediation.** Roadmap F6 (Stage 0 and emission): the merge goes when a boolean whose operand carries several faces on one plane builds without it — the n-ary §4.5.5 overlay (N25) for `R0023`, the others to be read first. It is not removed as a dip: one of its customers is quiet. **State: OPEN** (found 2026-12-05).
+
+### N125 — the Stage-1 face mesher's readings where §4.1.1–§4.1.2 are silent (UNSIGNED)
+
+**Paper.** §4.1.1 (`refs/text/yang2025_hybrid_boolean.txt:316-321`): a
+surface is "decomposed into piecewise rational Bézier patches", and a patch
+whose distance to its quadrilateral exceeds d_ε "is subdivided into four
+sub-patches until the tolerance is fulfilled". §4.1.2 (`:404-408`): "we
+first triangulate the rectangular u-v domain until reaching the given
+distance tolerance d_ε. Then, for each boundary curve, apply constrained
+Delaunay triangulation … to retriangulate the two adjacent surfaces around
+the boundaries", and the trimmed area is removed. The paper's surfaces are
+NURBS patches with a rectangle of their own; ours are analytic surfaces
+with no patch structure and faces trimmed out of an unbounded domain.
+
+**What the mesher does** (`stage1_tessellate::face_mesh::mesh_face_on_chart`,
+cylinder and cone chart faces since 2026-12-31), each a reading the owner has
+not given:
+
+1. *The base partition* is spans of at most a quarter turn, counted from
+   the u = 0 of the surface's pinned frame.
+2. *The rectangle* is the bounding rectangle of the face's loops on its
+   chart.
+3. *Both directions are split together* — a cylinder's straight direction
+   with its curved one — and the level is one per face.
+4. *One triangulation* takes every node inside the face together with the
+   boundary. A triangle of grid nodes from more than one cell is not a
+   cell Theorem A.2 was asked about; it carries its own d(T) like a
+   boundary triangle (125 such triangles on 79 of the corpus's 3,718 face
+   meshes).
+5. *A node within a quarter of a cell of a boundary chord* (arc length) is
+   left out. With no clearance `P0049` stops at assembly (`reassembled
+   output would be non-2-manifold`): a node a hair from a chord makes a
+   sliver the later stages cannot carry.
+6. *A node beyond a chord as the surface sees it* is left out. A chord is
+   straight in space and not on the chart, so the chart can hold a node
+   inside the boundary that the mesh's own boundary has already passed;
+   the triangle it makes faces against the surface. This is the trimmed
+   area read on the mesh (15,141 nodes on 649 of the 3,718 face meshes,
+   all on cones, whose rim chords sag along the surface as well as into
+   it).
+
+**How it departs from the paper.** Items 1–3 choose a patch structure the
+paper's input brings with it. Items 4–6 decide which grid points survive
+the boundary's reconstruction, which the paper leaves to CGAL and to
+[Diazzi et al. 2023].
+
+**Remediation.** The owner's reading of each
+(`specs/yang_f5b_stage1_one_cdt_per_face.md` §7). Items 1–2 go when a face
+carries its own patch and seam (D14). **State: OPEN, UNSIGNED** (2026-12-31).
+
+Measured with the mesher wired (one build, 2026-12-31): corpus 359C / 0W /
+10E / 5EE with no case changing category; rotation sweep 1,383 OK for
+1,384, its one mover a render refusal that holds on the Stage 1 before it
+(`P0007` motion 3); seed 6 190C / 7E / 3T for 185C / 12E / 3T, 0 WRONG.
 
 ### N112 — Stage-4 beyond-corner vertex collapse onto Stage-1 minted junctions (`trim_beyond_corner_phantoms`)
 

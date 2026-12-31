@@ -86,6 +86,9 @@ pub(crate) enum DomainRefusal {
     DegenerateVertices,
     /// The cycle windings and covered degenerate points fit no class.
     Cycles,
+    /// A disc's outer loop meets its own copy one period on: the face is
+    /// wider than a turn on some iso-line and is not an embedded disc.
+    SelfOverlap,
     /// No seam clear of every cycle exists.
     NoSeam,
     /// A cycle is shorter than 3 vertices, a vertex is in no triangle, or the
@@ -1065,6 +1068,30 @@ impl ChartFacts {
                             .ok_or(DomainRefusal::Cycles)?;
                         let outer_pts = &walks[oi].pts;
                         let ring: Vec<u32> = (0..outer_pts.len() as u32).collect();
+                        // An embedded disc lifts to the cover one-to-one:
+                        // its loop and the loop's copy a period on neither
+                        // cross nor hold a vertex of one another.
+                        for ax in 0..2 {
+                            let Some(p) = ctx.period[ax] else {
+                                continue;
+                            };
+                            let moved: Vec<Uv> =
+                                outer_pts.iter().map(|&q| shifted(q, ax, p)).collect();
+                            let crosses = crate::stage1_tessellate::chart_polygon_crossings(&[
+                                outer_pts.clone(),
+                                moved.clone(),
+                            ])
+                            .iter()
+                            .any(|(a, b)| a.0 != b.0);
+                            let nested =
+                                moved.iter().any(|&q| point_in_polygon(q, &ring, outer_pts))
+                                    || outer_pts
+                                        .iter()
+                                        .any(|&q| point_in_polygon(q, &ring, &moved));
+                            if crosses || nested {
+                                return Err(DomainRefusal::SelfOverlap);
+                            }
+                        }
                         let on_outer: BTreeSet<u32> = walks[oi].verts.iter().copied().collect();
                         let steps = |ax: usize| -> Vec<f64> {
                             match ctx.period[ax] {

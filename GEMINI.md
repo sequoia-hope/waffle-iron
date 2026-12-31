@@ -489,6 +489,29 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   `wasm_bridge::tools::mutates`**, or its answer carries no model and the
   page shows stale state until an unrelated update arrives (material tools,
   fixed 2026-11-02).
+- **A hand-built yang-rs face must follow `BRepFace`'s loop orientation.**
+  The outer loop runs counter-clockwise seen from outside and a hole
+  clockwise; a band's two rims run against each other. The Stage-1 face
+  chart reads direction and refuses loops that bound no face on the domain
+  (`DomainRefusal::Cycles`). The chart it replaced read none, and fourteen
+  fixtures that broke the contract passed on it.
+- **A grid node the chart holds inside a face can lie beyond a chord in
+  space.** A rim chord is straight in space and curved on the domain; on a
+  cone its sag runs along the surface, and the triangle a node makes
+  beyond it faces against the surface. Re-sampling the whole rim for it
+  moves every mesh downstream (`P0046` stopped): the node is trimmed area
+  and is left out (`face_mesh`, ledger N125).
+- **A feature that adds to a body falls back when its union fails.**
+  `Extrude: Auto-union failed … Body created as standalone` is a WARNING,
+  and a replay then tessellates the standalone body: read the warnings
+  before the triangle count.
+- **The rotation sweep does not read triangles.** It compares bodies, Euler
+  numbers and volumes, so a render mesh with a sub-resolution triangle is
+  `OK` there. kernel-v2 refuses one at the body's scale
+  (`body_subresolution_gate`); `P0007` motion 3 held one unseen.
+- **`tar x` restores old modification times and cargo then rebuilds
+  nothing.** After swapping a crate's sources back from an archive, `touch`
+  them, or the next binary is the previous sources'.
 
 ## 5. Machine rules
 

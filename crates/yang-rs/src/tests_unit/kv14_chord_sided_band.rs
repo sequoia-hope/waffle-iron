@@ -192,20 +192,6 @@ fn shoelace(poly: &[[f64; 2]]) -> f64 {
     0.5 * a.abs()
 }
 
-fn tri_area(t: &Stage1Tess, tri: &[u32; 3]) -> f64 {
-    let a = t.verts[tri[0] as usize].as_array();
-    let b = t.verts[tri[1] as usize].as_array();
-    let c = t.verts[tri[2] as usize].as_array();
-    let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    let n = [
-        e1[1] * e2[2] - e1[2] * e2[1],
-        e1[2] * e2[0] - e1[0] * e2[2],
-        e1[0] * e2[1] - e1[1] * e2[0],
-    ];
-    0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
-}
-
 /// The patch is a bounded, watertight, conformal, outward-facing
 /// tessellation of the face: its count-1 (boundary) mesh edges are EXACTLY
 /// the loop's sampled segments — every arc-chain and chord-run vertex is on
@@ -287,12 +273,17 @@ fn assert_chord_sided_band(fx: &Fixture, t: &Stage1Tess) {
         signs.iter().all(|&s| s > 0.0) || signs.iter().all(|&s| s < 0.0),
         "a triangle is folded in the development: signed areas {signs:?}"
     );
-    // Area sanity: the flat facets fill the developed region (the reference
-    // draws the sides straight in the chart, a second-order approximation of
-    // a 3D chord's image, so this is a 1% band, not an inscribed bound; a
-    // double cover or a missing strip would be a whole facet away).
+    // Area sanity: the facets fill the developed region. The development is
+    // an isometry of the surface, so a facet's developed area is what it
+    // covers of the face: a double cover or a missing strip is a whole facet
+    // away. (The reference draws the sides straight in the chart, a
+    // second-order approximation of a 3D chord's image, so this is a 1% band.
+    // The flat facets' own areas are not the measure: the one triangle on a
+    // side chord across 20° of azimuth stands from the chord, 0.015 under the
+    // surface at its middle, to a node on the surface, and is a fifth larger
+    // than what it covers.)
     let reference = shoelace(&fx.dev_polygon);
-    let area: f64 = t.tris.iter().map(|tri| tri_area(t, tri)).sum();
+    let area: f64 = signs.iter().map(|s| s.abs()).sum();
     assert!(
         (area - reference).abs() <= 0.01 * reference,
         "patch area {area} vs developed region {reference}"

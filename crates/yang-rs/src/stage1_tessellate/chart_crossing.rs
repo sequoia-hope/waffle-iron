@@ -5,8 +5,10 @@
 //! [`chart_rim_demand`] turns the crossings that involve a RIM chord into
 //! the rim segment count that clears them — the crossed vertex's radial
 //! distance to the rim halves the allowed sagitta (a factor-2 margin).
-//! [`cone_chart_rim_demand`] is its cone-development form; the planar CDT
-//! path feeds it the circle itself.
+//! The planar CDT path feeds it the circle itself. A cylinder or cone face is
+//! held to the same rule on its mesh: [`flipped_rim_demand`] reads the
+//! triangles that face against the surface, each standing on a rim chord
+//! that passes on the far side of one of the face's vertices.
 //!
 //! Anchors: R0044 face 173 at N = 131 — its two rims clear each other
 //! (gap 2.25, sag 1.06) but a rim chord 176 units long still passes over
@@ -168,17 +170,7 @@ pub(crate) fn chart_rim_demand(
             if !d.is_finite() {
                 continue; // every crossed endpoint is ON the rim (or NaN)
             }
-            let sag = |n: usize| rc.radius * (1.0 - (std::f64::consts::PI / n as f64).cos());
-            let mut n = 3usize;
-            let mut ok = true;
-            while sag(n) > d / 2.0 {
-                n += 1;
-                if n > 4096 {
-                    ok = false;
-                    break;
-                }
-            }
-            if ok {
+            if let Some(n) = rim_demand_at(rc.radius, d) {
                 demand = Some(demand.map_or(n, |m: usize| m.max(n)));
             }
         }
@@ -186,92 +178,60 @@ pub(crate) fn chart_rim_demand(
     demand
 }
 
-/// [`chart_rim_demand`] on a CONE chart (the isometric development, where a
-/// rim circle is an arc about the origin): `rim_radius(c) = Some(r)` names a
-/// rim chord's circle by its 3-D radius, and the rim's chart radius is
-/// `ℓ = ‖c.first‖` (the chord's own first vertex lies on the rim's image).
-pub(crate) fn cone_chart_rim_demand(
-    polys: &[Vec<cad_primitives::Point2>],
-    crossings: &[(ChartSeg, ChartSeg)],
-    rim_radius: impl Fn(ChartSeg) -> Option<f64>,
+/// The smallest rim segment count whose sagitta `radius·(1 − cos(π/N))` is
+/// inside half of `d`; `None` past 4096 (a true near-tangency: the loud stop
+/// stands, P9).
+pub(crate) fn rim_demand_at(radius: f64, d: f64) -> Option<usize> {
+    let sag = |n: usize| radius * (1.0 - (std::f64::consts::PI / n as f64).cos());
+    let mut n = 3usize;
+    while sag(n) > d / 2.0 {
+        n += 1;
+        if n > 4096 {
+            return None;
+        }
+    }
+    Some(n)
+}
+
+/// A rim circle in space: centre, unit normal, radius.
+pub(crate) type RimCircle = ([f64; 3], [f64; 3], f64);
+
+/// The rim segment count that clears a face mesh's `flipped` triangles
+/// (each its three vertex ids and their positions). A triangle faces against
+/// its surface because one of its edges is a boundary chord passing on the
+/// far side of the triangle's third vertex; where that chord is a rim
+/// circle's (`rim(a, b) = Some(_)`), the rim must keep its sagitta inside
+/// half the third vertex's distance `d` to the circle
+/// ([`rim_demand_at`]). A third vertex within `1e-9·(1 + radius)` of the
+/// circle is on the rim and derives nothing. The demand is the max over the
+/// triangles; `None` when no flipped triangle stands on a rim chord.
+pub(crate) fn flipped_rim_demand(
+    flipped: &[([u32; 3], [[f64; 3]; 3])],
+    rim: impl Fn(u32, u32) -> Option<RimCircle>,
 ) -> Option<usize> {
-    chart_rim_demand(polys, crossings, |seg @ (pi, k): ChartSeg| {
-        let radius = rim_radius(seg)?;
-        let p = polys[pi][k % polys[pi].len()];
-        let ell = (p.x() * p.x() + p.y() * p.y()).sqrt();
-        Some(RimChart {
-            center: (0.0, 0.0),
-            ell,
-            radius,
-        })
-    })
-}
-
-/// Is the universal-cover unroll of a sheared bounded lateral patch on
-/// (P0038, 2026-10-12)? Always in production; only the test-only thread
-/// override can restore the single-sheet STOP (the `YANG_S1_COVER_UNROLL`
-/// env gate was deleted 2026-10-16).
-pub(crate) fn cover_unroll_on() -> bool {
-    COVER_UNROLL_OVERRIDE.with(|c| c.get()).unwrap_or(true)
-}
-
-thread_local! {
-    /// Test-only override of the cover unroll — per THREAD, so parallel unit
-    /// tests never interfere: `Some(false)` forces the single-sheet STOP,
-    /// `Some(true)` or `None` (production) the cover unroll.
-    pub(crate) static COVER_UNROLL_OVERRIDE: std::cell::Cell<Option<bool>> =
-        const { std::cell::Cell::new(None) };
-}
-
-/// A closed loop's azimuths lifted to the universal cover: the first kept
-/// as given, each later one the previous plus the step wrapped to (−π, π]
-/// (the `winding` convention). The loop's net winding is `last + (first −
-/// last wrapped) − first`; a null-homotopic loop returns near its start.
-pub(crate) fn unwrap_loop(theta: &[f64]) -> Vec<f64> {
-    let two_pi = 2.0 * std::f64::consts::PI;
-    let mut out: Vec<f64> = Vec::with_capacity(theta.len());
-    let Some(&first) = theta.first() else {
-        return out;
-    };
-    let mut th = first;
-    out.push(th);
-    for w in theta.windows(2) {
-        let mut d = w[1] - w[0];
-        while d > std::f64::consts::PI {
-            d -= two_pi;
-        }
-        while d < -std::f64::consts::PI {
-            d += two_pi;
-        }
-        th += d;
-        out.push(th);
-    }
-    out
-}
-
-/// Even-odd point-in-polygon in the chart (a half-open ray along +x; a
-/// vertex exactly on the ray counts once). Boundary points are not
-/// distinguished — callers test points that are strictly interior or
-/// strictly exterior by construction.
-pub(crate) fn chart_point_in_polygon(
-    p: cad_primitives::Point2,
-    poly: &[cad_primitives::Point2],
-) -> bool {
-    let n = poly.len();
-    if n < 3 {
-        return false;
-    }
-    let (px, py) = (p.x(), p.y());
-    let mut inside = false;
-    for k in 0..n {
-        let (a, b) = (poly[k], poly[(k + 1) % n]);
-        let (ax, ay, bx, by) = (a.x(), a.y(), b.x(), b.y());
-        if (ay > py) != (by > py) {
-            let x = ax + (py - ay) / (by - ay) * (bx - ax);
-            if px < x {
-                inside = !inside;
+    let mut demand: Option<usize> = None;
+    for (ids, pts) in flipped {
+        for k in 0..3 {
+            let (a, b, s) = (ids[k], ids[(k + 1) % 3], pts[(k + 2) % 3]);
+            let Some((c, n, radius)) = rim(a, b) else {
+                continue;
+            };
+            if radius.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                continue;
+            }
+            let w = [s[0] - c[0], s[1] - c[1], s[2] - c[2]];
+            let z = w[0] * n[0] + w[1] * n[1] + w[2] * n[2];
+            let rho =
+                ((w[0] - z * n[0]).powi(2) + (w[1] - z * n[1]).powi(2) + (w[2] - z * n[2]).powi(2))
+                    .sqrt();
+            let d = ((rho - radius).powi(2) + z * z).sqrt();
+            if d.partial_cmp(&(1e-9 * (1.0 + radius))) != Some(std::cmp::Ordering::Greater) {
+                continue;
+            }
+            if let Some(m) = rim_demand_at(radius, d) {
+                demand = Some(demand.map_or(m, |x| x.max(m)));
             }
         }
     }
-    inside
+    demand
 }

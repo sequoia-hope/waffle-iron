@@ -123,6 +123,38 @@ boundary: femto-shifted inputs fail typed, never silently.
 leak measured to the planar ear-clip — FaceId(289), one f32-zero-cross
 triangle spanning three near-collinear gear-profile vertices at scale ~572).
 
+## 6c. The sub-resolution rule at the body's scale (2026-12-31)
+
+The oracle's rule — area below `1e-12` and height below four f32 ulps of
+the coordinate scale — is read by each face's gate at that FACE's scale
+(`render_height_floor` over the face's own nodes). A face that stays near
+the origin has a lower floor than its body, and the oracle reads a body's
+mesh at the body's scale. A triangle between the two floors passed its
+face and failed the oracle: a silent wrong mesh.
+
+Prospector seed 6 candidate 176 is the case. A boolean-output cylinder
+face reaching 6.3 mm (floor 3.0e-9) sits in a body reaching 16.7 mm
+(floor 8.0e-9). Its
+render mesh holds pairs of interior nodes that no B-Rep edge point is
+within 1e-4 of — minted by the developable tessellator, not carried in by
+the boundary. On one Stage-1 sampling of the operands the pairs stand
+3.6e-8 and 7.3e-8 apart and their triangles 2.0e-8 tall; on another,
+1.3e-8 and 2.7e-8 apart and 7.3e-9 tall. The second is under the body's
+floor and above the face's.
+
+`body_subresolution_gate` (`tessellate/mod.rs`) reads the same rule over
+the finished body at the body's scale and fails typed at the producing
+face (`TessellationFailed { face, "render triangle collapsed at the
+body's render precision" }`). It changes no mesh. A boolean tessellates
+its result, so the refusal surfaces at the boolean that made the face.
+
+Not covered: a mesh merged from several bodies is read by the oracle at
+the merged scale, which no one body's tessellation knows. And the node
+pairs stand: which step of the tessellator mints them is unread, the gate
+is the loud boundary (§6b's root-fix candidates apply).
+
+Pin: `tessellate::body_subresolution_gate_tests`.
+
 ## 7. Research basis
 
 Producer-side validation of discretization output (A8.2 explicit healing /

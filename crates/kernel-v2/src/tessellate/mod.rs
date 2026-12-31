@@ -348,7 +348,48 @@ pub fn tessellate_with_chord_tolerance(
             tessellate_one_face(arena, f, n_seg, &mut mesh)?;
         }
     }
+    body_subresolution_gate(&mesh)?;
     Ok(mesh)
+}
+
+/// The render sub-resolution rule read at the BODY's coordinate scale.
+///
+/// Each face's own gate builds its floor from that face's positions, and a
+/// face that stays near the origin has a lower floor than the body it
+/// belongs to. The oracle reads a body's mesh at the body's scale, so a
+/// triangle between the two floors passed its face and was still
+/// unrepresentable beside the rest of its body: a silent wrong mesh
+/// (prospector seed 6 candidate 176 — a triangle 7.3e-9 tall on a cylinder
+/// face reaching 6 mm, floor 3.0e-9, in a body reaching 17 mm, floor 8.0e-9).
+/// Loud at the producing face, like the face's own gate (P10).
+fn body_subresolution_gate(mesh: &RenderMesh) -> Result<(), KernelV2Error> {
+    let height_floor = height_floor_of(mesh.positions.iter().copied());
+    let pos = |i: u32| -> Option<[f64; 3]> {
+        let j = i as usize * 3;
+        Some([
+            *mesh.positions.get(j)?,
+            *mesh.positions.get(j + 1)?,
+            *mesh.positions.get(j + 2)?,
+        ])
+    };
+    for range in &mesh.face_ranges {
+        let (start, end) = (range.start as usize, (range.start + range.count) as usize);
+        let Some(indices) = mesh.indices.get(start..end) else {
+            continue;
+        };
+        for t in indices.chunks_exact(3) {
+            let (Some(pa), Some(pb), Some(pc)) = (pos(t[0]), pos(t[1]), pos(t[2])) else {
+                continue;
+            };
+            if render_subresolution_triangle(pa, pb, pc, height_floor) {
+                return Err(KernelV2Error::TessellationFailed {
+                    face: range.face,
+                    reason: "render triangle collapsed at the body's render precision",
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Tessellate ONE face into its own [`RenderMesh`] (a single face range), at
@@ -730,9 +771,10 @@ fn f32_render_degenerate(pa: [f64; 3], pb: [f64; 3], pc: [f64; 3]) -> bool {
 /// height (`2·area / longest side`) is below `height_floor` = four f32
 /// ulps of the coordinate scale. Such a triangle is unrepresentable in the
 /// render channel; the bitwise B2/B3 gate above cannot see it (its vertices
-/// differ at the ~1e-6 level). Callers pass a floor built from the FACE's
-/// own coordinate scale — at most the mesh-wide scale the oracle uses, so
-/// this gate is never stricter than the oracle's verdict.
+/// differ at the ~1e-6 level). A face's gate passes a floor built from the
+/// FACE's own coordinate scale, and [`body_subresolution_gate`] the body's —
+/// each at most the scale the oracle reads the mesh at, so neither is
+/// stricter than the oracle's verdict.
 fn render_subresolution_triangle(
     pa: [f64; 3],
     pb: [f64; 3],
@@ -761,9 +803,13 @@ fn render_subresolution_triangle(
 /// The render sub-resolution height floor for a set of positions: four f32
 /// ulps of their largest |coordinate| (the oracle's `height_floor`).
 fn render_height_floor<'a>(positions: impl Iterator<Item = &'a [f64; 3]>) -> f64 {
-    let max_abs = positions
-        .flat_map(|p| p.iter())
-        .map(|&c| (c as f32).abs())
+    height_floor_of(positions.flat_map(|p| p.iter().copied()))
+}
+
+/// [`render_height_floor`] over bare coordinates.
+fn height_floor_of(coordinates: impl Iterator<Item = f64>) -> f64 {
+    let max_abs = coordinates
+        .map(|c| (c as f32).abs())
         .fold(0.0_f32, f32::max) as f64;
     4.0 * max_abs * (f32::EPSILON as f64)
 }
@@ -1428,6 +1474,8 @@ mod cone_tess_tests;
 #[cfg(test)]
 mod torus_patch_tess_tests;
 
+#[cfg(test)]
+mod body_subresolution_gate_tests;
 #[cfg(test)]
 mod patch_render_degeneracy_gate_tests;
 

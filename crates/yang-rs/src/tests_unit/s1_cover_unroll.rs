@@ -13,7 +13,7 @@
 //! simple chart polygon and the CDT runs there.
 
 use super::*;
-use crate::stage1_tessellate::COVER_UNROLL_OVERRIDE;
+use crate::stage1_tessellate::azimuth_span;
 use std::f64::consts::PI;
 
 const R: f64 = 1.0;
@@ -75,23 +75,29 @@ fn rim_arc(z: f64, start: u32, end: u32) -> BRepEdge {
 /// arcs a→b, b→c; wall S1 c→d; top arcs f→e, e→d; wall S2 a→f. Loop:
 /// a b c d (e) f a.
 fn sheared_band() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
-    let (s1, phi1) = side_wall(BAND_DEG);
+    sheared_band_of(BAND_DEG)
+}
+
+/// [`sheared_band`] with the rims spanning `band_deg` of azimuth (b and e at
+/// the middle of their rims).
+fn sheared_band_of(band_deg: f64) -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
+    let (s1, phi1) = side_wall(band_deg);
     let (s2, phi2) = side_wall(0.0);
     let a = wall_point(0.0, phi2);
     let f = wall_point(SHEAR_DEG, phi2);
-    let c = wall_point(BAND_DEG, phi1);
-    let d = wall_point(BAND_DEG + SHEAR_DEG, phi1);
+    let c = wall_point(band_deg, phi1);
+    let d = wall_point(band_deg + SHEAR_DEG, phi1);
     assert!(a.as_array()[2].abs() < 1e-12 && c.as_array()[2].abs() < 1e-12);
     assert!((f.as_array()[2] - H).abs() < 1e-12 && (d.as_array()[2] - H).abs() < 1e-12);
     let verts = vec![
         BRepVertex { point: a },
         BRepVertex {
-            point: rim_point(170.0, 0.0),
+            point: rim_point(0.5 * band_deg, 0.0),
         },
         BRepVertex { point: c },
         BRepVertex { point: d },
         BRepVertex {
-            point: rim_point(210.0, H),
+            point: rim_point(SHEAR_DEG + 0.5 * band_deg, H),
         },
         BRepVertex { point: f },
     ];
@@ -124,13 +130,6 @@ fn sheared_band() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
     (verts, edges, faces)
 }
 
-fn with_cover<T>(on: bool, f: impl FnOnce() -> T) -> T {
-    COVER_UNROLL_OVERRIDE.with(|c| c.set(Some(on)));
-    let out = f();
-    COVER_UNROLL_OVERRIDE.with(|c| c.set(None));
-    out
-}
-
 fn tri_area(p: Point3, q: Point3, r: Point3) -> f64 {
     let (p, q, r) = (p.as_array(), q.as_array(), r.as_array());
     let u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -143,25 +142,24 @@ fn tri_area(p: Point3, q: Point3, r: Point3) -> f64 {
     0.5 * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt()
 }
 
+/// A band whose rims span 370°: every circle of latitude meets the face in
+/// more than a turn, so the face laps over itself and is no embedded disc —
+/// its lift to the cover meets its own copy a period on. Loud.
 #[test]
-fn a_sheared_band_is_the_single_sheet_stop_without_the_cover_unroll() {
-    let (verts, edges, faces) = sheared_band();
-    let text = match with_cover(false, || stage1_tessellate(&verts, &edges, &faces)) {
+fn a_band_wider_than_a_turn_is_refused_as_no_embedded_disc() {
+    let (verts, edges, faces) = sheared_band_of(370.0);
+    let text = match stage1_tessellate(&verts, &edges, &faces) {
         Err(e) => format!("{e}"),
-        Ok(_) => panic!("no generator meridian misses a 380°-unwrapped band"),
+        Ok(_) => panic!("a 370°-wide band laps over itself"),
     };
-    assert!(
-        text.contains("rad of azimuth unwrapped (≥ 2π): no seam wedge"),
-        "{text}"
-    );
-    assert!(text.contains("6.6323"), "span 380° = 6.6323 rad: {text}");
+    assert!(text.contains("SelfOverlap"), "{text}");
 }
 
 #[test]
 fn a_sheared_band_unrolls_in_the_universal_cover() {
     let (verts, edges, faces) = sheared_band();
-    let tess = with_cover(true, || stage1_tessellate(&verts, &edges, &faces))
-        .expect("the cover unroll tessellates the band");
+    let tess =
+        stage1_tessellate(&verts, &edges, &faces).expect("the cover unroll tessellates the band");
     let range = tess.face_tri_ranges[0].clone();
     assert!(range.len() >= 4, "{} triangles", range.len());
     let cyl = faces[0].surface;
@@ -231,50 +229,4 @@ fn a_sheared_band_unrolls_in_the_universal_cover() {
             c[2]
         );
     }
-}
-
-#[test]
-fn unwrap_loop_lifts_steps_wrapped_to_a_half_turn() {
-    let two_pi = 2.0 * PI;
-    // A loop that advances 100° six times (600°, a helical turn and a bit).
-    let raw: Vec<f64> = (0..7)
-        .map(|k| (k as f64 * deg(100.0) + PI).rem_euclid(two_pi) - PI)
-        .collect();
-    let lifted = unwrap_loop(&raw);
-    for (k, t) in lifted.iter().enumerate() {
-        assert!(
-            (t - (raw[0] + k as f64 * deg(100.0))).abs() < 1e-12,
-            "{k}: {t}"
-        );
-    }
-    // The empty loop and a one-point loop.
-    assert!(unwrap_loop(&[]).is_empty());
-    assert_eq!(unwrap_loop(&[0.3]), vec![0.3]);
-    // Steps are wrapped to (−π, π]: a −350° raw step is a +10° lift.
-    assert!((unwrap_loop(&[deg(175.0), deg(-175.0)])[1] - deg(185.0)).abs() < 1e-12);
-}
-
-#[test]
-fn chart_point_in_polygon_is_even_odd() {
-    let p = |x: f64, y: f64| cad_primitives::Point2::new(x, y);
-    // A C-shaped polygon: (0,0)-(3,0)-(3,3)-(0,3)-(0,2)-(2,2)-(2,1)-(0,1).
-    let poly = vec![
-        p(0.0, 0.0),
-        p(3.0, 0.0),
-        p(3.0, 3.0),
-        p(0.0, 3.0),
-        p(0.0, 2.0),
-        p(2.0, 2.0),
-        p(2.0, 1.0),
-        p(0.0, 1.0),
-    ];
-    assert!(chart_point_in_polygon(p(1.0, 0.5), &poly));
-    assert!(chart_point_in_polygon(p(2.5, 1.5), &poly));
-    assert!(!chart_point_in_polygon(p(1.0, 1.5), &poly), "the notch");
-    assert!(!chart_point_in_polygon(p(4.0, 1.5), &poly));
-    assert!(!chart_point_in_polygon(p(1.0, -0.5), &poly));
-    assert!(
-        !chart_point_in_polygon(p(1.0, 1.5), &poly[..2]),
-        "a degenerate polygon holds nothing"
-    );
 }

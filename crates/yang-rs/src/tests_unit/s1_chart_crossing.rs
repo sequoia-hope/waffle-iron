@@ -1,6 +1,6 @@
 //! Stage-1 chart simplicity (Yang §4.5.4; spec `yang_stage1_curved_holed_patch`,
-//! the detect-then-refine): the crossing scan, the rim demand it derives, and
-//! the R0044-shaped spike band, which takes two rounds.
+//! the detect-then-refine): the crossing scan, the rim demand a triangle
+//! facing against its surface derives, and the R0044-shaped spike band.
 
 use super::*;
 
@@ -36,70 +36,75 @@ fn a_bowtie_crosses_once_and_a_rim_chord_over_a_notch_crosses_twice() {
     assert_eq!(x, vec![((0, 0), (0, 3)), ((0, 0), (0, 4))], "{x:?}");
 }
 
-/// The demand: a rim chord (3-D radius 10) at chart radius 14.142 crossed by
-/// a notch chord whose nearest endpoint sits 0.02 inside the rim — the rim
-/// must keep `sag ≤ 0.01`, i.e. N ≥ 71. A crossing with no rim chord derives
-/// nothing. A chord that LEAVES a rim vertex for that 0.02-inside point
-/// derives the same N from the inside point (2026-09-12: the on-rim endpoint
-/// is not a distance, it is the rim — F0082's wall chord leaves the rim for
-/// the corner 1.457e-3 inside it); a chord with BOTH endpoints on the rim
-/// derives nothing.
+/// The demand: a flipped triangle standing on a chord of a rim circle of
+/// radius 10 whose third vertex sits 0.02 from the circle — the rim must keep
+/// `sag ≤ 0.01`, i.e. N ≥ 71. A triangle on no rim chord derives nothing, and
+/// neither does one whose third vertex is ON the rim (there is no point to
+/// clear); the demand of several triangles is the largest.
 #[test]
-fn rim_demand_halves_the_crossed_vertex_distance() {
-    let ell = 14.142_f64;
-    // Chord 0→1 is the rim chord; chord 2→3 runs from a vertex 0.02 inside
-    // the rim to one 0.4 inside.
-    let polys = vec![vec![
-        p2(ell, 0.0),
-        p2(ell * 0.1_f64.cos(), ell * 0.1_f64.sin()),
-        p2((ell - 0.02) * 0.05_f64.cos(), (ell - 0.02) * 0.05_f64.sin()),
-        p2((ell - 0.4) * 0.05_f64.cos(), (ell - 0.4) * 0.05_f64.sin()),
-    ]];
-    let crossings = vec![((0usize, 0usize), (0usize, 2usize))];
-    let n = cone_chart_rim_demand(&polys, &crossings, |(_, k)| (k == 0).then_some(10.0))
+fn rim_demand_halves_the_far_vertex_distance() {
+    let rim = ([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 10.0_f64);
+    let on = |t: f64, r: f64, z: f64| [r * t.cos(), r * t.sin(), z];
+    // Chord 0→1 is the rim chord; vertex 2 is 0.02 inside the rim's circle.
+    let near = (
+        [0u32, 1, 2],
+        [on(0.0, 10.0, 0.0), on(0.1, 10.0, 0.0), on(0.05, 9.98, 0.0)],
+    );
+    let is_rim = |a: u32, b: u32| (a.min(b), a.max(b)) == (0, 1);
+    let n = flipped_rim_demand(&[near], |a, b| is_rim(a, b).then_some(rim))
         .expect("a rim chord is involved");
     let sag = |n: usize| 10.0 * (1.0 - (std::f64::consts::PI / n as f64).cos());
     assert!(sag(n) <= 0.01 && sag(n - 1) > 0.01, "N={n}");
+    assert_eq!(n, 71);
+    assert_eq!(rim_demand_at(10.0, 0.02), Some(n));
     assert_eq!(
-        cone_chart_rim_demand(&polys, &crossings, |_| None),
+        flipped_rim_demand(&[near], |_, _| None),
         None,
         "no rim chord, nothing to refine"
     );
-    // Chord 1→2 leaves rim vertex 1 for the vertex 0.02 inside: the inside
-    // endpoint governs — the same N ≥ 71.
-    let leaving = vec![((0usize, 0usize), (0usize, 1usize))];
-    assert_eq!(
-        cone_chart_rim_demand(&polys, &leaving, |(_, k)| (k == 0).then_some(10.0)),
-        Some(n),
-        "the inside endpoint of a chord leaving the rim governs"
+    // The distance is taken in space: 0.02 off the rim's plane is as far as
+    // 0.02 inside the circle.
+    let above = (
+        [0u32, 1, 2],
+        [on(0.0, 10.0, 0.0), on(0.1, 10.0, 0.0), on(0.05, 10.0, 0.02)],
     );
-    // A chord with both endpoints ON the rim (a line between two rim
-    // points) derives nothing: there is no inside point to clear.
-    let on_rim = vec![vec![
-        p2(ell, 0.0),
-        p2(ell * 0.1_f64.cos(), ell * 0.1_f64.sin()),
-        p2(ell * 0.3_f64.cos(), ell * 0.3_f64.sin()),
-        p2(ell * 0.2_f64.cos(), ell * 0.2_f64.sin()),
-    ]];
-    let synthetic = vec![((0usize, 0usize), (0usize, 2usize))];
     assert_eq!(
-        cone_chart_rim_demand(&on_rim, &synthetic, |(_, k)| (k == 0).then_some(10.0)),
+        flipped_rim_demand(&[above], |a, b| is_rim(a, b).then_some(rim)),
+        Some(n)
+    );
+    // A third vertex ON the rim derives nothing.
+    let on_rim = (
+        [0u32, 1, 2],
+        [on(0.0, 10.0, 0.0), on(0.1, 10.0, 0.0), on(0.3, 10.0, 0.0)],
+    );
+    assert_eq!(
+        flipped_rim_demand(&[on_rim], |a, b| is_rim(a, b).then_some(rim)),
         None,
-        "both crossed endpoints on the rim: nothing to clear"
+        "the far vertex is on the rim: nothing to clear"
     );
+    // The nearest far vertex governs.
+    let nearer = (
+        [0u32, 1, 3],
+        [on(0.0, 10.0, 0.0), on(0.1, 10.0, 0.0), on(0.05, 9.995, 0.0)],
+    );
+    let m =
+        flipped_rim_demand(&[near, nearer], |a, b| is_rim(a, b).then_some(rim)).expect("demand");
+    assert!(m > n && sag(m) <= 0.0025 && sag(m - 1) > 0.0025, "N={m}");
+    // A near-tangency past 4096 segments derives nothing: the stop is loud.
+    assert_eq!(rim_demand_at(10.0, 1e-9), None);
 }
 
 /// The R0044 shape at unit scale: the thin 45° cone band (rims 0.0283 apart
 /// in slant) with a SPIKE bitten out of it from rim A up to 0.2 of the gap
 /// below rim B, placed under a rim-B chord. The spike's apex is a plain
 /// vertex joining two straight edges (R0044's notch vertex is a hyperbola ×
-/// surface-pair junction). At N = 60, the count that clears the two rims of
-/// each other (outer dev sag 0.0097), the rim-B chord still passes over the
-/// apex (0.0057 below rim B):
-/// `stage1_tessellate_once` reports the crossing with a demand (sag ≤
-/// 0.0028 ⇒ N ≥ 133) and the driver's retry tessellates the face at that
-/// density — area = band minus spike within 5 % (the corrugation
-/// allowance), no fold, rim B at ≥ 133 segments per turn.
+/// surface-pair junction). At the natural rim count the rim-B chords pass on
+/// the far side of the apex (0.0057 below rim B) and of the face's own grid
+/// nodes: `stage1_tessellate_once` reports the triangles that face against
+/// the cone with a demand (sag ≤ 0.0028 ⇒ N ≥ 133) and the driver's retry
+/// tessellates the face at that density — area = band minus spike within
+/// 5 % (the corrugation allowance), no fold, rim B at ≥ 133 segments per
+/// turn.
 fn spike_band() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
     use std::f64::consts::PI;
     let alpha = PI / 4.0;
@@ -151,9 +156,9 @@ fn spike_band() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
     (verts, edges, faces)
 }
 
-/// One pass of the spike band at rim count `min_n`: the crossing it must
-/// report, as (rim count the pass used, crossings, demanded rim count).
-fn spike_band_pass(min_n: Option<usize>) -> (usize, usize, usize) {
+/// One pass of the spike band at rim count `min_n`: the rim count the pass
+/// used and, when it reports a crossing, (crossings, demanded rim count).
+fn spike_band_pass(min_n: Option<usize>) -> (usize, Option<(usize, usize)>) {
     let (verts, edges, faces) = spike_band();
     let mut n_used = None;
     let empty = std::collections::BTreeMap::new();
@@ -171,37 +176,35 @@ fn spike_band_pass(min_n: Option<usize>) -> (usize, usize, usize) {
         min_n,
         &mut n_used,
     );
+    let n_used = n_used.expect("the pass chose an N");
     match got {
         Err(YangError::Stage1ChartCrossing {
             face: 0,
             crossings,
             demand_n: Some(n),
-        }) => (n_used.expect("the pass chose an N"), crossings, n),
+        }) => (n_used, Some((crossings, n))),
         Err(e) => panic!("expected a chart crossing with a demand, got {e:?}"),
-        Ok(_) => panic!("expected a chart crossing with a demand, got a tessellation"),
+        Ok(_) => (n_used, None),
     }
 }
 
-/// Two passes, two demands. At the natural rim count the band's own two
-/// rims interleave in the chart, and the pass demands the count that clears
-/// their gap (N = 60). At N = 60 the rim-B chord still passes over the spike
-/// apex, and the pass demands the count that clears the apex.
+/// At the natural rim count the rim-B chords pass on the far side of the
+/// spike apex (0.0057 from rim B) and of every point of the face nearer the
+/// rim than their sagitta: the mesh has triangles facing against the cone.
+/// The pass demands a rim count whose sagitta is inside half the apex's
+/// distance (sag ≤ 0.0028 ⇒ N ≥ 133), and at that count the face meshes.
 #[test]
 fn a_spike_under_a_rim_chord_is_reported_with_a_demand_by_one_pass() {
-    let (natural, crossings, n_band) = spike_band_pass(None);
+    let (natural, got) = spike_band_pass(None);
+    let (crossings, n) = got.expect("the natural rim count folds the band");
     assert!(crossings >= 1, "crossings {crossings}");
     assert!(natural < 60, "natural N {natural}");
-    assert_eq!(n_band, 60, "the rim pair's gap demands N = 60");
-
-    let (cur, crossings, n) = spike_band_pass(Some(n_band));
-    assert_eq!(cur, n_band);
-    assert!(crossings >= 1, "crossings {crossings}");
-    // sag(10.02, N) ≤ 0.0057/2 ⇒ N ≥ 133.
     let sag = |n: usize| 10.02 * (1.0 - (std::f64::consts::PI / n as f64).cos());
-    assert!(
-        sag(n) <= 0.00283 && (125..=145).contains(&n),
-        "demand N={n}"
-    );
+    assert!(sag(n) <= 0.00283 && n > natural, "demand N={n}");
+
+    let (cur, got) = spike_band_pass(Some(n));
+    assert_eq!(cur, n);
+    assert_eq!(got, None, "the demanded rim count clears the band");
 }
 
 #[test]
@@ -219,7 +222,7 @@ fn the_driver_refines_the_spike_band_to_the_demand_and_tessellates() {
         .filter(|p| (p.as_array()[2] - h2).abs() < 1e-9)
         .count();
     assert!(
-        n_upper >= 60,
+        n_upper >= 67,
         "rim B vertices {n_upper} (≥ 133 segments/turn ⇒ ≥ 67 on the half turn)"
     );
     // Band sector minus the spike triangle (base = rim A's 0.04 rad of arc

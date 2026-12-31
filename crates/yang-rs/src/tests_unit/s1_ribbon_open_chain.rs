@@ -96,8 +96,14 @@ fn notched_strip(descending: bool) -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepF
             radius: 1.0,
         },
         outer_loop,
-        inner_loops: vec![(top_first..top_first + n_top as u32).collect()],
-        reversed: false,
+        // The top rim runs against the lower loop, and the face whose lower
+        // loop descends is the one seen from the axis side.
+        inner_loops: vec![if descending {
+            (top_first..top_first + n_top as u32).collect()
+        } else {
+            (top_first..top_first + n_top as u32).rev().collect()
+        }],
+        reversed: descending,
     }];
     (verts, edges, faces)
 }

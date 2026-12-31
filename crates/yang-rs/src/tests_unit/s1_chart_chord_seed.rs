@@ -10,105 +10,11 @@
 
 use super::*;
 use crate::stage1_tessellate::{
-    azimuth_span, chart_sag_census, cylinder_chord_sag, cylinder_seed_step, ChartBudget,
-    CHART_SEED_OVERRIDE,
+    azimuth_span, chart_sag_census, cylinder_chord_sag, ChartSagCensus,
 };
 
-/// Resets the per-thread seed override when dropped (test hygiene).
-struct SeedOverride;
-impl SeedOverride {
-    fn set(v: Option<bool>) -> Self {
-        CHART_SEED_OVERRIDE.with(|c| c.set(v));
-        SeedOverride
-    }
-}
-impl Drop for SeedOverride {
-    fn drop(&mut self) {
-        CHART_SEED_OVERRIDE.with(|c| c.set(None));
-    }
-}
-
 #[test]
-fn seed_step_is_the_budget_step_capped_by_the_rim() {
-    let r = 1.0;
-    let sag30 = cylinder_chord_sag(r, 30f64.to_radians());
-    // Budget alone: the step whose sagitta IS the budget.
-    let (step, bound) = cylinder_seed_step(
-        r,
-        ChartBudget {
-            budget: Some(sag30),
-            demand: None,
-            rim_step: None,
-        },
-    )
-    .expect("a budget yields a step");
-    assert!((step - 30f64.to_radians()).abs() < 1e-12, "step {step}");
-    assert_eq!(bound, sag30);
-    // The rim step CAPS the grid (phase-matched to the rims) but never
-    // tightens the bound.
-    let (step, bound) = cylinder_seed_step(
-        r,
-        ChartBudget {
-            budget: Some(sag30),
-            demand: None,
-            rim_step: Some(20f64.to_radians()),
-        },
-    )
-    .expect("capped");
-    assert!((step - 20f64.to_radians()).abs() < 1e-12, "step {step}");
-    assert_eq!(bound, sag30);
-    // A coarser rim step does not loosen the budget's step.
-    let (step, _) = cylinder_seed_step(
-        r,
-        ChartBudget {
-            budget: Some(sag30),
-            demand: None,
-            rim_step: Some(45f64.to_radians()),
-        },
-    )
-    .expect("uncapped");
-    assert!((step - 30f64.to_radians()).abs() < 1e-12, "step {step}");
-    // A tighter per-face demand wins.
-    let (step, bound) = cylinder_seed_step(
-        r,
-        ChartBudget {
-            budget: Some(sag30),
-            demand: Some(1e-4),
-            rim_step: Some(30f64.to_radians()),
-        },
-    )
-    .expect("demand");
-    assert_eq!(bound, 1e-4);
-    assert!(
-        (step - 2.0 * (1.0 - 1e-4f64).acos()).abs() < 1e-12,
-        "step {step}"
-    );
-    // A budget beyond the radius hits the tube's N = 3 floor.
-    let (step, _) = cylinder_seed_step(
-        r,
-        ChartBudget {
-            budget: Some(5.0),
-            demand: None,
-            rim_step: None,
-        },
-    )
-    .expect("floor");
-    assert!(
-        (step - 2.0 * std::f64::consts::PI / 3.0).abs() < 1e-12,
-        "step {step}"
-    );
-    // Nothing known ⇒ no seed (never an invented constant); a degenerate
-    // radius ⇒ no seed.
-    assert!(cylinder_seed_step(r, ChartBudget::default()).is_none());
-    assert!(cylinder_seed_step(
-        0.0,
-        ChartBudget {
-            budget: Some(sag30),
-            demand: None,
-            rim_step: None,
-        },
-    )
-    .is_none());
+fn azimuth_span_wraps_to_the_short_way_round() {
     assert!((azimuth_span(-3.1, 3.1) - (2.0 * std::f64::consts::PI - 6.2)).abs() < 1e-12);
 }
 
@@ -198,7 +104,7 @@ fn tongue_strip() -> (Vec<BRepVertex>, Vec<BRepEdge>, Vec<BRepFace>) {
             radius: 1.0,
         },
         outer_loop,
-        inner_loops: vec![vec![top_first, top_first + 1, top_first + 2, top_first + 3]],
+        inner_loops: vec![vec![top_first + 3, top_first + 2, top_first + 1, top_first]],
         reversed: false,
     }];
     (verts, edges, faces)
@@ -238,24 +144,18 @@ fn periodic_strip_with_dense_tongue_meets_the_chord_budget() {
         "budget {budget} derives N = 12"
     );
 
-    // RED half — the pre-Slice-G boundary-only CDT breaks the contract on
-    // this shape (the R0026 class): interior diagonals wider than a rim step.
-    let (pre, n_input) = {
-        let _g = SeedOverride::set(Some(false));
-        let t = stage1_tessellate(&verts, &edges, &faces).expect("boundary-only strip");
-        // B-Rep vertices + rim samples only (the boundary-only CDT adds no
-        // Steiner points): the seeded run's vertex layout starts identically.
-        assert!(t.verts.len() > verts.len(), "rim samples were added");
-        (strip_census(&t, budget).0, t.verts.len())
-    };
-    assert!(
-        pre.interior_violations > 0 && pre.interior_max_ratio > 1.0,
-        "boundary-only CDT must violate on the tongue strip: {pre:?}"
-    );
-
-    // GREEN half — the seeded domain grid meets it.
-    let _g = SeedOverride::set(Some(true));
-    let t = stage1_tessellate(&verts, &edges, &faces).expect("seeded strip");
+    // The face's grid meets the bound: no edge the triangulation chose
+    // spans more azimuth than the budget's chord (the R0026 class: a
+    // boundary-only triangulation of this strip fans a rim vertex across
+    // 39°–41°).
+    let t = stage1_tessellate(&verts, &edges, &faces).expect("strip");
+    // B-Rep vertices and rim samples come first, the face's own nodes after.
+    let n_input = t
+        .sources
+        .iter()
+        .take_while(|s| !matches!(s, TessellationSource::BRepFace { .. }))
+        .count();
+    assert!(n_input > verts.len(), "rim samples were added");
     assert!(
         t.verts.len() > n_input,
         "the domain grid added Steiner vertices"

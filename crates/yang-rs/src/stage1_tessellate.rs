@@ -2472,8 +2472,6 @@ pub(crate) fn stage1_tessellate_once(
                                     operand_chord_budget,
                                     k,
                                 ),
-                                rim_step: n_seg_out
-                                    .map(|n| 2.0 * std::f64::consts::PI / (n as f64 * k as f64)),
                             }
                         },
                         axis_point,
@@ -2532,6 +2530,18 @@ pub(crate) fn stage1_tessellate_once(
                         apex,
                         axis_dir,
                         half_angle,
+                        {
+                            let k = face_refine_factor(face_refine, f_idx);
+                            ChartBudget {
+                                budget: operand_chord_budget,
+                                demand: refine_demand(
+                                    face_chord_demands.get(&(f_idx as u32)).copied(),
+                                    operand_chord_budget,
+                                    k,
+                                ),
+                            }
+                            .d_eps()
+                        },
                         &mut out_verts,
                         &mut sources,
                         &mut out_tris,
@@ -3182,41 +3192,23 @@ pub(crate) fn tessellate_cap_face(
     Ok(())
 }
 
-/// KV14: the analytic surface a holed/partial curved lateral lives on. It
-/// selects the param-space u-scale (`u = r·θ'`) and the outward normal used
-/// when [`tessellate_lateral_holed_cdt`] maps triangles back to 3D: a cylinder
-/// has a constant radius, a cone's radius grows linearly with the axial
-/// distance from its apex (`r = |v|·tan α`), so its u-scale is per-vertex.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum LateralKind {
-    Cylinder { radius: f64 },
-    Cone { half_angle: f64 },
-}
-
-/// KV14 Slice A (spec `yang_stage1_curved_holed_patch`): tessellate a cylinder
-/// lateral **holed patch** — a curved lateral whose boundary carries one or
-/// more inner loops (a hole punched by a previous boolean) — via an isometric
-/// **unroll to (u = r·θ, v = axial) parameter space** followed by the same
-/// boundary-only constrained Delaunay triangulation the planar curved path uses
-/// (`cdt_polygon_with_holes_floodfill`).
+/// A cylinder or cone face that is not one of the structured families (the
+/// tube, the strips, the frustum band): a patch bounded by any loops
+/// [`loop_polyline`] samples — lines, circle and ellipse arcs, closed
+/// one-edge loops — with or without holes.
 ///
-/// This is the general path: it makes no assumption about the outer loop being
-/// a canonical tube or a 2-arc strip. It requires only that every boundary edge
-/// (outer + inner) samples into a polyline via [`loop_polyline`] — Line, Arc
-/// (`Curve::Circle` with `start != end`), Ellipse arc / full ellipse (KV14
-/// ellipse-arc re-entry; a single-edge full-circle or full-ellipse loop takes
-/// the closed-chain head case). A multi-edge loop containing a FULL-circle rim
-/// or a `SurfacePair` (true degree-4) edge is a later slice and errors loudly
-/// here (`loop_polyline` rejects both).
+/// Yang §4.1.1 + §4.1.2 (`refs/text/yang2025_hybrid_boolean.txt:316-321`,
+/// `:354-383`): the rectangle of the surface's (u, v) domain the face covers
+/// is split uniformly until every sub-patch meets `face_d_eps`, and the
+/// grid's nodes inside the face are triangulated once with the re-sampled
+/// boundary curves as constraints ([`mesh_face_on_chart`]). The boundary
+/// samples are the chains the neighbouring faces also read, so the face is
+/// meshed without regard to them.
 ///
-/// The θ **branch cut** is placed in the largest angular gap of the patch's
-/// boundary so the unroll is contiguous (Slice A handles bounded patches with a
-/// gap; a patch that wraps a full 2π has no gap and is a later slice).
-///
-/// KV14 Slice E: the same path serves CONES. A cone's radius grows linearly with
-/// axial distance from its apex, so the `u = r·θ'` scale is per-vertex
-/// (`r = |v|·tan α`, `v` = axial-from-apex) rather than constant, and the map-back
-/// normal is the tilted cone normal. [`LateralKind`] selects between the two.
+/// Typed refusals: [`YangError::Stage1ChartCrossing`] when chords of the
+/// boundary cross in the domain (§4.5.4), and
+/// [`YangError::Stage1SelfTouchingLoop`] when the boundary returns to a
+/// point it has left (N74).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn tessellate_lateral_holed_cdt(
     f_idx: usize,
@@ -3226,28 +3218,11 @@ pub(crate) fn tessellate_lateral_holed_cdt(
     edge_planar: &[[Option<u32>; 2]],
     out_verts: &mut Vec<Point3>,
     sources: &mut Vec<TessellationSource>,
-    chart_budget: ChartBudget,
+    face_d_eps: Option<f64>,
     axis_point: Point3,
     axis_dir: Vector3,
-    kind: LateralKind,
     out_tris: &mut Vec<[u32; 3]>,
 ) -> Result<(), YangError> {
-    let au = normalize3(axis_dir.as_array());
-    let ap = axis_point.as_array();
-    // Frame ⟂ the axis for the azimuth angle. `ortho_basis` is deterministic.
-    let (e1, e2) = ortho_basis(axis_dir);
-    let e1a = e1.as_array();
-    let e2a = e2.as_array();
-    // Raw (θ, v) of a global vertex in the axis frame; θ ∈ (−π, π].
-    let raw = |g: u32| -> (f64, f64) {
-        let p = out_verts[g as usize].as_array();
-        let w = [p[0] - ap[0], p[1] - ap[1], p[2] - ap[2]];
-        let v = w[0] * au[0] + w[1] * au[1] + w[2] * au[2];
-        let x = w[0] * e1a[0] + w[1] * e1a[1] + w[2] * e1a[2];
-        let y = w[0] * e2a[0] + w[1] * e2a[1] + w[2] * e2a[2];
-        (y.atan2(x), v)
-    };
-
     // Sample every boundary loop into a global-vertex polyline. `loop_polyline`
     // handles Line + Arc (Circle start≠end); a full-circle rim or degree-4 edge
     // is rejected there (loud, typed — the later-slice boundary).
@@ -3268,7 +3243,7 @@ pub(crate) fn tessellate_lateral_holed_cdt(
             })
             .collect();
         eprintln!(
-            "[t145] face {f_idx} surface {:?} kind {kind:?} loop edges: {kinds:?}",
+            "[t145] face {f_idx} surface {:?} loop edges: {kinds:?}",
             f.surface
         );
     }
@@ -3293,1123 +3268,129 @@ pub(crate) fn tessellate_lateral_holed_cdt(
         vertex_planar_tags(f_idx, &loops_attr, edge_planar)
     };
 
-    let two_pi = 2.0 * std::f64::consts::PI;
-
-    // Classify each boundary loop by axial winding BEFORE choosing the seam. An
-    // ENCIRCLING loop (|Σ Δθ| ≈ 2π) is a rim / v-extent boundary of the periodic
-    // cylindrical strip — unrolled it degenerates to a monotone u-chain with ~0
-    // enclosed area, so it cannot be a CDT "hole" (Slice A's polygon-with-holes
-    // model only fits a non-wrapping partial patch). A loop that nets ~0 winding
-    // is a genuine interior window. This is KV14 Slice B — the wrapping topology
-    // the corpus actually produces (spec `yang_stage1_curved_holed_patch`).
-    let winding = |poly: &[u32]| -> f64 {
-        let n = poly.len();
-        let mut sum = 0.0;
-        for i in 0..n {
-            let (t0, _) = raw(poly[i]);
-            let (t1, _) = raw(poly[(i + 1) % n]);
-            let mut d = t1 - t0;
-            while d > std::f64::consts::PI {
-                d -= two_pi;
-            }
-            while d < -std::f64::consts::PI {
-                d += two_pi;
-            }
-            sum += d;
-        }
-        sum
+    // Yang §4.1.1 + §4.1.2 (`refs/text/yang2025_hybrid_boolean.txt:316-321`,
+    // `:354-383`): the face is its surface's (u, v) domain inside its
+    // boundary curves — the uniform grid that meets d_ε, and one constrained
+    // triangulation of the grid's nodes with the re-sampled boundary.
+    let Some(d_eps) = face_d_eps else {
+        return Err(YangError::MalformedTopology(format!(
+            "face {f_idx}: a curved face of a model with no d_ε"
+        )));
     };
-    let encircles = |poly: &[u32]| winding(poly).abs() > 1.5 * std::f64::consts::PI;
-    let mut encircling: Vec<&Vec<u32>> = Vec::new();
-    let mut windows: Vec<&Vec<u32>> = Vec::new();
-    for poly in std::iter::once(&outer_poly).chain(inner_polys.iter()) {
-        if encircles(poly) {
-            encircling.push(poly);
-        } else {
-            windows.push(poly);
-        }
+    let mut cycles: Vec<Vec<u32>> = Vec::with_capacity(1 + inner_polys.len());
+    cycles.push(outer_poly);
+    cycles.extend(inner_polys);
+    let kind = match f.surface {
+        Surface::Cone { .. } => "cone",
+        _ => "cylinder",
+    };
+    let meshed = mesh_face_on_chart(f_idx, f, &cycles, &[], d_eps, out_verts, sources);
+    if let Err(e) = &meshed {
+        log_face_mesh(f_idx, kind, &format!("REFUSED\t{}", e.tag()));
     }
-
-    // Branch cut: place the seam so the unroll is contiguous AND — for a
-    // periodic strip — the seam AVOIDS the interior windows (a window
-    // straddling the cut would split into two u-fragments and break the CDT).
-    // The isometric development of one (θ', v) chart point, θ' measured from
-    // the seam: a CYLINDER to the rectangular strip `(r·θ', v)`, a CONE to
-    // its annular sector (slant `ℓ = |v|/cosα`, flattened angle `ψ = θ'·sinα`).
-    let develop = |un: f64, v: f64| -> cad_primitives::Point2 {
-        match kind {
-            LateralKind::Cylinder { radius } => cad_primitives::Point2::new(radius * un, v),
-            LateralKind::Cone { half_angle } => {
-                let ell = v.abs() / half_angle.cos();
-                let psi = un * half_angle.sin();
-                cad_primitives::Point2::new(ell * psi.cos(), ell * psi.sin())
-            }
-        }
-    };
-    // UNIVERSAL-COVER unroll (P0038, 2026-10-12, spec
-    // `yang_stage1_curved_holed_patch` §"Slice I"): a boundary vertex's
-    // azimuth in the cylinder's universal cover, accumulated along its loop
-    // instead of reduced mod 2π against the seam. Filled only for a bounded
-    // patch whose outer loop's unwrapped range reaches a full turn — a
-    // SHEARED band whose complement wedge rotates from one rim to the other
-    // so that no generator meridian avoids the face — and read by
-    // `project_at` in place of `rem_euclid`. Empty on every other face
-    // (byte-identical).
-    let mut cover_theta: std::collections::HashMap<u32, f64> = std::collections::HashMap::new();
-    let cut_scan = if encircling.is_empty() {
-        // Bounded partial patch (Slice A): the face covers ONE contiguous
-        // azimuth interval and the seam belongs in its COMPLEMENT wedge. That
-        // wedge is read off the outer loop's UNWRAPPED azimuth range — walk
-        // the polyline accumulating each step's Δθ wrapped to (−π, π] (the
-        // `winding` convention) and take [lo, hi] — NOT off the gaps between
-        // boundary vertices. R0040 (2026-09-05, `docs/yang_tail_triage.md`):
-        // a 199.7-of-210.5-unit cylinder patch whose true wedge (10.8, between
-        // its two generator lines) is NARROWER than its own rim chord step
-        // (15.36) — every chord gap tied and won, the cut landed INSIDE the
-        // face (v18 at u = 7.7 after its arc's last sample at u = 202.8), and
-        // the ribbon polygon crossed itself ("holed lateral CDT failed").
-        // When the widest vertex gap IS the wedge (every non-straddling
-        // patch: the unwrapped angles equal the raw ones) this is the same
-        // `hi + ½·((lo + 2π) − hi)` the gap scan produced — bit-identical.
-        // The unwrapped walk: each vertex's azimuth in the universal cover,
-        // `unwrap_loop` accumulating the (−π, π]-wrapped steps.
-        let unwrapped: Vec<f64> =
-            unwrap_loop(&outer_poly.iter().map(|&g| raw(g).0).collect::<Vec<_>>());
-        let lo = unwrapped.iter().copied().fold(f64::INFINITY, f64::min);
-        let hi = unwrapped.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        if hi - lo >= two_pi {
-            if std::env::var_os("YANG_T145_PROBE").is_some() {
-                let walk: Vec<(u32, f64, f64)> = outer_poly
-                    .iter()
-                    .zip(unwrapped.iter())
-                    .map(|(&g, &t)| (g, t.to_degrees(), raw(g).1))
-                    .collect();
-                eprintln!("[t145] face {f_idx} unwrapped outer walk (vert, θ°, v): {walk:?}");
-            }
-            // A non-encircling loop whose unwrapped range reaches a full
-            // turn has no seam wedge — no generator meridian misses the face.
-            // The face is still an embedded disc when every circle of
-            // latitude meets it in less than a full turn (P0038: a cylinder
-            // boss lateral between two oblique prism bosses — its bottom rim
-            // spans −51° … 295°, its top rim 54° … 382°, the complement wedge
-            // rotating 290° between them). An embedded disc bounded by a
-            // null-homotopic loop lifts homeomorphically to the universal
-            // cover, so the loop's unwrapped polyline is a SIMPLE chart
-            // polygon and the CDT runs there; a Steiner point lifts back by
-            // `θ = cut + u/r mod 2π` exactly as before. The cover is read
-            // through `cover_theta`; the seam is `lo` (every u ≥ 0). The
-            // development of a CONE's cover is injective only while the
-            // flattened angle stays under 2π (`(hi − lo)·sinα < 2π`); past
-            // that, and under the gate, the STOP stands. A lift that
-            // overlaps its own 2π·r translate (a face wider than a turn on
-            // some latitude — not an embedded disc) is refused below.
-            let developable = match kind {
-                LateralKind::Cylinder { .. } => true,
-                LateralKind::Cone { half_angle } => (hi - lo) * half_angle.sin() < two_pi,
-            };
-            if !developable || !cover_unroll_on() {
-                return Err(YangError::MalformedTopology(format!(
-                    "face {f_idx}: bounded lateral patch spans {:.4} rad of azimuth \
-                     unwrapped (≥ 2π): no seam wedge for a single-sheet unroll",
-                    hi - lo
-                )));
-            }
-            for (&g, &t) in outer_poly.iter().zip(unwrapped.iter()) {
-                cover_theta.entry(g).or_insert(t);
-            }
-            let outer_chart: Vec<cad_primitives::Point2> = outer_poly
-                .iter()
-                .zip(unwrapped.iter())
-                .map(|(&g, &t)| develop(t - lo, raw(g).1))
-                .collect();
-            // An interior window lives at ONE place in the cover: of its
-            // first vertex's copies `θ₀ + 2πk` inside [lo, hi], exactly one
-            // lands inside the outer chart polygon (even-odd); the whole
-            // window unwraps from that copy. None or several: loud.
-            for (w, inner) in inner_polys.iter().enumerate() {
-                let raw_th: Vec<f64> = inner.iter().map(|&g| raw(g).0).collect();
-                let local = unwrap_loop(&raw_th);
-                let base = lo + (local[0] - lo).rem_euclid(two_pi);
-                let mut placed: Vec<f64> = Vec::new();
-                let mut t0 = base;
-                while t0 <= hi {
-                    let p = develop(t0 - lo, raw(inner[0]).1);
-                    if chart_point_in_polygon(p, &outer_chart) {
-                        placed.push(t0);
-                    }
-                    t0 += two_pi;
-                }
-                let [t_start] = placed[..] else {
-                    return Err(YangError::MalformedTopology(format!(
-                        "face {f_idx}: window {w} of a cover-unrolled lateral patch has {} \
-                         placement(s) inside the outer chart polygon (expected 1)",
-                        placed.len()
-                    )));
-                };
-                for (&g, &t) in inner.iter().zip(local.iter()) {
-                    cover_theta.entry(g).or_insert(t - local[0] + t_start);
-                }
-            }
-            // The embedding certificate (cylinder): the lifted outer polygon
-            // and its translate by one turn are disjoint — no chord
-            // crossing, neither containing a vertex of the other.
-            if let LateralKind::Cylinder { radius } = kind {
-                let shift = two_pi * radius;
-                let translate: Vec<cad_primitives::Point2> = outer_chart
-                    .iter()
-                    .map(|p| cad_primitives::Point2::new(p.x() + shift, p.y()))
-                    .collect();
-                let crossings = chart_polygon_crossings(&[outer_chart.clone(), translate.clone()]);
-                let cross_pair = crossings.iter().any(|(a, b)| a.0 != b.0);
-                let nested = translate
-                    .iter()
-                    .any(|&p| chart_point_in_polygon(p, &outer_chart))
-                    || outer_chart
-                        .iter()
-                        .any(|&p| chart_point_in_polygon(p, &translate));
-                if cross_pair || nested {
-                    return Err(YangError::MalformedTopology(format!(
-                        "face {f_idx}: bounded lateral patch spans {:.4} rad of azimuth \
-                         unwrapped and its cover lift overlaps its own 2π translate: \
-                         the face is not an embedded disc",
-                        hi - lo
-                    )));
-                }
-            }
+    let (mut tris_g, m) = match meshed {
+        Ok(done) => done,
+        // §4.5.4: chords of the boundary cross in the parameter domain.
+        Err(FaceMeshError::Crossing(crossings)) => {
             if std::env::var_os("YANG_SPLIT_PROBE").is_some() {
-                eprintln!(
-                    "[stage1-cover-unroll] face {f_idx}: span {:.4} rad, {} window(s), seam at lo",
-                    hi - lo,
-                    inner_polys.len()
-                );
+                eprintln!("[stage1-chart-crossing] face {f_idx} crossings={crossings}");
             }
-            lo
-        } else {
-            let wrap = (lo + two_pi) - hi;
-            hi + 0.5 * wrap // may exceed π; only used mod 2π below
+            return Err(YangError::Stage1ChartCrossing {
+                face: f_idx,
+                crossings,
+                demand_n: None,
+            });
         }
-    } else {
-        // Periodic strip: any seam opens the ribbon; choose the widest gap
-        // between boundary vertices. When windows exist inside the strip,
-        // choose it from the WINDOW vertices' angular coverage (the seam
-        // lands in the widest window-free wedge); otherwise (a pure strip)
-        // from the full boundary.
-        let mut angles: Vec<f64> = if !windows.is_empty() {
-            windows
-                .iter()
-                .flat_map(|w| w.iter())
-                .map(|&g| raw(g).0)
-                .collect()
-        } else {
-            std::iter::once(&outer_poly)
-                .chain(inner_polys.iter())
-                .flatten()
-                .map(|&g| raw(g).0)
-                .collect()
-        };
-        angles.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let mut cut = std::f64::consts::PI; // fallback (no vertices ⇒ unreachable)
-        let mut max_gap = -1.0f64;
-        for w in angles.windows(2) {
-            let gap = w[1] - w[0];
-            if gap > max_gap {
-                max_gap = gap;
-                cut = 0.5 * (w[0] + w[1]);
-            }
-        }
-        if let (Some(&first), Some(&last)) = (angles.first(), angles.last()) {
-            // Wrap-around gap (across ±π): from the largest angle back to the
-            // smallest through the branch of atan2.
-            let wrap = (first + two_pi) - last;
-            if wrap > max_gap {
-                cut = last + 0.5 * wrap; // may exceed π; only used mod 2π below
-            }
-        }
-
-        cut
-    };
-
-    // Unroll a boundary vertex to 2D parameter space, measured from a given
-    // seam meridian (`cut`); the seam itself is chosen below.
-    let project_at = |g: u32, cut: f64| -> cad_primitives::Point2 {
-        let (theta, v) = raw(g);
-        let un = match cover_theta.get(&g) {
-            Some(&t) => t - cut,
-            None => (theta - cut).rem_euclid(two_pi),
-        };
-        develop(un, v)
-    };
-
-    // Open a closed encircling loop into a u-ASCENDING chain. The loop
-    // is u-monotone with a single seam wrap, but its traversal sense
-    // depends on the winding sign (a +2π rim ascends in u, a −2π rim
-    // descends). The sense is read from the loop's WINDING (an exact
-    // ±2π quantity), and the chain starts just after its one seam
-    // wrap (the single descending u-step, ≈ −2πr) — never from a
-    // comparison of the anchor's two neighbours' u. R0063 (2026-09-22,
-    // `docs/yang_tail_triage.md`): the min-u vertex of the op-2 holed
-    // lateral was a notch corner whose GENERATOR-LINE wall rises from
-    // it at the same azimuth, so both neighbours tied at the anchor's
-    // u to within one ulp and the tie — decided by which cap-normal
-    // rounding the corner carried — laid the chain DESCENDING; the
-    // ribbon then ran the long way round at two heights and the chart
-    // polygon crossed itself (the loud Stage-1 STOP, demand `None`
-    // because no rim chord was involved). A loop whose two neighbours
-    // differ in u is opened identically to before.
-    let open_chain = |poly: &[u32], cut: f64| -> Vec<u32> {
-        let n = poly.len();
-        let ascending: Vec<u32> = if winding(poly) >= 0.0 {
-            poly.to_vec()
-        } else {
-            poly.iter().rev().copied().collect()
-        };
-        let us: Vec<f64> = ascending.iter().map(|&g| project_at(g, cut).x()).collect();
-        let mut start = 0usize;
-        let mut drop = f64::INFINITY;
-        for k in 0..n {
-            let d = us[(k + 1) % n] - us[k];
-            if d < drop {
-                drop = d;
-                start = (k + 1) % n;
-            }
-        }
-        (0..n).map(|k| ascending[(start + k) % n]).collect()
-    };
-
-    // The periodic strip's ribbon at a given seam (Slice B): the two
-    // encircling loops are the strip's lower/upper v-boundaries. Open each
-    // at the seam into an ascending-u chain, then lay the lower one forward
-    // and the upper one reversed → ONE ribbon polygon. The ascending chain
-    // spans [u_min, u_max] but the strip is periodic, so the seam segment
-    // from u_max back to u_min+2πr is missing: re-emit each chain's FIRST
-    // vertex as a param-space DUPLICATE at u += 2πr (same global vertex, so
-    // it maps back to the seam point) — the chain now spans a full 2π and
-    // the ribbon's final quad covers the seam wedge. Any non-encircling
-    // loop is an interior window carried as a CDT hole. Returns the local
-    // vertex pool, its global ids, the outer ribbon and the holes.
-    type Ribbon = (
-        Vec<cad_primitives::Point2>,
-        Vec<u32>,
-        Vec<u32>,
-        Vec<Vec<u32>>,
-    );
-    let build_ribbon = |cut: f64, radius: f64| -> Ribbon {
-        let mut local_verts: Vec<cad_primitives::Point2> = Vec::new();
-        let mut global_of_local: Vec<u32> = Vec::new();
-        let mut local_of_global: std::collections::HashMap<u32, u32> =
-            std::collections::HashMap::new();
-        let mut intern = |g: u32,
-                          local_verts: &mut Vec<cad_primitives::Point2>,
-                          global_of_local: &mut Vec<u32>|
-         -> u32 {
-            if let Some(&l) = local_of_global.get(&g) {
-                return l;
-            }
-            let l = local_verts.len() as u32;
-            local_verts.push(project_at(g, cut));
-            global_of_local.push(g);
-            local_of_global.insert(g, l);
-            l
-        };
-        let mean_v = |poly: &[u32]| -> f64 {
-            poly.iter().map(|&g| raw(g).1).sum::<f64>() / poly.len() as f64
-        };
-        let (lower, upper) = if mean_v(encircling[0]) <= mean_v(encircling[1]) {
-            (encircling[0], encircling[1])
-        } else {
-            (encircling[1], encircling[0])
-        };
-        let bottom = open_chain(lower, cut);
-        let top = open_chain(upper, cut);
-        let seam_shift = two_pi * radius;
-        let push_seam_dup = |g: u32,
-                             local_verts: &mut Vec<cad_primitives::Point2>,
-                             global_of_local: &mut Vec<u32>|
-         -> u32 {
-            let p = project_at(g, cut);
-            let l = local_verts.len() as u32;
-            local_verts.push(cad_primitives::Point2::new(p.x() + seam_shift, p.y()));
-            global_of_local.push(g);
-            l
-        };
-        let mut outer: Vec<u32> = Vec::with_capacity(bottom.len() + top.len() + 2);
-        for &g in &bottom {
-            outer.push(intern(g, &mut local_verts, &mut global_of_local));
-        }
-        outer.push(push_seam_dup(
-            bottom[0],
-            &mut local_verts,
-            &mut global_of_local,
-        ));
-        outer.push(push_seam_dup(
-            top[0],
-            &mut local_verts,
-            &mut global_of_local,
-        ));
-        for &g in top.iter().rev() {
-            outer.push(intern(g, &mut local_verts, &mut global_of_local));
-        }
-        let holes: Vec<Vec<u32>> = windows
-            .iter()
-            .map(|window| {
-                window
-                    .iter()
-                    .map(|&g| intern(g, &mut local_verts, &mut global_of_local))
-                    .collect()
-            })
-            .collect();
-        (local_verts, global_of_local, outer, holes)
-    };
-    let ribbon_crossings = |r: &Ribbon| -> usize {
-        let (local_verts, _, outer, holes) = r;
-        let polys: Vec<Vec<cad_primitives::Point2>> = std::iter::once(outer)
-            .chain(holes.iter())
-            .map(|lp| lp.iter().map(|&l| local_verts[l as usize]).collect())
-            .collect();
-        chart_polygon_crossings(&polys).len()
-    };
-
-    // The seam meridian must be one the ribbon can OPEN at (P0006,
-    // 2026-09-29, `docs/yang_tail_triage.md`): every ENCIRCLING loop
-    // crosses it EXACTLY ONCE (the single wrap `open_chain` starts after),
-    // no WINDOW edge crosses it (a straddling window would split into two
-    // u-fragments), and the ribbon it opens is a SIMPLE polygon — its seam
-    // closure is the chord from the upper chain's first vertex to the
-    // lower chain's, both merely "first after the wrap", so a wall that
-    // serpentines back under that chord crosses it. The gap scan reads only
-    // the boundary VERTICES' azimuths, which says nothing about where the
-    // loops' EDGES run: P0006's lower encircling loop is a rim with
-    // gear-tooth excursions — an intersection curve that doubles back in θ
-    // — and the widest window-free wedge put the cut inside one excursion,
-    // where the loop crosses the meridian three times; the `rem_euclid`
-    // unroll then laid the excursion's far vertex at the OTHER end of the
-    // strip (u 227 between neighbours at u 18427 and 18803) and the chart
-    // polygon crossed itself eight times (the loud `Stage1ChartCrossing`,
-    // demand `None`). P0006's un-minimized six-op lineage crossed once per
-    // loop but its seam closure chord ran through a serpentine wall beside
-    // the seam (face 13, two crossings). The scan's choice is validated
-    // first, so a valid choice is kept bit-identical; otherwise every gap
-    // between consecutive boundary azimuths is a candidate (crossing counts
-    // are constant inside a gap — edges cross meridians, vertices sit on
-    // gap ends), widest-first, and the first valid one wins; no valid
-    // meridian at all is a typed STOP.
-    let crossings_of = |poly: &[u32], meridian: f64| -> usize {
-        let n = poly.len();
-        let mut count = 0usize;
-        for i in 0..n {
-            let (t0, _) = raw(poly[i]);
-            let (t1, _) = raw(poly[(i + 1) % n]);
-            let mut d = t1 - t0;
-            while d > std::f64::consts::PI {
-                d -= two_pi;
-            }
-            while d < -std::f64::consts::PI {
-                d += two_pi;
-            }
-            let a = (meridian - t0).rem_euclid(two_pi);
-            let crosses = if d > 0.0 { a < d } else { a > two_pi + d };
-            if crosses {
-                count += 1;
-            }
-        }
-        count
-    };
-    let cut = match (encircling.len(), kind) {
-        (2, LateralKind::Cylinder { radius }) => {
-            let probe = std::env::var_os("YANG_SPLIT_PROBE").is_some();
-            let judge = |meridian: f64| -> Result<(), String> {
-                let census: Vec<usize> = encircling
-                    .iter()
-                    .map(|lp| crossings_of(lp, meridian))
-                    .collect();
-                let wins: Vec<usize> = windows
-                    .iter()
-                    .map(|lp| crossings_of(lp, meridian))
-                    .collect();
-                if census.iter().any(|&c| c != 1) || wins.iter().any(|&c| c != 0) {
-                    return Err(format!(
-                        "encircling crossings {census:?}, window crossings {wins:?}"
-                    ));
-                }
-                let x = ribbon_crossings(&build_ribbon(meridian, radius));
-                if x != 0 {
-                    return Err(format!("ribbon crosses itself {x} time(s)"));
-                }
-                Ok(())
-            };
-            match judge(cut_scan) {
-                Ok(()) => cut_scan,
-                Err(why) => {
-                    let mut all: Vec<f64> = std::iter::once(&outer_poly)
-                        .chain(inner_polys.iter())
-                        .flatten()
-                        .map(|&g| raw(g).0)
-                        .collect();
-                    all.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-                    let mut gaps: Vec<(f64, f64)> = all
-                        .windows(2)
-                        .map(|w| (w[1] - w[0], 0.5 * (w[0] + w[1])))
-                        .collect();
-                    if let (Some(&first), Some(&last)) = (all.first(), all.last()) {
-                        let wrap = (first + two_pi) - last;
-                        gaps.push((wrap, last + 0.5 * wrap));
-                    }
-                    gaps.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-                    let rescued = gaps
-                        .iter()
-                        .map(|&(_, mid)| mid)
-                        .find(|&mid| judge(mid).is_ok());
-                    if probe {
-                        eprintln!(
-                            "[stage1-strip-seam] face {f_idx}: gap-scan cut {cut_scan:.6} \
-                             rejected ({why}); rescued {rescued:?}"
-                        );
-                    }
-                    match rescued {
-                        Some(mid) => mid,
-                        None => {
-                            return Err(YangError::MalformedTopology(format!(
-                                "face {f_idx}: periodic cylinder strip has no seam meridian \
-                                 that opens a simple ribbon ({} encircling, {} windows; \
-                                 gap-scan seam: {why})",
-                                encircling.len(),
-                                windows.len()
-                            )));
-                        }
-                    }
-                }
-            }
-        }
-        _ => cut_scan,
-    };
-
-    // Unroll into u = r·θ' where θ' ∈ [0, 2π) measured from the cut, v = axial.
-    // Unroll a boundary vertex to 2D parameter space. A CYLINDER develops to a
-    // rectangular strip (`u = r·θ'`, `v = axial`) — isometric, so the CDT sees
-    // isotropic geometry. A CONE develops to an annular sector via its ISOMETRIC
-    // development: slant `ℓ = |v|/cosα` (v = axial-from-apex), flattened angle
-    // `ψ = θ'·sinα`, laid out as Cartesian `(ℓ cos ψ, ℓ sin ψ)`. The naive
-    // `u = (v·tanα)·θ'` rectangular map is ANISOTROPIC (the u-scale grows with v),
-    // which makes the CDT emit a skewed fan whose flat facets inflate the mapped
-    // 3D area (a Schwarz-lantern artefact); the isometric development preserves
-    // the cone's intrinsic metric so Delaunay yields well-shaped grid triangles.
-    let project = |g: u32| -> cad_primitives::Point2 { project_at(g, cut) };
-
-    // Intern boundary vertices into a local param-space pool (each global vertex
-    // maps 1:1 — the CDT is boundary-only, no Steiner points, so map-back is
-    // just `global_of_local`). Mirrors `tessellate_planar_curved_cdt_face`.
-    let mut local_verts: Vec<cad_primitives::Point2> = Vec::new();
-    let mut global_of_local: Vec<u32> = Vec::new();
-    let mut local_of_global: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
-    let mut intern = |g: u32,
-                      local_verts: &mut Vec<cad_primitives::Point2>,
-                      global_of_local: &mut Vec<u32>|
-     -> u32 {
-        if let Some(&l) = local_of_global.get(&g) {
-            return l;
-        }
-        let l = local_verts.len() as u32;
-        local_verts.push(project(g));
-        global_of_local.push(g);
-        local_of_global.insert(g, l);
-        l
-    };
-
-    // `encircling` / `windows` were partitioned by axial winding above (before
-    // the seam was chosen). The kernel-v2 outer/inner labeling does not
-    // distinguish rims from windows, so dispatch on the encircling count.
-    let (outer_local, holes_local): (Vec<u32>, Vec<Vec<u32>>) = match encircling.len() {
-        // Non-wrapping partial patch (Slice A): the labeled outer bounds the
-        // patch, the labeled inners are genuine interior holes.
-        0 => {
-            let outer = outer_poly
-                .iter()
-                .map(|&g| intern(g, &mut local_verts, &mut global_of_local))
-                .collect();
-            let holes = inner_polys
-                .iter()
-                .map(|inner| {
-                    inner
-                        .iter()
-                        .map(|&g| intern(g, &mut local_verts, &mut global_of_local))
-                        .collect()
-                })
-                .collect();
-            (outer, holes)
-        }
-        // Periodic strip (Slice B): the ribbon `build_ribbon` opened at the
-        // seam chosen above (validated there: every encircling loop crosses
-        // it once, no window straddles it, the ribbon is simple).
-        2 => {
-            // The ribbon unroll assumes the CYLINDER's rectangular
-            // (u = r·θ') layout — the seam wedge is a fixed 2π·r u-shift and the
-            // strip is u-monotone. A cone develops to an annular sector where a
-            // full-2π rim closes on itself (ψ spans 2π·sinα), so its periodic
-            // frustum band (with an encircling window) needs polar seam handling
-            // — a later Slice-E sub-slice. Fail loud rather than lay a cone into
-            // the rectangular ribbon (which would fold).
-            let radius = match kind {
-                LateralKind::Cylinder { radius } => radius,
-                LateralKind::Cone { .. } => {
-                    return Err(YangError::MalformedTopology(format!(
-                        "face {f_idx}: cone periodic strip (2 encircling rims) not yet \
-                         supported (KV14 Slice E holed frustum band — later sub-slice)"
-                    )));
-                }
-            };
-            let (verts, globals, outer, holes) = build_ribbon(cut, radius);
-            local_verts = verts;
-            global_of_local = globals;
-            (outer, holes)
-        }
-        n => {
-            return Err(YangError::MalformedTopology(format!(
-                "face {f_idx}: holed cylinder strip has {n} encircling boundaries \
-                 (expected 0 for a partial patch or 2 for a periodic strip)"
-            )));
-        }
-    };
-
-    // T133 diagnosis probe (read-only, env-gated): dump the unrolled ribbon
-    // polygon + holes for offline simplicity analysis.
-    if std::env::var_os("YANG_T133_PROBE").is_some() {
-        let dump = |tag: &str, lp: &[u32]| {
-            let pts: Vec<(f64, f64, u32)> = lp
-                .iter()
-                .map(|&l| {
-                    let p = local_verts[l as usize];
-                    (p.x(), p.y(), global_of_local[l as usize])
-                })
-                .collect();
-            eprintln!("[t133] face {f_idx} {tag}: {pts:?}");
-        };
-        dump("outer", &outer_local);
-        for (k, h) in holes_local.iter().enumerate() {
-            dump(&format!("hole{k}"), h);
-        }
-    }
-
-    // §4.5.4 chart simplicity (2026-09-05, R0044 face 173): the unrolled
-    // boundary must be a simple polygon before the CDT sees it. A crossing
-    // is a boundary chain sampled too coarsely for the face's own feature
-    // size; when a rim chord is involved the crossed vertex's radial
-    // distance to the rim derives the rim density that clears it and the
-    // typed error carries that demand for the driver's bounded retry. A
-    // crossing with no rim chord is the loud stop it always was — never a
-    // silently paved polygon (the R0040 pin: the flood-fill CDT CAN pave a
-    // self-crossing boundary).
-    {
-        let chart_polys: Vec<Vec<cad_primitives::Point2>> = std::iter::once(&outer_local)
-            .chain(holes_local.iter())
-            .map(|lp| lp.iter().map(|&l| local_verts[l as usize]).collect())
-            .collect();
-        let crossings = chart_polygon_crossings(&chart_polys);
-        if !crossings.is_empty() {
-            // Owner edge of every chart chord: the edge its FIRST vertex was
-            // sampled from (an arc's start vertex attributes to the arc, its
-            // end vertex to the next edge, so an arc's last chord is the
-            // arc's).
-            let mut owner_of: std::collections::HashMap<u32, u32> =
+        // §4.5.4 again, read on the mesh: a triangle faces against the
+        // surface because a boundary chord passes on the far side of one
+        // of the face's vertices. Where the chord is a rim circle's, the
+        // rim density that puts its sagitta inside half the vertex's
+        // distance to the rim is the demand the driver re-samples at.
+        Err(FaceMeshError::Flipped(flipped)) => {
+            let mut chord_owner: std::collections::HashMap<(u32, u32), u32> =
                 std::collections::HashMap::new();
             for lp in std::iter::once(&f.outer_loop).chain(f.inner_loops.iter()) {
-                if let Ok(attr) = loop_polyline_attributed(f_idx, lp, edges, chains) {
-                    for (g, e) in attr {
-                        owner_of.entry(g).or_insert(e);
-                    }
+                let attr = loop_polyline_attributed(f_idx, lp, edges, chains)?;
+                for k in 0..attr.len() {
+                    let ((a, e), (b, _)) = (attr[k], attr[(k + 1) % attr.len()]);
+                    chord_owner.entry((a.min(b), a.max(b))).or_insert(e);
                 }
             }
-            let local_polys: Vec<&Vec<u32>> = std::iter::once(&outer_local)
-                .chain(holes_local.iter())
-                .collect();
-            let rim_radius = |(pi, k): ChartSeg| -> Option<f64> {
-                if !matches!(kind, LateralKind::Cone { .. }) {
-                    return None; // a cylinder's rims are straight in its strip
-                }
-                let g = global_of_local[local_polys[pi][k] as usize];
-                match owner_of.get(&g).map(|&e| edges[e as usize].curve) {
-                    Some(Curve::Circle { radius, .. }) => Some(radius),
+            let demand_n = flipped_rim_demand(&flipped, |a, b| {
+                let e = *chord_owner.get(&(a.min(b), a.max(b)))?;
+                match edges[e as usize].curve {
+                    Curve::Circle {
+                        center,
+                        normal,
+                        radius,
+                    } => Some((center.as_array(), normalize3(normal.as_array()), radius)),
                     _ => None,
                 }
-            };
-            let demand_n = cone_chart_rim_demand(&chart_polys, &crossings, rim_radius);
+            });
             if std::env::var_os("YANG_SPLIT_PROBE").is_some() {
                 eprintln!(
-                    "[stage1-chart-crossing] face {f_idx} crossings={} demand={demand_n:?}",
-                    crossings.len()
+                    "[stage1-chart-crossing] face {f_idx} flipped={} demand={demand_n:?}",
+                    flipped.len()
                 );
             }
             return Err(YangError::Stage1ChartCrossing {
                 face: f_idx,
-                crossings: crossings.len(),
+                crossings: flipped.len(),
                 demand_n,
             });
         }
-    }
-
-    // Self-touching boundary loop (2026-10-03, P0020; deviation N74).
-    //
-    // The chart pool interns by GLOBAL vertex id, so two chart entries can
-    // only collide bit-exactly when two DISTINCT boundary vertices occupy one
-    // point. When they also coincide bit-exactly in WORLD space the loop
-    // genuinely returns to a point: the face is PINCHED, and a
-    // polygon-with-holes chart has no representation for it (the domain is
-    // two closed regions meeting at a point, and the slit between them
-    // carries boundary chains the neighbouring faces also use, so neither
-    // dropping it nor paving it is faithful). `cdt_polygon_with_holes*`
-    // refuses it one crate away as the locus-free `duplicate (coincident)
-    // loop vertex in CDT input`; refuse it HERE, typed, naming the pinch.
-    //
-    // The producer is the Stage-4 edge-pinch split
-    // (`specs/yang_tangency_pinch_split.md` §0a): it correctly gives each
-    // sheet of a tangential contact its own vertex, and Stage 6 then emits
-    // the sheets into ONE face. The remediation is that spec's §0b —
-    // per-SHEET faces with their own edges and loops — which is producer-side
-    // work; P0020 is its first corpus customer. Measured there: a cylinder
-    // lateral pinched along contact edges of 6.155e-6 and 2.507e-6, both
-    // 25-62x the paper's d_p, so this is capability, not tolerance.
-    //
-    // ORDER: this runs AFTER the §4.5.4 crossing scan above, on purpose. A
-    // chart crossing can carry a rim DEMAND the Stage-1 driver retries at, and
-    // a duplicate among arc-CHAIN samples can disappear under that retry; a
-    // pinch between two B-Rep vertices cannot (refinement never merges
-    // vertices). Checking the refinable thing first keeps every pre-existing
-    // retry path byte-identical.
-    //
-    // `YANG_HOLED_DUP_PROBE` adds the loop WINDOW around each colliding
-    // vertex (neighbours and their distances) plus the owner edges, which is
-    // what distinguishes a pinch from a doubled chain or a chart aliasing.
-    {
-        let dup_probe = std::env::var_os("YANG_HOLED_DUP_PROBE").is_some();
-        let owner_of: std::collections::HashMap<u32, u32> = if dup_probe {
-            let mut m = std::collections::HashMap::new();
-            for lp in std::iter::once(&f.outer_loop).chain(f.inner_loops.iter()) {
-                if let Ok(attr) = loop_polyline_attributed(f_idx, lp, edges, chains) {
-                    for (g, e) in attr {
-                        m.entry(g).or_insert(e);
-                    }
-                }
-            }
-            m
-        } else {
-            std::collections::HashMap::new()
-        };
-        // DECISIVE census (2026-10-03, P0020 remediation): for each loop, every
-        // group of loop POSITIONS whose world point is bit-identical, with the
-        // sub-loop between consecutive members — its length in edges and its
-        // EXACT chart signed area (doubled, as a sum of cross products). A
-        // zero-area sub-loop is a SLIT (a zero-width excursion out and back); a
-        // non-zero one on BOTH sides is a genuine two-region pinch. This is the
-        // measurement that tells `yang_tangency_pinch_split` §0b's per-SHEET
-        // face split (two regions) from a slit (one region, a hairline cut).
-        if dup_probe {
-            for (li, lp) in std::iter::once(&outer_local)
-                .chain(holes_local.iter())
-                .enumerate()
-            {
-                let n = lp.len();
-                let mut by_pos: std::collections::BTreeMap<[u64; 3], Vec<usize>> =
-                    std::collections::BTreeMap::new();
-                for (k, &l) in lp.iter().enumerate() {
-                    let w = out_verts[global_of_local[l as usize] as usize].as_array();
-                    by_pos
-                        .entry([w[0].to_bits(), w[1].to_bits(), w[2].to_bits()])
-                        .or_default()
-                        .push(k);
-                }
-                for (_, ks) in by_pos.iter().filter(|(_, ks)| ks.len() > 1) {
-                    for w in ks.windows(2) {
-                        let (a, b) = (w[0], w[1]);
-                        eprintln!(
-                            "[holed-dup-census] face {f_idx} loop {li} (n={n}) coincident at \
-                             indices {a} and {b}: inner sub-loop {} edges area2={:e}, outer \
-                             sub-loop {} edges area2={:e}, globals ({}, {})",
-                            b - a,
-                            sub_loop_area2(lp, &local_verts, a, b),
-                            n - (b - a),
-                            sub_loop_area2(lp, &local_verts, b, a),
-                            global_of_local[lp[a] as usize],
-                            global_of_local[lp[b] as usize],
-                        );
-                    }
-                }
-            }
+        // N74 / N78: the loop returns to a point it has left.
+        Err(FaceMeshError::Pinch {
+            vertices,
+            inner_edges,
+            inner_area2,
+        }) => {
+            return Err(YangError::Stage1SelfTouchingLoop {
+                face: f_idx,
+                vertices,
+                point: out_verts[vertices.0 as usize].as_array(),
+                inner_edges,
+                inner_area2,
+            });
         }
-        let mut seen: std::collections::HashMap<(u64, u64), u32> = std::collections::HashMap::new();
-        let mut referenced = vec![false; local_verts.len()];
-        for lp in std::iter::once(&outer_local).chain(holes_local.iter()) {
-            for &l in lp {
-                referenced[l as usize] = true;
-            }
-        }
-        for (l, p) in local_verts.iter().enumerate() {
-            if !referenced[l] {
-                continue;
-            }
-            let key = (p.x().to_bits(), p.y().to_bits());
-            let l = l as u32;
-            let Some(&first) = seen.get(&key) else {
-                seen.insert(key, l);
-                continue;
-            };
-            let (ga, gb) = (global_of_local[first as usize], global_of_local[l as usize]);
-            let (pa, pb) = (
-                out_verts[ga as usize].as_array(),
-                out_verts[gb as usize].as_array(),
-            );
-            if dup_probe {
-                for lp in std::iter::once(&outer_local).chain(holes_local.iter()) {
-                    for (k, &li) in lp.iter().enumerate() {
-                        if li != first && li != l {
-                            continue;
-                        }
-                        let q = out_verts[global_of_local[li as usize] as usize].as_array();
-                        let win: Vec<String> = (-2i64..=2)
-                            .map(|d| {
-                                let m = (k as i64 + d).rem_euclid(lp.len() as i64) as usize;
-                                let g = global_of_local[lp[m] as usize];
-                                let r = out_verts[g as usize].as_array();
-                                let dist = ((r[0] - q[0]).powi(2)
-                                    + (r[1] - q[1]).powi(2)
-                                    + (r[2] - q[2]).powi(2))
-                                .sqrt();
-                                format!("g{g}@{dist:.3e}")
-                            })
-                            .collect();
-                        eprintln!(
-                            "[holed-dup] face {f_idx} loop window at local {li} (index {k}): {}",
-                            win.join(" ")
-                        );
-                    }
-                }
-                let d =
-                    ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2) + (pa[2] - pb[2]).powi(2))
-                        .sqrt();
-                eprintln!(
-                    "[holed-dup] face {f_idx} chart ({:?}, {:?}) shared by local {first} \
-                     global {ga} (edge {:?}) and local {l} global {gb} (edge {:?}): \
-                     world {pa:?} vs {pb:?}, |delta| = {d:e}",
-                    p.x(),
-                    p.y(),
-                    owner_of.get(&ga),
-                    owner_of.get(&gb),
-                );
-            }
-            if pa
-                .iter()
-                .zip(pb.iter())
-                .all(|(x, y)| x.to_bits() == y.to_bits())
-            {
-                // Classify the contact: SLIT (exactly zero inner area — one
-                // region with a hairline cut) vs two-region PINCH. N78.
-                let (inner_edges, inner_area2) = std::iter::once(&outer_local)
-                    .chain(holes_local.iter())
-                    .find_map(|lp| loop_self_contact(lp, &local_verts, first, l))
-                    .unwrap_or((0, f64::NAN));
-                return Err(YangError::Stage1SelfTouchingLoop {
-                    face: f_idx,
-                    vertices: (ga, gb),
-                    point: pa,
-                    inner_edges,
-                    inner_area2,
-                });
-            }
-        }
-    }
-
-    // ---- KV14 Slice G: the domain triangulation (spec §"Slice G"). ------
-    // Yang §4.1 triangulates the u-v domain to d_ε FIRST and CDTs the
-    // boundary into it; a boundary-only CDT leaves the azimuthal span of the
-    // diagonals it chooses unbounded (R0026 face 2: 39°–41° against a 32.7°
-    // rim step, 1.50 × d_ε — Stage 3's generator band then correctly refused
-    // the arrangement points). The CYLINDER kind seeds the isometric chart
-    // with a grid at the face's own rim step, lifts the Steiner points onto
-    // the cylinder (the `eval_source` arm, bijective), and enforces the
-    // contract on every INTERIOR edge — a P10 postcondition with ≤ 3 grid
-    // halvings, then a typed STOP. Boundary chords are governed by their own
-    // sampling contracts and are censused only. The cone kind stays
-    // boundary-only (its deficit is not a function of Δθ alone — the next
-    // sub-slice).
-    let boundary_chords: std::collections::HashSet<(u32, u32)> = {
-        let mut set = std::collections::HashSet::new();
-        for lp in std::iter::once(&outer_poly).chain(inner_polys.iter()) {
-            let n = lp.len();
-            for i in 0..n {
-                let (a, b) = (lp[i], lp[(i + 1) % n]);
-                set.insert((a.min(b), a.max(b)));
-            }
-        }
-        set
-    };
-    let seed: Option<(f64, f64)> = match kind {
-        LateralKind::Cylinder { radius } => cylinder_seed_step(radius, chart_budget),
-        LateralKind::Cone { .. } => None,
-    };
-    // The test-only thread override can restore the boundary-only CDT (the
-    // red half of the Slice-G pin); production always seeds.
-    let seed_enabled = seed.is_some() && CHART_SEED_OVERRIDE.with(|c| c.get()).unwrap_or(true);
-    let probe_on = std::env::var_os("YANG_S1_CHART_PROBE").is_some();
-    let log_path = std::env::var_os("YANG_S1_CHART_LOG");
-    let theta_of = |verts: &[Point3], g: u32| -> f64 {
-        let p = verts[g as usize].as_array();
-        let w = [p[0] - ap[0], p[1] - ap[1], p[2] - ap[2]];
-        let x = w[0] * e1a[0] + w[1] * e1a[1] + w[2] * e1a[2];
-        let y = w[0] * e2a[0] + w[1] * e2a[1] + w[2] * e2a[2];
-        y.atan2(x)
-    };
-    let is_boundary = |a: u32, b: u32| boundary_chords.contains(&(a.min(b), a.max(b)));
-    let orient_and_push = |tris_g: &[[u32; 3]], verts: &[Point3], out_tris: &mut Vec<[u32; 3]>| {
-        for t in tris_g {
-            let mut tri = *t;
-            let mut n = match kind {
-                LateralKind::Cylinder { .. } => radial_outward_normal(verts, &tri, ap, au),
-                LateralKind::Cone { half_angle } => {
-                    cone_outward_normal(verts, &tri, axis_point, axis_dir, half_angle)
-                }
-            };
-            if f.reversed {
-                n = [-n[0], -n[1], -n[2]];
-            }
-            orient_tri(verts, &mut tri, n);
-            out_tris.push(tri);
-        }
-    };
-    let emit_probe = |line: &str| {
-        if probe_on {
-            eprintln!("[stage1-chart-sag] {line}");
-        }
-        if let Some(path) = log_path.as_ref() {
-            use std::io::Write as _;
-            if let Ok(mut fh) = std::fs::OpenOptions::new()
-                .append(true)
-                .create(true)
-                .open(path)
-            {
-                let case = std::env::var("ASSAY_CASE").unwrap_or_default();
-                let _ = writeln!(fh, "case={case} {line}");
-            }
-        }
-    };
-    let kind_tag = match kind {
-        LateralKind::Cylinder { .. } => "cyl",
-        LateralKind::Cone { .. } => "cone",
-    };
-    // The boundary-only CDT: the path every kind took before Slice G; still
-    // the cone's path, and the cylinder's under the gate. Under the probe /
-    // log it is also the seeded path's `pre_` census (what the contract
-    // would have been broken by).
-    let boundary_only = || -> Result<Vec<[u32; 3]>, YangError> {
-        let local_tris = cherchi_rs::triangulation::cdt_polygon_with_holes_floodfill(
-            &local_verts,
-            &outer_local,
-            &holes_local,
-        )
-        .map_err(|e| {
-            YangError::MalformedTopology(format!("face {f_idx}: holed lateral CDT failed: {e}"))
-        })?;
-        Ok(local_tris
-            .iter()
-            .map(|t| {
-                [
-                    global_of_local[t[0] as usize],
-                    global_of_local[t[1] as usize],
-                    global_of_local[t[2] as usize],
-                ]
-            })
-            .collect())
-    };
-    if !seed_enabled {
-        let mut tris_g = boundary_only()?;
-        if probe_on || log_path.is_some() {
-            let line = match (kind, seed) {
-                (LateralKind::Cylinder { radius }, Some((step, bound))) => {
-                    let c = chart_sag_census(
-                        &tris_g,
-                        radius,
-                        bound,
-                        |g| theta_of(out_verts, g),
-                        is_boundary,
-                    );
-                    format!(
-                        "face {f_idx} kind={kind_tag} mode=boundary-only(gated) budget={chart_budget:?} \
-                         sag_bound={bound:.3e} step_deg={:.2} tris={} interior_max={:.3} \
-                         interior_violations={} boundary_max={:.3}",
-                        step.to_degrees(),
-                        tris_g.len(),
-                        c.interior_max_ratio,
-                        c.interior_violations,
-                        c.boundary_max_ratio
-                    )
-                }
-                _ => format!(
-                    "face {f_idx} kind={kind_tag} mode=boundary-only budget={chart_budget:?} \
-                     seed=None tris={}",
-                    tris_g.len()
-                ),
-            };
-            emit_probe(&line);
-        }
-        split_planar_neighbor_chords(
-            f_idx,
-            &mut tris_g,
-            &planar_tags,
-            &is_boundary,
-            axis_point,
-            axis_dir,
-            out_verts,
-            sources,
-        );
-        orient_and_push(&tris_g, out_verts, out_tris);
-        return Ok(());
-    }
-    let (dtheta_seed, sag_bound) = seed.unwrap_or((0.0, 0.0));
-    let radius = match kind {
-        LateralKind::Cylinder { radius } => radius,
-        LateralKind::Cone { .. } => {
+        Err(e) => {
             return Err(YangError::MalformedTopology(format!(
-                "face {f_idx}: chart seeding reached a cone face (internal dispatch error)"
+                "face {f_idx}: the face's loops do not mesh on its parameter domain: {e:?}"
             )));
         }
     };
-    let pre: Option<ChartSagCensus> = if probe_on || log_path.is_some() {
-        let tris_g = boundary_only()?;
-        Some(chart_sag_census(
-            &tris_g,
-            radius,
-            sag_bound,
-            |g| theta_of(out_verts, g),
-            is_boundary,
-        ))
-    } else {
-        None
-    };
-    // Boundary vertices map back by BIT-EXACT chart position (spade stores
-    // the f64s it was given; the seam duplicates are distinct chart points
-    // sharing one global); anything else in the fresh pool is a Steiner
-    // point of the domain grid / refinement, lifted onto the cylinder.
-    let local_of_pos: std::collections::HashMap<(u64, u64), u32> = local_verts
+    // P0008: a chord between two vertices of one planar neighbour that is
+    // not a boundary chord is split at its midpoint.
+    let chords: std::collections::HashSet<(u32, u32)> = cycles
         .iter()
-        .enumerate()
-        .map(|(l, p)| ((p.x().to_bits(), p.y().to_bits()), l as u32))
-        .collect();
-    let base_len = out_verts.len();
-    const MAX_HALVINGS: usize = 3;
-    let mut worst = 0.0f64;
-    for round in 0..=MAX_HALVINGS {
-        let h = radius * dtheta_seed / f64::from(1u32 << round);
-        let (pool, tris_l) = cherchi_rs::triangulation::cdt_polygon_with_holes_refined_seeded(
-            &local_verts,
-            &outer_local,
-            &holes_local,
-            h * h,
-            [h, h],
-        )
-        .map_err(|e| {
-            YangError::MalformedTopology(format!("face {f_idx}: holed lateral CDT failed: {e}"))
-        })?;
-        // Only pool vertices a KEPT triangle references are lifted: spade
-        // refines the whole convex hull (the exterior strip and the hole
-        // interiors are dropped at emit), and an orphan vertex is not part
-        // of the face.
-        let mut referenced = vec![false; pool.len()];
-        for t in &tris_l {
-            for &k in t {
-                referenced[k as usize] = true;
-            }
-        }
-        let mut global_of_pool: Vec<u32> = Vec::with_capacity(pool.len());
-        let mut n_steiner = 0usize;
-        for (k, p) in pool.iter().enumerate() {
-            if let Some(&l) = local_of_pos.get(&(p.x().to_bits(), p.y().to_bits())) {
-                global_of_pool.push(global_of_local[l as usize]);
-                continue;
-            }
-            if !referenced[k] {
-                global_of_pool.push(u32::MAX);
-                continue;
-            }
-            let theta = {
-                let t = (cut + p.x() / radius).rem_euclid(two_pi);
-                if t > std::f64::consts::PI {
-                    t - two_pi
-                } else {
-                    t
-                }
-            };
-            let v = p.y();
-            let (ct, st) = (theta.cos(), theta.sin());
-            let pt = Point3::new(
-                ap[0] + v * au[0] + radius * (ct * e1a[0] + st * e2a[0]),
-                ap[1] + v * au[1] + radius * (ct * e1a[1] + st * e2a[1]),
-                ap[2] + v * au[2] + radius * (ct * e1a[2] + st * e2a[2]),
-            );
-            let g = out_verts.len() as u32;
-            out_verts.push(pt);
-            sources.push(TessellationSource::BRepFace {
-                face: f_idx as u32,
-                u: theta,
-                v,
-            });
-            global_of_pool.push(g);
-            n_steiner += 1;
-        }
-        let mut tris_g: Vec<[u32; 3]> = tris_l
-            .iter()
-            .map(|t| {
-                [
-                    global_of_pool[t[0] as usize],
-                    global_of_pool[t[1] as usize],
-                    global_of_pool[t[2] as usize],
-                ]
+        .flat_map(|c| {
+            (0..c.len()).map(move |i| {
+                let (a, b) = (c[i], c[(i + 1) % c.len()]);
+                (a.min(b), a.max(b))
             })
-            .collect();
-        let census = {
-            let ov: &[Point3] = out_verts;
-            chart_sag_census(&tris_g, radius, sag_bound, |g| theta_of(ov, g), is_boundary)
-        };
-        if census.interior_violations == 0 {
-            if probe_on || log_path.is_some() {
-                let (pre_max, pre_viol) = pre.map_or((f64::NAN, 0), |c| {
-                    (c.interior_max_ratio, c.interior_violations)
-                });
-                emit_probe(&format!(
-                    "face {f_idx} kind={kind_tag} mode=seeded budget={chart_budget:?} \
-                     sag_bound={sag_bound:.3e} step_deg={:.2} rounds={round} \
-                     steiner={n_steiner} tris={} interior_max={:.3} boundary_max={:.3} \
-                     pre_interior_max={pre_max:.3} pre_violations={pre_viol}",
-                    dtheta_seed.to_degrees(),
-                    tris_g.len(),
-                    census.interior_max_ratio,
-                    census.boundary_max_ratio
-                ));
-            }
-            split_planar_neighbor_chords(
-                f_idx,
-                &mut tris_g,
-                &planar_tags,
-                &is_boundary,
-                axis_point,
-                axis_dir,
-                out_verts,
-                sources,
-            );
-            orient_and_push(&tris_g, out_verts, out_tris);
-            return Ok(());
-        }
-        worst = worst.max(census.interior_max_ratio);
-        out_verts.truncate(base_len);
-        sources.truncate(base_len);
-    }
-    emit_probe(&format!(
-        "face {f_idx} kind={kind_tag} mode=STOP budget={chart_budget:?} sag_bound={sag_bound:.3e} \
-         step_deg={:.2} rounds={} worst={worst:.3}",
-        dtheta_seed.to_degrees(),
-        MAX_HALVINGS + 1
-    ));
-    Err(YangError::Stage1ChartChordBound {
-        face: f_idx,
-        rounds: MAX_HALVINGS + 1,
-        max_ratio: worst,
-    })
+        })
+        .collect();
+    let before = tris_g.len();
+    let splits = split_planar_neighbor_chords(
+        f_idx,
+        &mut tris_g,
+        &planar_tags,
+        &|a, b| chords.contains(&(a.min(b), a.max(b))),
+        axis_point,
+        axis_dir,
+        out_verts,
+        sources,
+    );
+    log_face_mesh(
+        f_idx,
+        kind,
+        &format!(
+            "{:?}\td_eps={d_eps:.4e}\tlevel={}\tgrid={}x{}\tnodes={}\tnear={}\tbeyond={}\twide={}\ttris={before}\tsplits={splits}",
+            m.class, m.level, m.grid.0, m.grid.1, m.nodes, m.near, m.beyond, m.wide_inner
+        ),
+    );
+    out_tris.extend(tris_g);
+    Ok(())
 }
 
 /// P3b inc-2 (spec `yang_169_p3b_curved_partner_pierce.md` §3.3): splice
@@ -4728,10 +3709,9 @@ pub(crate) fn tessellate_lateral_face(
             edge_planar,
             out_verts,
             sources,
-            chart_budget,
+            chart_budget.d_eps(),
             axis_point,
             axis_dir,
-            LateralKind::Cylinder { radius: _radius },
             out_tris,
         );
     }
@@ -4954,10 +3934,9 @@ pub(crate) fn tessellate_lateral_face(
             edge_planar,
             out_verts,
             sources,
-            chart_budget,
+            chart_budget.d_eps(),
             axis_point,
             axis_dir,
-            LateralKind::Cylinder { radius: _radius },
             out_tris,
         );
     }
@@ -5221,7 +4200,9 @@ mod level_census;
 pub(crate) use deps_census::*;
 pub(crate) use level_census::maybe_log_stage1_level_census;
 mod face_loop_census;
+mod face_mesh;
 pub(crate) use face_loop_census::maybe_log_stage1_face_loop_census;
+pub(crate) use face_mesh::*;
 
 /// EXACT doubled signed chart area (shoelace) of the sub-loop of `lp` that
 /// runs forward from index `from` to index `to` and then closes directly back

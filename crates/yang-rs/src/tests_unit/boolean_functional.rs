@@ -1321,7 +1321,8 @@ pub(crate) fn lateral_holed_patch_excludes_hole() {
             radius: r,
         },
         outer_loop: vec![0, 1, 2, 3],
-        inner_loops: vec![vec![4, 5, 6]],
+        // A hole runs clockwise seen from outside, against its outer loop.
+        inner_loops: vec![vec![6, 5, 4]],
         reversed: false,
     }];
     let t = stage1_tessellate(&verts, &edges, &faces).expect("holed lateral tessellation");
@@ -2128,7 +2129,8 @@ pub(crate) fn cone_holed_patch_excludes_hole() {
             half_angle,
         },
         outer_loop: vec![0, 1, 2, 3],
-        inner_loops: vec![vec![4, 5, 6]],
+        // A hole runs clockwise seen from outside, against its outer loop.
+        inner_loops: vec![vec![6, 5, 4]],
         reversed: false,
     }];
     let t = stage1_tessellate(&verts, &edges, &faces).expect("holed cone tessellation");
@@ -2274,7 +2276,8 @@ pub(crate) fn periodic_strip_two_encircling_rims() {
             radius: r,
         },
     };
-    // Bottom rim (outer): 4 CCW arcs winding +2π. Top rim (inner): likewise.
+    // Bottom rim (outer): 4 CCW arcs winding +2π. Top rim (inner): the same
+    // arcs, listed the other way round — the face lies to the left of both.
     let edges = vec![
         arc(0, 1, 0.0),
         arc(1, 2, 0.0),
@@ -2292,7 +2295,7 @@ pub(crate) fn periodic_strip_two_encircling_rims() {
             radius: r,
         },
         outer_loop: vec![0, 1, 2, 3],
-        inner_loops: vec![vec![4, 5, 6, 7]],
+        inner_loops: vec![vec![7, 6, 5, 4]],
         reversed: false,
     }];
     let t = stage1_tessellate(&verts, &edges, &faces).expect("periodic strip tessellation");
@@ -2598,7 +2601,9 @@ pub(crate) fn lateral_oblique_ellipse_tube_reenters_stage1() {
             end: 1,
             curve: Curve::Ellipse {
                 center: Point3::new(0.0, 0.0, h),
-                normal: Vector3::new(-sphi, 0.0, cphi),
+                // Run against the bottom rim: the face lies to the left of
+                // both loops.
+                normal: Vector3::new(sphi, 0.0, -cphi),
                 major_axis: Vector3::new(cphi, 0.0, sphi),
                 major_radius: r / cphi,
                 minor_radius: r,
@@ -2836,9 +2841,10 @@ pub(crate) fn lateral_partial_patch_multi_arc_no_holes() {
 /// two rims sit 0.02 apart in height (slant gap 0.0283 at r ≈ 10, α = 45°),
 /// as a bounded half-band (two arcs per rim + two rulings) so it takes the
 /// holed-lateral CDT path whose chart is the cone's isometric development.
-/// At the natural rim density (N ≈ 14, sag 0.25 ≫ 0.028) the two rims'
-/// chords interleave in the chart. Stage 1 detects the crossing (§4.5.4)
-/// and re-runs at the rim count that clears it (N ≥ 84): the band tessellates,
+/// At the natural rim density (N ≈ 14, sag 0.25 ≫ 0.028) the chords of one
+/// rim pass on the far side of the other rim's vertices and the triangles
+/// between them face against the cone. Stage 1 reports them (§4.5.4) and
+/// re-runs at the rim count that clears the rim gap (N ≥ 60): the band tessellates,
 /// its area is the developed annular sector `½·Δθ·sin α·(ℓ₂² − ℓ₁²)` within
 /// the corrugation the sampling allows (see the area assertion), no mesh
 /// edge is covered more than twice, and the rims carry ≥ 60 segments per
@@ -2949,14 +2955,15 @@ pub(crate) fn thin_cone_band_tessellates_at_its_own_rim_density() {
         }
     }
     // The mesh is a CORRUGATION of the band: with the rims sampled at a sag
-    // about half the band width (0.0137 vs 0.0283 — the guard's own margin),
-    // each flat triangle between an inner chord and an outer vertex tilts
-    // into the cone, so its area exceeds the surface patch it covers while
-    // every vertex stays exactly on the surface (the paper's d_ε contract).
-    // Measured +3.2 % at N = 60 (signed = unsigned area, no fold); pinned at
-    // 5 %. (At N = 84 the excess was < 3 %.)
+    // about half the band width (0.0137 vs 0.0283 — the demand's own margin),
+    // each flat triangle between a rim chord and a vertex on the cone — the
+    // other rim's, or one of the face's grid nodes — tilts into the cone, so
+    // its area exceeds the surface patch it covers while every vertex stays
+    // exactly on the surface (the paper's d_ε contract). No triangle faces
+    // against the cone. Measured +8.1 % at N = 60 with the grid's 87 nodes
+    // (+3.2 % for the two rims alone); pinned at 10 %.
     assert!(
-        (area - expect).abs() < 0.05 * expect,
+        (area - expect).abs() < 0.10 * expect,
         "band area {area} vs developed sector {expect}"
     );
     assert!(
@@ -3202,7 +3209,9 @@ pub(crate) fn lateral_holed_patch_reversed_and_multi_hole() {
             axis_dir: Vector3::new(0.0, 0.0, 1.0),
             radius: r,
         },
-        outer_loop: vec![0, 1, 2, 3],
+        // A reversed face is seen from the axis side: its outer loop runs
+        // clockwise about the surface's own normal, its holes the other way.
+        outer_loop: vec![3, 2, 1, 0],
         inner_loops: vec![vec![4, 5, 6], vec![7, 8, 9]],
         reversed: true,
     }];
