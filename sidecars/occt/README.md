@@ -127,6 +127,8 @@ knobs from `ADJ_*` variables and names them in its header.
 | `difference_probe.tcl` | the same in balls around the vertices of one result that lie far from the other's boundary — where the two results differ |
 | `skeleton.tcl` | do the two results have the same edges; each result's volume and area by OCCT's two integrators |
 | `faces.tcl` | every face of both results: area, edge count, surface |
+| `face_strip.tcl` | for one face of each result on one surface: along every edge, how far that result's trim lies outside the other's (the strip's width and area), how far the edge's 3D curve is from its curve on the surface, and from each operand's boundary |
+| `edges_on_operands.tcl` | do each result's edges lie on the boundary of an operand — asked of each result alone |
 | `plane_area.tcl` | each plane face's area from its boundary alone, beside OCCT's surface integrator |
 | `tolerance_band.tcl` | the area OCCT's own tolerances leave undetermined, per surface type, beside the difference of the two results |
 | `membership.tcl` | OCCT's other two booleans of the same operands, and random points by OCCT's point classifier |
