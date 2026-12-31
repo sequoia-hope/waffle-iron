@@ -1042,8 +1042,8 @@ every other pair.
 - `s451_plan_repairs` forms each recorded failure's region on the
   intersection polyline (`IsectGraph::cp_span`, the walk the other
   collection uses) and plans it there. A region whose midpoint's step
-  leaves a face is a Fig. 12 plan. Any decline still sends every recorded
-  failure to §4.5.2 (`Err(())`, `:664-666`).
+  leaves a face is a Fig. 12 plan. A decline sends that region's
+  failures to §4.5.2 (`:664-667`; §21).
 - The cone + plane arm, the torus arm, its three-surface solve at a
   boundary vertex and `s451_constraint_surfaces` are deleted. A point in
   two faces of one operand is a boundary point and has no first strategy
@@ -1051,7 +1051,8 @@ every other pair.
   come from.
 - At the recorded-failure site the seats are applied first, all on one
   copy of the mesh (`s451_seat_on`, `s451_seat_record`, shared with the
-  other site); a seat the mesh does not take is a decline of the batch.
+  other site); a seat the mesh does not take is a decline of its region
+  (§21).
 
 ### 20.2 Measured
 
@@ -1071,8 +1072,41 @@ sweep: all 1,865 lines identical. Pins `tests_unit/s451_domain_region.rs`
 
 ### 20.3 Left
 
-1. The batch: one region that declines discards the plans of the others
-   recorded on the same relocation (matrix `4.5-07`). The other collection
-   plans each region on its own.
-2. The owner's two readings (§18.1).
+1. The owner's two readings (§18.1).
 
+## 21. Region by region (2026-12-30, ledger N90)
+
+§20.3 item 1. "For each erroneous region" the paper tries the first
+strategy, and "if such bound cannot be found or after crossing boundaries
+the optimization still fails" it refines (`:659-667`). The choice is the
+region's.
+
+### 21.1 Built
+
+- `s451_plan_repairs` returns `S451DomainPlans` for every recorded
+  failure: the plans of the regions that meet the clause, and in
+  `declined` the recorded failures of the regions that do not.
+- The stage seats each Fig. 12 region on a copy of the state the regions
+  before it left. A seat the mesh refuses spoils only its copy; the
+  region's points join `declined`.
+- With `declined` empty the plans are applied as before (the seated copy,
+  then the midpoint repairs). Otherwise nothing is applied: only the
+  declined failures are recorded as §4.5.2 sites
+  (`record_collected_spans(…, Some(&declined))` — the spans are still
+  measured against every failure, so a declined region ends where it did)
+  and the first of them is the stage's error.
+
+### 21.2 Measured
+
+Corpus 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical. Six
+relocations have a declined region (P0015 ×3, P0029, P0045, C0065); in two
+of P0015's, four and two other regions are planned beside it, and its
+natural build records 4 failures for 8. Rotation sweep: all 1,865 lines identical; over its builds 22 relocations
+have a declined region, ten of them (P0015's five builds, two each) with
+regions planned beside it — 31 in all.
+
+### 21.3 Left
+
+1. The answered regions are planned again on the next rung, because the
+   refinement rebuilds the meshes: §4.5.2's locality (N62, roadmap L3).
+2. The owner's two readings (§18.1).

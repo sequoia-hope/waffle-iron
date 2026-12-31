@@ -109,6 +109,10 @@ pub(crate) fn s451_stop(
 /// vantage is the census's: every non-failed vertex is relocated, so `good`
 /// is `vertex_converged` minus the failed set minus §4-I9's domain-endpoint
 /// crossers. The STOP returned is unchanged (the first error).
+///
+/// `only` names the failures to record where §4.5.1 answered the others
+/// (`:664-667`: the second strategy is for the regions the first could not
+/// repair); the spans are measured against every failure either way.
 pub(crate) fn record_collected_spans(
     mesh: &Mesh,
     attribution: &[Option<TriangleAttribution>],
@@ -116,6 +120,7 @@ pub(crate) fn record_collected_spans(
     b: &BRep,
     entry: &[[f64; 3]],
     failures: &[(u32, YangError)],
+    only: Option<&std::collections::BTreeSet<u32>>,
 ) {
     let patches = build_patch_map(mesh, attribution);
     let adj = build_live_adjacency(mesh);
@@ -128,6 +133,9 @@ pub(crate) fn record_collected_spans(
     };
     let mut seen: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
     for (v, err) in failures {
+        if only.is_some_and(|set| !set.contains(v)) {
+            continue;
+        }
         if !seen.insert(*v) || (*v as usize) >= mesh.verts.len() {
             continue;
         }
@@ -477,9 +485,11 @@ pub(crate) struct S451PlannedRepair {
 /// whose step leaves them is Fig. 12, a [`S451SeatPlan`].
 ///
 /// A `good` point is converged, not itself a recorded failure, and did not
-/// cross a domain endpoint. Any region that does not meet the clause ⇒
-/// `Err(())`, and the caller returns the FIRST recorded error unchanged: the
-/// failure goes to §4.5.2 (`:664-666`), never to a partial acceptance.
+/// cross a domain endpoint. A region that does not meet the clause is
+/// DECLINED on its own — its recorded failures are listed in
+/// [`S451DomainPlans::declined`] and go to §4.5.2 (`:664-667`: "If such
+/// bound cannot be found or after crossing boundaries the optimization
+/// still fails") — and the other regions keep their plans.
 ///
 /// Planning is READ-ONLY and complete before the first mutation, so region
 /// walks never see a half-collapsed mesh; bounds may be shared between
@@ -492,7 +502,7 @@ pub(crate) fn s451_plan_repairs(
     entry: &[[f64; 3]],
     failures: &[(u32, YangError)],
     step_of: &dyn Fn(u32) -> Option<SectionStep>,
-) -> Result<S451DomainPlans, ()> {
+) -> S451DomainPlans {
     let patches = build_patch_map(mesh, attribution);
     let adj = build_live_adjacency(mesh);
     let failed: std::collections::BTreeSet<u32> = failures.iter().map(|&(v, _)| v).collect();
@@ -565,11 +575,16 @@ pub(crate) fn s451_plan_repairs(
                 if trace {
                     eprintln!("YANG_451_REPAIR v{v} k={} DECLINE {why}", members.len());
                 }
-                return Err(());
+                plans.declined.push(v);
+                plans
+                    .declined
+                    .extend(members.iter().copied().filter(|m| failed.contains(m)));
             }
         }
     }
-    Ok(plans)
+    plans.declined.sort_unstable();
+    plans.declined.dedup();
+    plans
 }
 
 /// Fig. 12's seating on the mesh state it is handed (`:680-689`; spec §17.5,
@@ -970,6 +985,11 @@ pub(crate) struct S451SeatPlan {
 pub(crate) struct S451DomainPlans {
     pub(crate) repairs: Vec<S451PlannedRepair>,
     pub(crate) seats: Vec<S451SeatPlan>,
+    /// The recorded failures of the regions the first strategy has no plan
+    /// for — §4.5.2's (`:664-667`). Empty for the points that left their
+    /// face: those have no recorded failure, and a declined one is left to
+    /// the boundary-point certificate.
+    pub(crate) declined: Vec<u32>,
 }
 
 /// The geometry of one Fig. 12 region (`:680-689`): "we truncate the step so

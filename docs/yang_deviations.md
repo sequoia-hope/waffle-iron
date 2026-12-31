@@ -189,7 +189,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N87 | **RESOLVED 2026-11-13** (both transits deleted; an out-of-domain boundary or corner junction is detected and answered by the §4.5.2 loop) | The crease and corner transits applied §4.5.1 to the boundary / corner points the paper sends to §4.5.2 (`:635-657`) |
 | N88 | OPEN (2026-10-16, matrix U-4; amended 2026-11-13) | Stage-1 mechanisms that read other patches: the chart-crossing re-run and the P0008 chord split (the cylinder-pair and thin-band folds deleted 2026-11-13) |
 | N89 | OPEN (2026-10-16, matrix U-5; item 3 RESOLVED 2026-10-24, REOPENED 2026-10-27, RE-RESOLVED 2026-10-27 with sweep-level pins; item 4 RESOLVED 2026-10-27; item 5 → N103 PROPOSED 2026-10-27; item 1 censused 2026-11-25: it stays — its operand-self twins are a Stage-1 defect, F5b; item 7 threshold RULED by the owner 2026-11-25: same point within roundoff, `TAU_WORK·(1+scale)`; mechanism open; 2026-11-26: the classes are three paper statements; the line pinch RULED and the classes merged order-free before the update — item 1's first population has left the sub-τ collapse, whose Stage-4 site now takes nothing on corpus or sweep) | Six smaller unledgered divergences (sub-TAU_WORK edge collapse, T6 floor, ~~Parabola/Hyperbola reversal gap~~ RESOLVED 2026-10-27, ~~Stage-0 ellipse wall~~ RESOLVED 2026-10-27, ~~coincident-cylinder Stage 0~~ → N103 PROPOSED 2026-10-27, overtake arms, Fig-11(b) threshold, BVH broad phase) |
-| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED; the seating reads its window from the mesh — a crossing on a crease vertex, a strip that reaches the crease at a vertex, a first row thinner than the arc — and declines only a continued point outside S1's triangles; one planner for both collections of failures, on every surface pair) | §4.5.1 for INTERIOR points: the recorded failures are planned as one batch; two readings unsigned |
+| N90 | OPEN (2026-10-16, matrix M-2; 2026-10-23: cone ∩ plane interior failures RECORDED and repaired from the bounds' midpoint by `s451_plan_repairs`; 2026-12-28: the midpoint restart on every surface pair; 2026-12-30: truncation at C_b, continuation on S1 and q1/q2 WIRED; the seating reads its window from the mesh — a crossing on a crease vertex, a strip that reaches the crease at a vertex, a first row thinner than the arc — and declines only a continued point outside S1's triangles; one planner for both collections of failures, on every surface pair; a region that declines goes to §4.5.2 on its own) | §4.5.1 for INTERIOR points: two readings unsigned |
 | N91 | OPEN (2026-10-16, matrix M-3; 2026-10-27 F4 Steps 2–4: §4.3 tangency-point Newton, Stage-1 `cyl_cyl_tangent_points` retirement, `GaussMap` admission + Bajaj small-loop tracing + §4.3.4 midpoint refinement + §4.4.1 / Fig. 11(c) local chart CDT, exact Fig. 10(c) barycenter seeding, and `:502-506` L curve-redundancy removal landed) | Tangent points, small loops and sub-band contacts: all §4.2.2/§4.3 tangency & interior small-loop mechanisms (`stage4_tangency.rs`, `gauss_map.rs`, `stage4_small_loop.rs`, `C0116`) landed; non-cylinder 0D tangent mesh insertion (`N82`), post-collapse single-survivor census (`N81`), and external 0D solid kiss policy (`C0107`–`C0109`) remain open |
 | N92 | **RESOLVED** (2026-10-27, roadmap F4 Step 3; folded into N91 from parked branch `agy/f4-n92-gaussmap` `1519f6ed`) | Closed-form conservative `GaussMap` (`crates/yang-rs/src/gauss_map.rs`, all 5 analytic surfaces) is wired in its §4.2.2 (`:440-446` R, Fig. 10(b) `:489-491` L) role as the admission test for `< 2d_ε` non-crossing small-loop / tangency candidate areas (`stage4_small_loop.rs`, `stage4_tangency.rs`) with zero trim-boundary exemption (`C0116` admitted unconditionally; orthogonal proximity pruned); Bézier Theorem 4.1 remains out of scope under D14 |
 | N93 | OPEN (2026-10-16, matrix M-6; 2026-10-27: Stage-1 `d(T)` (`BRep::tri_dt`) + loud `DtError` certificate check LIVE; inner Theorem A.2 `ω + d < d_ε` subdivision open under F5 item 3 / N5 / N61; 2026-12-30: the A.2 test and the uniform level built in `param_surface`, unwired) | Stage 1 computes and checks `d(T)` per triangle (`BRep::tri_dt`), while inner `≤ d_ε` certification awaits Theorem A.2 sub-patch subdivision |
@@ -9112,9 +9112,39 @@ rotation sweep's 1,865 lines identical. Pins
 `tests_unit/s451_domain_region.rs` (`a_recorded_failure_*`,
 `one_region_that_declines_sends_every_recorded_failure_to_refinement`).
 
-**Still open.** The recorded failures are planned as one batch: a region
-that declines discards the others' plans (matrix `4.5-07`). The two
-readings above are unsigned. State: OPEN.
+*Amendment 2026-12-30 — a region that declines goes to refinement on its
+own.* The paper chooses between its two strategies region by region
+(`:659-667`: "For each erroneous region … If such bound cannot be found or
+after crossing boundaries the optimization still fails, we increase the
+mesh resolution locally"). `s451_plan_repairs` answered one decline by
+discarding every plan of the relocation and recording EVERY failure for
+§4.5.2, so the faces of a region the first strategy does answer were
+refined on another region's account.
+
+**Built.** The planner returns the recorded failures of the regions it has
+no plan for (`S451DomainPlans::declined`) beside the plans of the others.
+The stage seats each Fig. 12 region on a copy of the state the regions
+before it left, so a seat the mesh does not take is that region's decline
+and no other's. When any region declined, only those failures are recorded
+as §4.5.2 sites (`record_collected_spans`, spans still measured against
+every failure) and the first of them is the error returned. Nothing is
+applied then: the stage cannot complete with an unrepaired failure, and
+the refinement rebuilds the meshes — that the answered regions' repairs
+are made again on the next rung is §4.5.2's missing locality (N62, L3),
+not this entry's.
+
+**Measured.** Corpus 360C / 0W / 9E / 5EE / 0T, `results.json`
+byte-identical. Six relocations had a declined region (P0015 ×3, P0029,
+P0045, C0065); two of them, both in P0015, had regions planned beside it
+(four and two): its natural build records 4 failures for 8 and the same
+body is adopted. Rotation sweep: all 1,865 lines identical; over its builds 22 relocations
+have a declined region, ten of them (P0015's five builds, two each) with
+regions planned beside it — 31 in all. Pins
+`tests_unit/s451_domain_region.rs`
+(`a_region_that_declines_leaves_the_other_regions_their_plans`,
+`one_region_that_declines_sends_every_recorded_failure_to_refinement`).
+
+**Still open.** The two readings above are unsigned. State: OPEN.
 
 ### N91 — Tangent points, small loops and sub-band contacts are not resolved (matrix M-3)
 

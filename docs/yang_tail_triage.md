@@ -12,6 +12,25 @@ the cautionary tale).
 When a probe confirms a diagnosis, replace PROBE with CONFIRMED + source.
 Re-generate the baseline column only from a committed `results.json`.
 
+
+## 2026-12-30 (F3, N90: a region that declines goes to refinement on its own)
+
+`:659-667` chooses between §4.5.1 and §4.5.2 "for each erroneous region".
+`s451_plan_repairs` discarded every plan of a relocation when one region
+declined, and recorded every failure for refinement. It now returns the
+declined regions' failures beside the plans; only those are recorded
+(ledger N90 amendment, spec `yang_451_optimize_across_boundaries.md` §21).
+
+- **Corpus:** 360C / 0W / 9E / 5EE / 0T, `results.json` byte-identical.
+  Six relocations have a declined region (P0015 ×3, P0029, P0045, C0065);
+  in two of P0015's, four and two regions are planned beside it. P0015's
+  natural build records 4 failures for 8 and adopts the same body.
+- **Rotation sweep:** 1,865 lines identical; 22 relocations with a
+  declined region, ten (P0015's five builds) with 31 regions planned
+  beside.
+- **Left to L3 (N62):** the answered regions are planned again on the
+  next rung, because the refinement rebuilds the meshes.
+
 ## Vehicles (see roadmap §0.0 for ordering rationale)
 
 | Vehicle | What it is |

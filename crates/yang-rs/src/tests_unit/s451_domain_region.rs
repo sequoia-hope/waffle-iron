@@ -510,8 +510,11 @@ fn a_recorded_failure_takes_the_same_plan_as_a_point_that_left_its_face() {
         &r.entry,
         &failures,
         &|_| Some(circle_step()),
-    )
-    .unwrap_or_else(|()| panic!("the region has two converged bounds"));
+    );
+    assert!(
+        plans.declined.is_empty(),
+        "the region has two converged bounds"
+    );
     assert!(plans.seats.is_empty());
     assert_eq!(plans.repairs.len(), 1);
     let left = plan(&r);
@@ -533,8 +536,11 @@ fn a_recorded_failure_whose_midpoint_leaves_its_face_is_fig_12() {
         &r.entry,
         &failures,
         &|_| Some(circle_step()),
-    )
-    .unwrap_or_else(|()| panic!("the curve continues on the neighbouring face"));
+    );
+    assert!(
+        plans.declined.is_empty(),
+        "the curve continues on the neighbouring face"
+    );
     assert!(plans.repairs.is_empty());
     assert_eq!(plans.seats.len(), 1);
     let seat = &plans.seats[0];
@@ -556,7 +562,7 @@ fn a_recorded_failure_on_a_boundary_point_goes_to_refinement() {
         input: InputId::A,
         face: 1,
     });
-    assert!(s451_plan_repairs(
+    let plans = s451_plan_repairs(
         &mesh,
         &attribution,
         &operand_a_folded(),
@@ -564,22 +570,29 @@ fn a_recorded_failure_on_a_boundary_point_goes_to_refinement() {
         &r.entry,
         &failures,
         &|_| Some(circle_step()),
+    );
+    assert_eq!(plans.declined, vec![1]);
+    assert!(plans.repairs.is_empty() && plans.seats.is_empty());
+}
+
+/// A region with one converged bound: `w1` sits inside the circle.
+fn region_with_one_bound() -> Region {
+    let c = crossing().as_array();
+    region(
+        on_circle(60.0),
+        p(0.05, 0.9, 0.0),
+        p(0.9 * c[0], 0.9 * c[1], 0.0),
     )
-    .is_err());
 }
 
 #[test]
 fn one_region_that_declines_sends_every_recorded_failure_to_refinement() {
-    // `:664-666`: a region with one converged bound has no first strategy,
-    // and the caller returns the first recorded error unchanged.
-    let c = crossing().as_array();
-    let r = region(
-        on_circle(60.0),
-        p(0.05, 0.9, 0.0),
-        p(0.9 * c[0], 0.9 * c[1], 0.0),
-    );
+    // `:664-667`: a region with one converged bound has no first strategy.
+    // It is the only region here, so every recorded failure is declined
+    // and the caller returns the first of them unchanged.
+    let r = region_with_one_bound();
     let (mesh, failures) = recorded(&r);
-    assert!(s451_plan_repairs(
+    let plans = s451_plan_repairs(
         &mesh,
         &r.attribution,
         &operand_a(),
@@ -587,6 +600,70 @@ fn one_region_that_declines_sends_every_recorded_failure_to_refinement() {
         &r.entry,
         &failures,
         &|_| Some(circle_step()),
-    )
-    .is_err());
+    );
+    assert_eq!(plans.declined, vec![1]);
+    assert!(plans.repairs.is_empty() && plans.seats.is_empty());
+}
+
+#[test]
+fn a_region_that_declines_leaves_the_other_regions_their_plans() {
+    // The strategies are chosen region by region (`:659-667`): "For each
+    // erroneous region … If such bound cannot be found … we increase the
+    // mesh resolution locally". Two regions of one curve, apart: the first
+    // has two converged bounds and keeps its midpoint plan; the second has
+    // one and is the only one declined.
+    let first = region(on_circle(60.0), p(0.05, 0.9, 0.0), crossing());
+    let second = region_with_one_bound();
+    let (first_mesh, _) = recorded(&first);
+    let (second_mesh, _) = recorded(&second);
+    // The second region mirrored in x = 0, appended after the first.
+    let n = first_mesh.verts.len() as u32;
+    let mirror = |q: Point3| p(-q.x(), q.y(), q.z());
+    let mesh = Mesh {
+        verts: first_mesh
+            .verts
+            .iter()
+            .copied()
+            .chain(second_mesh.verts.iter().map(|&q| mirror(q)))
+            .collect(),
+        tris: first_mesh
+            .tris
+            .iter()
+            .copied()
+            .chain(
+                second_mesh
+                    .tris
+                    .iter()
+                    .map(|t| [t[0] + n, t[1] + n, t[2] + n]),
+            )
+            .collect(),
+    };
+    let attribution: Vec<_> = first
+        .attribution
+        .iter()
+        .chain(&second.attribution)
+        .copied()
+        .collect();
+    let entry: Vec<[f64; 3]> = first
+        .entry
+        .iter()
+        .copied()
+        .chain(second.entry.iter().map(|e| [-e[0], e[1], e[2]]))
+        .collect();
+    let failure = |v: u32| (v, crate::YangError::MalformedTopology("recorded".into()));
+    let plans = s451_plan_repairs(
+        &mesh,
+        &attribution,
+        &operand_a(),
+        &operand_b(),
+        &entry,
+        &[failure(1), failure(1 + n)],
+        &|_| Some(circle_step()),
+    );
+    assert_eq!(plans.declined, vec![1 + n], "only the second region");
+    assert_eq!(plans.repairs.len(), 1);
+    assert_eq!(plans.repairs[0].survivor, 1);
+    // The plan is the one the first region takes alone.
+    let alone = plan(&first);
+    assert_eq!(plans.repairs[0].proj.as_array(), alone[0].proj.as_array());
 }
