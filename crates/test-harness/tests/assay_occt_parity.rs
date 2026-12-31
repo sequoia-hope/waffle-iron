@@ -85,10 +85,10 @@ use test_harness::assay::cpu_runner::{
 };
 use test_harness::assay::gen::AssayMeta;
 use test_harness::assay::occt_parity::{
-    adjudicate, distributions, finding_signatures, judge, refine_step_files, refined_path,
-    write_steps, AdjudicatedAs, Adjudication, AdjudicationSummary, AdjudicationTable, Coverage,
-    Evidence, Fingerprint, KernelResult, ParityReport, ParityRow, RecordedStep, SuiteSummary,
-    Verdict, VerdictCounts, CORRECT, REL_BAND,
+    adjudicate, distributions, document_hash, finding_signatures, judge, refine_step_files,
+    refined_path, write_steps, AdjudicatedAs, Adjudication, AdjudicationSummary, AdjudicationTable,
+    CaseReplay, Coverage, Evidence, Fingerprint, KernelResult, ParityReport, ParityRow,
+    RecordedStep, SuiteSummary, Verdict, VerdictCounts, CORRECT, REL_BAND,
 };
 use test_harness::assay::pair_matrix::{
     build_pair_case, parse_case_id, resolve_git_commit, MatrixOp, ALL_SURFACE_PAIRS,
@@ -253,25 +253,39 @@ struct CaseRecording {
     booleans: usize,
     /// Wall time the recording added to the replay.
     capture_secs: f64,
+    /// Why this replay says nothing of the kernel: the case did not load,
+    /// its STEP files could not be written, it was cut off at its budget.
+    /// The outcome is then `ERROR` or `TIMEOUT` like a case the kernel
+    /// refuses, and only this tells the two apart.
+    #[serde(default)]
+    failure: Option<String>,
+    /// `document_hash` of the document that was replayed.
+    #[serde(default)]
+    document: Option<String>,
 }
 
 /// Categorize `id` on the recording kernel — one replay gives both the
 /// category and the operands of every boolean it ran.
 fn evaluate_case(id: &str) -> (CaseOutcome, CaseRecording) {
-    let fail = |detail: String| {
+    let fail = |detail: String, document: Option<String>| {
         (
             CaseOutcome {
                 id: id.to_string(),
                 category: Category::Error,
-                detail,
+                detail: detail.clone(),
             },
-            CaseRecording::default(),
+            CaseRecording {
+                failure: Some(detail),
+                document,
+                ..CaseRecording::default()
+            },
         )
     };
     let (waffle_json, meta) = match load_case(id) {
         Ok(c) => c,
-        Err(e) => return fail(e),
+        Err(e) => return fail(e, None),
     };
+    let document = Some(document_hash(&waffle_json));
     let (kernel, log) = RecordingKernel::kernel_v2();
     let (outcome, _builder) = categorize_in(
         id,
@@ -284,6 +298,8 @@ fn evaluate_case(id: &str) -> (CaseOutcome, CaseRecording) {
         steps: Vec::new(),
         booleans: calls.len(),
         capture_secs: calls.iter().map(|c| c.capture_secs).sum(),
+        failure: None,
+        document: document.clone(),
     };
     if outcome.category == Category::SupportedCorrect {
         let dir = case_work_dir(id);
@@ -293,10 +309,10 @@ fn evaluate_case(id: &str) -> (CaseOutcome, CaseRecording) {
         match write_steps(&calls, &dir, doc.as_ref()) {
             Ok(steps) => rec.steps = steps,
             Err(e) => {
-                return fail(format!(
-                    "cannot write the STEP files under {}: {e}",
-                    dir.display()
-                ))
+                return fail(
+                    format!("cannot write the STEP files under {}: {e}", dir.display()),
+                    document,
+                )
             }
         }
     }
@@ -309,7 +325,16 @@ fn evaluate_case_with_timeout(id: &str, budget: Duration) -> (CaseOutcome, CaseR
         id,
         budget,
         move || evaluate_case(&owned),
-        |o| (o, CaseRecording::default()),
+        |o| {
+            let failure = Some(format!("cut off at its budget: {}", o.detail));
+            (
+                o,
+                CaseRecording {
+                    failure,
+                    ..CaseRecording::default()
+                },
+            )
+        },
     )
 }
 
@@ -628,6 +653,33 @@ fn row_text(r: &ParityRow) -> String {
 
 // ── One case (manual diagnosis, and the driver's subprocess worker) ─────────
 
+/// A case that cannot be loaded comes back `ERROR`, as a case the kernel
+/// refuses does; the recording says it is a failed replay, which is what
+/// keeps `rerun_cases` from deleting the case's rows for it.
+#[test]
+fn a_case_that_does_not_load_is_a_failed_replay_not_a_kernel_error() {
+    let id = "no_such_case_of_any_suite";
+    let (outcome, rec) = evaluate_case(id);
+    assert_eq!(outcome.category, Category::Error);
+    let why = rec.failure.expect("a case that did not load is a failure");
+    assert!(why.starts_with(&format!("case {id} not in ")), "{why}");
+    assert!(rec.steps.is_empty() && rec.document.is_none());
+    // It crosses the worker protocol with its failure.
+    let back: CaseRecording = serde_json::from_value(
+        serde_json::to_value(&CaseRecording {
+            failure: Some(why.clone()),
+            ..CaseRecording::default()
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(back.failure, Some(why));
+    // A recording written before the field existed is not a failure.
+    let old: CaseRecording =
+        serde_json::from_str(r#"{"steps":[],"booleans":2,"capture_secs":0.0}"#).unwrap();
+    assert!(old.failure.is_none() && old.booleans == 2);
+}
+
 /// `ASSAY_CASE=<id>`: replay one case on the recording kernel and emit its
 /// outcome with the recorded steps (the driver's worker protocol). Run by
 /// hand — the driver marks its workers with `OCCT_PARITY_WORKER` — it also
@@ -814,6 +866,13 @@ fn rejudge() {
 /// CORRECT leaves the compared set: its booleans are not compared, so it
 /// has no row, and a table entry of it is reported absent.
 ///
+/// All or nothing. A replay that failed — the case did not load (a seed
+/// case without `OCCT_PARITY_SEED_DIRS`, say), its files could not be
+/// written, the worker was cut off or handed back nothing — comes back
+/// `ERROR` with no rows just as a kernel refusal does; it is refused, and
+/// so is a case whose document is not the one the report recorded. The
+/// test then fails and the report is not written.
+///
 /// The replay overwrites the case's STEP files under
 /// `target/occt-parity/work/`: copy them first if the run's are evidence.
 #[test]
@@ -857,13 +916,48 @@ fn rerun_cases() {
         },
     );
     assert_eq!(outcomes.len(), ids.len(), "driver lost a case outcome");
-    for (o, extra) in outcomes {
+
+    // A replay that failed says nothing of the kernel. Its outcome is
+    // ERROR or TIMEOUT with no rows, exactly what a case the kernel refuses
+    // gives, so it is told apart here, before OCCT runs and before the
+    // report is touched: one failed replay and nothing is replaced.
+    let replays: Vec<(CaseOutcome, CaseRecording)> = outcomes
+        .into_iter()
+        .map(|(o, extra)| {
+            let rec = extra
+                .and_then(|v| serde_json::from_value::<CaseRecording>(v).ok())
+                .unwrap_or_else(|| CaseRecording {
+                    failure: Some(format!(
+                        "the worker handed back no recording ({}: {})",
+                        o.category.label(),
+                        o.detail
+                    )),
+                    ..CaseRecording::default()
+                });
+            (o, rec)
+        })
+        .collect();
+    let failed: Vec<String> = replays
+        .iter()
+        .filter_map(|(o, rec)| Some(format!("{}: {}", o.id, rec.failure.as_ref()?)))
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "rerun_cases: {} of {} replay(s) failed; the report is unchanged:\n  {}",
+        failed.len(),
+        replays.len(),
+        failed.join("\n  ")
+    );
+
+    let mut taken = Vec::new();
+    for (o, rec) in replays {
         let category = o.category.label();
         println!("OCCT_PARITY rerun {}: {category} — {}", o.id, o.detail);
+        assert_eq!(
+            category == CORRECT,
+            o.category == Category::SupportedCorrect
+        );
         let steps = if o.category == Category::SupportedCorrect {
-            let rec: CaseRecording = extra
-                .and_then(|v| serde_json::from_value(v).ok())
-                .unwrap_or_else(|| panic!("{}: CORRECT without a recording", o.id));
             assert_eq!(
                 rec.steps.len(),
                 rec.booleans,
@@ -879,18 +973,26 @@ fn rerun_cases() {
         });
         for r in &rows {
             print!("{}", row_text(r));
-            if r.verdict == Verdict::Agree && !keep {
-                remove_step_files(&r.recorded);
-            }
         }
-        assert_eq!(
-            category == CORRECT,
-            o.category == Category::SupportedCorrect
-        );
-        let rerun = report
-            .replace_case(&o.id, &commit, &category, rows)
-            .unwrap_or_else(|e| panic!("rerun_cases: {e}"));
-        println!("OCCT_PARITY rerun {}", rerun.line());
+        taken.push(CaseReplay {
+            case: o.id,
+            category,
+            failure: None,
+            document: rec.document,
+            rows,
+        });
+    }
+    let agreeing: Vec<RecordedStep> = taken
+        .iter()
+        .flat_map(|t| &t.rows)
+        .filter(|r| r.verdict == Verdict::Agree)
+        .map(|r| r.recorded.clone())
+        .collect();
+    report
+        .replace_cases(&commit, taken)
+        .unwrap_or_else(|e| panic!("rerun_cases: {e}; the report is unchanged"));
+    if !keep {
+        agreeing.iter().for_each(remove_step_files);
     }
     for s in &report.suites {
         println!("OCCT_PARITY suite {}: {}", s.name, s.counts.line());
@@ -1067,6 +1169,7 @@ fn occt_parity() {
     let started = Instant::now();
     let mut summaries = Vec::new();
     let mut rows: Vec<ParityRow> = Vec::new();
+    let mut documents: BTreeMap<String, String> = BTreeMap::new();
     let mut occt_version = String::new();
 
     for suite in suites() {
@@ -1105,6 +1208,9 @@ fn occt_parity() {
             if let Some(rec) = &rec {
                 recording_total += rec.capture_secs;
                 recording_max = recording_max.max(rec.capture_secs);
+                if let Some(d) = &rec.document {
+                    documents.insert(o.id.clone(), d.clone());
+                }
             }
             if o.category != Category::SupportedCorrect {
                 continue;
@@ -1185,14 +1291,14 @@ fn occt_parity() {
         // The report so far, so a later suite that dies does not take this
         // one with it.
         let prov = RunProvenance::capture(jobs, budget_secs, started.elapsed().as_secs_f64());
-        write_report(&summaries, &rows, &occt_version, &prov);
+        write_report(&summaries, &rows, &documents, &occt_version, &prov);
     }
 
     let prov = RunProvenance::capture(jobs, budget_secs, started.elapsed().as_secs_f64());
     eprintln!("{}", prov.summary_line());
     print_summary(&rows, &occt_version);
 
-    let path = write_report(&summaries, &rows, &occt_version, &prov);
+    let path = write_report(&summaries, &rows, &documents, &occt_version, &prov);
     eprintln!("report written to {}", path.display());
 }
 
@@ -1312,6 +1418,7 @@ fn print_summary(rows: &[ParityRow], occt_version: &str) -> AdjudicationSummary 
 fn write_report(
     suites: &[SuiteSummary],
     rows: &[ParityRow],
+    documents: &BTreeMap<String, String>,
     occt_version: &str,
     prov: &RunProvenance,
 ) -> PathBuf {
@@ -1326,6 +1433,7 @@ fn write_report(
         run: prov.to_json(None),
         adjudication: Some(adjudicate(rows, &adjudication_table())),
         reruns: Vec::new(),
+        documents: documents.clone(),
         rows: rows.to_vec(),
     };
     let path = report_path();

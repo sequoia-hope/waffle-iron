@@ -1629,6 +1629,39 @@ pub struct ParityReport {
     /// their rows are that kernel's, every other row is `commit`'s.
     #[serde(default)]
     pub reruns: Vec<CaseRerun>,
+    /// [`document_hash`] of each case's document as it was replayed, by
+    /// case id: a case is the document, not the name. Empty in a report
+    /// written before it was recorded.
+    #[serde(default)]
+    pub documents: BTreeMap<String, String>,
+    pub rows: Vec<ParityRow>,
+}
+
+/// A fingerprint of a case's document (its `.waffle` JSON, or the text a
+/// generator wrote): FNV-1a, 64 bits, as 16 hex digits. It tells one
+/// document from another under one case id; it is not a secure hash.
+pub fn document_hash(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// What one case's replay handed back, for [`ParityReport::replace_cases`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct CaseReplay {
+    pub case: String,
+    /// The assay's category of the case on the replaying kernel.
+    pub category: String,
+    /// Why the replay says nothing of the kernel: the case did not load,
+    /// its files could not be written, the worker was cut off or handed
+    /// back no recording. A typed kernel error is NOT one of these — it is
+    /// a category.
+    pub failure: Option<String>,
+    /// [`document_hash`] of the document that was replayed.
+    pub document: Option<String>,
     pub rows: Vec<ParityRow>,
 }
 
@@ -1679,6 +1712,46 @@ impl CaseRerun {
 }
 
 impl ParityReport {
+    /// Take the replays of some cases into the report
+    /// ([`Self::replace_case`] for each), all of them or none: `Err`, and
+    /// the report as it was, when
+    ///
+    /// - a replay failed ([`CaseReplay::failure`]) — a case that did not
+    ///   load has no rows for the same reason a case the kernel refuses
+    ///   has none, and must not be read as one;
+    /// - a replay names no document, or a document other than the one the
+    ///   report recorded for the case;
+    /// - [`Self::replace_case`] refuses one.
+    ///
+    /// The document of each replayed case is recorded.
+    pub fn replace_cases(&mut self, commit: &str, replays: Vec<CaseReplay>) -> Result<(), String> {
+        let mut next = self.clone();
+        for r in replays {
+            if let Some(why) = &r.failure {
+                return Err(format!(
+                    "{}: the replay failed, which says nothing of the kernel: {why}",
+                    r.case
+                ));
+            }
+            let Some(document) = r.document else {
+                return Err(format!("{}: the replay names no document", r.case));
+            };
+            if let Some(was) = next.documents.get(&r.case) {
+                if *was != document {
+                    return Err(format!(
+                        "{}: the document replayed ({document}) is not the one the report \
+                         holds rows of ({was}); run its suite again",
+                        r.case
+                    ));
+                }
+            }
+            next.replace_case(&r.case, commit, &r.category, r.rows)?;
+            next.documents.insert(r.case, document);
+        }
+        *self = next;
+        Ok(())
+    }
+
     /// Put the rows of one replayed case in place of the rows the report
     /// holds for it, and bring the suite's counts and the report's totals,
     /// distributions and coverage with them (`adjudication` is the
@@ -1852,6 +1925,20 @@ impl ShapePrint {
         }
     }
 
+    /// The kernel's empty result: no body, and exactly no volume and no
+    /// area.
+    pub fn empty() -> Self {
+        ShapePrint {
+            solids: 0,
+            volume: Some(0.0),
+            area: Some(0.0),
+            area_by_type: None,
+            faces_by_type: FaceCensus::default(),
+            surfaces_by_type: None,
+            valid: None,
+        }
+    }
+
     pub fn of_occt(m: &OcctMeasures) -> Self {
         ShapePrint {
             solids: m.solids,
@@ -1940,8 +2027,8 @@ pub struct Fingerprint {
     /// The kernel's own measures of operand A and operand B: its counts,
     /// and its exact volume and area where it has them.
     pub operands: [ShapePrint; 2],
-    /// The kernel's own measures of its result; `None` when it returned no
-    /// body (an empty result or an error — `differs` says which).
+    /// The kernel's own measures of its result: [`ShapePrint::empty`] for
+    /// an empty result, `None` when the boolean returned an error.
     pub kernel_result: Option<ShapePrint>,
     /// The deciding reading (the refined one where there is one), each
     /// `None` where OCCT gave no measures: the operands and the kernel's
@@ -1968,7 +2055,8 @@ impl Fingerprint {
             ],
             kernel_result: match &row.recorded.result {
                 KernelResult::Solids { measures } => Some(ShapePrint::of_kernel(measures)),
-                KernelResult::Empty | KernelResult::Error { .. } => None,
+                KernelResult::Empty => Some(ShapePrint::empty()),
+                KernelResult::Error { .. } => None,
             },
             operands_as_read: [read(occt.map(|r| &r.a)), read(occt.map(|r| &r.b))],
             kernel_result_as_read: read(occt.and_then(|r| r.ours.as_ref())),
@@ -1978,8 +2066,34 @@ impl Fingerprint {
         }
     }
 
-    /// `Err(what changed)` when `now` is not the measurement this records.
+    /// `Err` when nothing in this fingerprint measures the kernel's result:
+    /// the kernel has no exact volume or area of it and OCCT gave none of
+    /// its reading of it (the kernel returned an error, the result was not
+    /// exported, OCCT could not read or measure it). Such a fingerprint
+    /// holds the result to its counts at most, and an entry made of it
+    /// would count whatever the kernel returned next.
+    pub fn holds_kernel_result(&self) -> Result<(), String> {
+        let measured = |p: &ShapePrint| p.volume.is_some() || p.area.is_some();
+        let own = self.kernel_result.as_ref().is_some_and(measured);
+        let read = self.kernel_result_as_read.as_ref().is_some_and(measured);
+        if own || read {
+            Ok(())
+        } else {
+            Err(
+                "nothing holds the kernel's result: no exact kernel volume or area of it, and \
+                 none of OCCT's reading of it"
+                    .to_string(),
+            )
+        }
+    }
+
+    /// `Err(what changed)` when `now` is not the measurement this records,
+    /// or when either of the two does not hold the kernel's result
+    /// ([`Self::holds_kernel_result`]).
     pub fn matches(&self, now: &Fingerprint) -> Result<(), String> {
+        self.holds_kernel_result()
+            .map_err(|e| format!("as recorded, {e}"))?;
+        now.holds_kernel_result()?;
         if self.verdict != now.verdict {
             return Err(format!(
                 "verdict was {}, is {}",
@@ -3429,7 +3543,7 @@ mod tests {
             s.adjudicated,
             BTreeMap::from([
                 ("EXPORT".to_string(), 1),
-                ("KERNEL_WRONG".to_string(), 2),
+                ("KERNEL_WRONG".to_string(), 1),
                 ("OCCT_WRONG".to_string(), 1)
             ])
         );
@@ -3439,26 +3553,32 @@ mod tests {
             vec!["unlisted#0".to_string(), "error-unlisted#0".to_string()]
         );
         assert_eq!(s.open, vec!["undecided#0".to_string()]);
-        assert_eq!(s.stale.len(), 1);
+        // A kernel error has no result for an entry to hold: its entry is
+        // stale from the day it is written, and the row stays not
+        // adjudicated.
+        assert_eq!(s.stale.len(), 2);
         assert!(
             s.stale[0].starts_with("moved#0: OCCT's result: volume was 8.75875"),
             "{}",
             s.stale[0]
         );
+        assert!(
+            s.stale[1]
+                .starts_with("error-listed#0: as recorded, nothing holds the kernel's result"),
+            "{}",
+            s.stale[1]
+        );
         assert_eq!(s.obsolete, vec!["agrees#0".to_string()]);
         assert_eq!(s.absent, vec!["gone#0".to_string()]);
-        assert_eq!(s.not_adjudicated, 4);
+        assert_eq!(s.not_adjudicated, 5);
         // The kernel's own rows are reported apart and are not a pass.
-        assert_eq!(
-            s.kernel_wrong,
-            vec!["kernel#0".to_string(), "error-listed#0".to_string()]
-        );
+        assert_eq!(s.kernel_wrong, vec!["kernel#0".to_string()]);
         assert_eq!(s.export, vec!["export#0".to_string()]);
         assert_eq!(s.outstanding, 7);
         assert!(
             s.line().starts_with(
-                "7 outstanding of 8 rows that do not agree: 4 not adjudicated (2 unlisted, 1 \
-                 OPEN, 1 stale), 2 KERNEL_WRONG, 1 EXPORT; adjudicated: "
+                "7 outstanding of 8 rows that do not agree: 5 not adjudicated (2 unlisted, 1 \
+                 OPEN, 2 stale), 1 KERNEL_WRONG, 1 EXPORT; adjudicated: "
             ),
             "{}",
             s.line()
@@ -3724,6 +3844,7 @@ mod tests {
             run: Value::Null,
             adjudication: None,
             reruns: Vec::new(),
+            documents: [("c".to_string(), document_hash("c's document"))].into(),
             rows,
         };
         assert_eq!((report.totals.agree, report.totals.disagree), (3, 1));
@@ -3807,8 +3928,144 @@ mod tests {
         // A report written before reruns existed reads with none.
         let mut json = serde_json::to_value(&before).unwrap();
         json.as_object_mut().unwrap().remove("reruns");
+        json.as_object_mut().unwrap().remove("documents");
         let old: ParityReport = serde_json::from_value(json).unwrap();
-        assert!(old.reruns.is_empty());
+        assert!(old.reruns.is_empty() && old.documents.is_empty());
+
+        // ── Replays, all or none ──
+        let mut report = before.clone();
+        let replay = |case: &str, rows: Vec<ParityRow>| CaseReplay {
+            case: case.to_string(),
+            category: if rows.is_empty() { "ERROR" } else { CORRECT }.to_string(),
+            failure: None,
+            document: Some(document_hash(&format!("{case}'s document"))),
+            rows,
+        };
+        // A case that did not load comes back ERROR with no rows — as a
+        // case the kernel refuses does. It is not one: nothing is replaced,
+        // not even the good replay handed in with it.
+        let not_loaded = CaseReplay {
+            failure: Some("case b not in [\"corpus\"]".to_string()),
+            ..replay("b", Vec::new())
+        };
+        let err = report
+            .replace_cases("fix", vec![replay("a", vec![agreeing("a", 0)]), not_loaded])
+            .unwrap_err();
+        assert!(
+            err.starts_with("b: the replay failed, which says nothing of the kernel"),
+            "{err}"
+        );
+        assert_eq!(report, before);
+        // Without the failure the same replay IS the kernel refusing the
+        // case, and its rows leave.
+        report
+            .replace_cases("fix", vec![replay("b", Vec::new())])
+            .unwrap();
+        assert!(report.rows.iter().all(|r| r.case_id != "b"));
+        assert_eq!(report.documents["b"], document_hash("b's document"));
+        // Another document under the same id is another case.
+        let mut report = before.clone();
+        let other = CaseReplay {
+            document: Some(document_hash("c, edited")),
+            ..replay("c", vec![agreeing("c", 0)])
+        };
+        let err = report.replace_cases("fix", vec![other]).unwrap_err();
+        assert!(
+            err.contains("is not the one the report holds rows of"),
+            "{err}"
+        );
+        let unnamed = CaseReplay {
+            document: None,
+            ..replay("c", vec![agreeing("c", 0)])
+        };
+        assert!(report.replace_cases("fix", vec![unnamed]).is_err());
+        assert_eq!(report, before);
+        // The same document, and one the report had no hash of.
+        report
+            .replace_cases(
+                "fix",
+                vec![
+                    replay("c", vec![agreeing("c", 0)]),
+                    replay("a", vec![agreeing("a", 0)]),
+                ],
+            )
+            .unwrap();
+        assert_eq!(report.reruns.len(), 2);
+        assert_eq!(report.documents["a"], document_hash("a's document"));
+    }
+
+    #[test]
+    fn a_document_hash_is_fnv_1a() {
+        assert_eq!(document_hash(""), "cbf29ce484222325");
+        assert_eq!(document_hash("a"), "af63dc4c8601ec8c");
+        assert_ne!(document_hash("{\"x\":1}"), document_hash("{\"x\":2}"));
+    }
+
+    #[test]
+    fn an_entry_that_holds_the_kernels_result_by_nothing_is_stale() {
+        // No exact kernel measure of the result (it is bounded by sampled
+        // curves) and OCCT could not read it: the fingerprint has the
+        // kernel's counts and nothing else of its result.
+        let unread = || {
+            let mut s = step();
+            let KernelResult::Solids { measures } = &mut s.result else {
+                unreachable!()
+            };
+            (measures.volume, measures.area) = (None, None);
+            let mut r = report();
+            r.ours = None;
+            let mut row = row_of(s, r);
+            row.verdict = Verdict::Disagree; // whatever it was judged
+            row
+        };
+        let then = Fingerprint::of(&unread());
+        assert!(then.kernel_result.is_some() && then.kernel_result_as_read.is_none());
+        assert!(then.holds_kernel_result().is_err());
+        // The same row again: every field equal, and still not held.
+        let why = then.matches(&Fingerprint::of(&unread())).unwrap_err();
+        assert!(
+            why.starts_with("as recorded, nothing holds the kernel's result"),
+            "{why}"
+        );
+        // An entry that did hold it, against a row that no longer does.
+        let held = Fingerprint::of(&row_of(step(), report()));
+        assert_eq!(held.holds_kernel_result(), Ok(()));
+        let mut now = held.clone();
+        now.kernel_result_as_read = None;
+        now.kernel_result.as_mut().unwrap().volume = None;
+        now.kernel_result.as_mut().unwrap().area = None;
+        let why = held.matches(&now).unwrap_err();
+        assert!(
+            why.starts_with("nothing holds the kernel's result"),
+            "{why}"
+        );
+        // Either measure holds it: the kernel's exact volume alone, or
+        // OCCT's reading alone.
+        let mut exact_only = held.clone();
+        exact_only.kernel_result_as_read = None;
+        assert_eq!(exact_only.holds_kernel_result(), Ok(()));
+        let mut read_only = held.clone();
+        read_only.kernel_result.as_mut().unwrap().volume = None;
+        read_only.kernel_result.as_mut().unwrap().area = None;
+        assert_eq!(read_only.holds_kernel_result(), Ok(()));
+        // A kernel error has no result to hold; an empty result is held
+        // exactly — no body, zero volume.
+        let mut errored = step();
+        errored.result = KernelResult::Error {
+            message: "typed".to_string(),
+        };
+        errored.result_step = None;
+        let mut r = report();
+        r.ours = None;
+        assert!(Fingerprint::of(&row_of(errored, r.clone()))
+            .holds_kernel_result()
+            .is_err());
+        let mut empty = step();
+        empty.result = KernelResult::Empty;
+        empty.result_step = None;
+        let empty = Fingerprint::of(&row_of(empty, r));
+        assert_eq!(empty.kernel_result, Some(ShapePrint::empty()));
+        assert_eq!(empty.holds_kernel_result(), Ok(()));
     }
 
     #[test]
@@ -3836,6 +4093,8 @@ mod tests {
                 "{} adjudicates a row that agrees",
                 a.key()
             );
+            // An entry that cannot count is not an adjudication.
+            assert_eq!(a.measured.holds_kernel_result(), Ok(()), "{}", a.key());
         }
     }
 

@@ -1271,6 +1271,16 @@ mod tests {
         4.0 * (2.0 * ratio).atan()
     }
 
+    /// The bound is a measurement of one run, not a tunable: a change of
+    /// it is a claim that the refinement was measured on coarser chords.
+    #[test]
+    fn the_measured_regime_is_a_twelve_degree_chord() {
+        assert_eq!(MAX_SAGITTA_OVER_CHORD, 0.0262);
+        // sagitta / chord of a circle's chord that turns θ is tan(θ/4)/2.
+        let at = |degrees: f64| (degrees.to_radians() / 4.0).tan() / 2.0;
+        assert!(at(11.9) < MAX_SAGITTA_OVER_CHORD && MAX_SAGITTA_OVER_CHORD < at(12.1));
+    }
+
     #[test]
     fn a_chord_at_the_bound_is_refined_quietly_and_one_beyond_it_is_counted() {
         let at = |turn: f64| {
