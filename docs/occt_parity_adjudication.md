@@ -29,18 +29,18 @@ moved goes stale, and the run names it.
 | do not agree (`DISAGREE` 20, `OCCT_FAILED` 4, `EXPORT_MISMATCH` 0, `KERNEL_ERROR` 0) | 24 |
 | — KERNEL WRONG | 0 |
 | — OCCT WRONG | 11 |
-| — OCCT INVALID RESULT | 4 |
+| — OCCT INVALID RESULT | 3 |
 | — COMPARISON | 9 |
 | — EXPORT | 0 |
-| — OPEN, stale or without an entry | 0 |
+| — OPEN, stale or without an entry | 1 |
 
-**Outstanding against the gate: 0 of 24** — 0 not adjudicated,
-0 KERNEL WRONG, 0 EXPORT.
+**Outstanding against the gate: 1 of 24** — 1 not adjudicated
+(`C0118#0`), 0 KERNEL WRONG, 0 EXPORT.
 
 Two kernel defects were among the run's rows — 7 rows, KERNEL WRONG (§4,
 §5) — and both are fixed on main: `298fb8f9` (`stage4_correct::loop_seed`)
 and `fc470ccf` (`shell_body_clusters` reads containment). The 4 cases that
-held those rows were replayed on the kernel of `fc470ccf` (`rerun_cases`),
+held those rows were replayed on the kernel of main at `77af5858` (`rerun_cases`),
 and the report's rows of those cases are that kernel's; every other row is
 still the run's (`reruns` in the report names each replayed case and the
 commit that replayed it):
@@ -60,8 +60,10 @@ not an agreement. It is a loud failure the pair matrix counts (roadmap F6,
 §4.4.2: one edge per curve), and this oracle will see the row again when
 the case builds.
 
-0 outstanding is of this report: one seed where the gate asks for two, and
-703 of the run's 707 cases not replayed on the fixed kernel.
+What is outstanding is `C0118#0`, OPEN (§4): the kernel's own answer there
+is for its owner to rule. The figure is of this report: one seed where the
+gate asks for two, and 703 of the run's 707 cases not replayed on the fixed
+kernel.
 
 The run as first judged had 279 rows that did not agree (245 `DISAGREE`,
 12 `OCCT_FAILED`, 22 `EXPORT_MISMATCH`). Where they went:
@@ -69,7 +71,7 @@ The run as first judged had 279 rows that did not agree (245 `DISAGREE`,
 | as first judged | rows | now |
 |---|---|---|
 | `DISAGREE` | 245 | 218 WITHIN DERIVED BAND; 11 OCCT WRONG; 9 COMPARISON; 4 KERNEL WRONG in the run, fixed (now `AGREE`); 2 KERNEL WRONG in the run, fixed (now `AGREE_REFINED`); 1 KERNEL WRONG in the run, now a typed error (not compared) |
-| `OCCT_FAILED` | 12 | 9 WITHIN DERIVED BAND; 3 OCCT INVALID RESULT |
+| `OCCT_FAILED` | 12 | 9 WITHIN DERIVED BAND; 2 OCCT INVALID RESULT; 1 OPEN |
 | `EXPORT_MISMATCH` | 22 | 19 COMPARISON, now `AGREE`; 2 WITHIN DERIVED BAND; 1 OCCT INVALID RESULT |
 
 Every one of the 279 is listed with its verdict in the appendix.
@@ -275,6 +277,10 @@ read the same way once it is refined, and are decided with them.
 
 `R0091#1`, `P0048#1`, `X00000006-00094#1`, `X00000006-00165#0`, `R0009#0`,
 and — on their refined files (§5) — `P0034#0` and `X00000006-00121#1`.
+The bound below says that OCCT cannot assert the difference; it does not
+say the kernel is right. On `X00000006-00121#1`, where the difference is
+65 mm², the difference is located and the kernel's side is measured
+(further down).
 
 In each the census agrees and one area per surface type differs by 1.3e-6
 to 6.2e-6; volume and total area agree, except on `R0009#0` (below). The two
@@ -303,6 +309,46 @@ adj tolerance_band.tcl cut $W/X00000006-00121/step001_a.refined.step $W/X0000000
 The first five are models micrometres across, where 1e-6 of a face is less
 than OCCT's tolerance times its perimeter. The band is not widened for
 them: the rows stay DISAGREE and carry a table entry.
+
+`X00000006-00121#1` — one edge of OCCT's result. A cut on a model 5 m
+across. The two results have the same 30 faces on the same 18 surfaces
+(`faces.tcl`). 28 of them have one area in both to 0.33 mm² (6e-9 of the
+face) or better; one cone face is 64.66 mm² larger in OCCT's result (of
+1.54e6) and one cylinder face 8.57 mm² larger (of 6.53e6). Both are bounded
+by the same edge of OCCT's result: the cone × cylinder intersection, one
+edge 942.87 mm long that carries the largest tolerance of OCCT's result,
+0.144 mm. `face_strip.tcl` measures, along every edge of each of the two
+faces, how far that result's trim of the face lies outside the other's:
+
+| face | areas differ by | OCCT's trim outside the kernel's | the kernel's outside OCCT's | where |
+|---|---|---|---|---|
+| cone (K 16, O 16) | 64.66 mm² | 64.88 mm² | 0.045 mm² | OCCT's 942.87 mm edge: up to 0.147 mm outside |
+| cylinder (K 3, O 8) | 8.57 mm² | 8.59 mm² | 0.054 mm² | the same edge: up to 0.019 mm outside |
+
+The strips are the difference. On that edge OCCT's two statements of the
+curve — the 3D curve and the curve on the cone that trims the face — are
+0.144 mm apart, and the 3D curve is 0.027 mm from operand A's boundary and
+0.031 mm from operand B's, where an edge a cut makes lies on both. The
+kernel's edges along the same curve are within 2e-8 mm of their curves on
+the surface and 1.2e-8 mm of both operands; over the whole result every one of
+9,843 points on the kernel's edges is within 8.7e-7 mm of an operand's
+boundary, and 13 of 1,496 points on OCCT's edges are more than 1e-3 mm
+from both (`edges_on_operands.tcl`). OCCT's result is inside the tolerance
+it states and the kernel's trim is the one on the operands: COMPARISON.
+
+```
+F="cut $W/X00000006-00121/step001_a.refined.step $W/X00000006-00121/step001_b.step $W/X00000006-00121/step001_ours.refined.step"
+adj faces.tcl $F
+ADJ_KFACE=16 ADJ_OFACE=16 ADJ_M=64 adj face_strip.tcl $F
+ADJ_KFACE=3 ADJ_OFACE=8 ADJ_M=64 adj face_strip.tcl $F
+ADJ_M=16 adj skeleton.tcl $F
+ADJ_M=16 ADJ_FAR=1e-3 adj edges_on_operands.tcl $F
+```
+
+The six other rows of this section rest on the bound and on one skeleton,
+not on a located difference: `face_strip.tcl` has not been run on them.
+Their differences are 1e-9 to 4e-7 mm², each 1e-6 to 6e-6 of one surface
+type's area; this row's was 65 mm².
 
 `R0009#0` — which side is right. The result is a cylinder (R 0.0142 mm,
 height 0.0723 mm) less a box, 5.8e-6 m across; OCCT's has 13 faces to the
@@ -381,19 +427,24 @@ without OCCT's integrator.
 
 ## 4. OCCT's checker rejects OCCT's result; the reader's split; `X00000006-00121`
 
-### OCCT INVALID RESULT — 4 rows
+### OCCT INVALID RESULT — 3 rows
 
 | row | OCCT's checker on OCCT's result | how the two results compare |
 |---|---|---|
-| `C0118#0` | `BRepCheck_NotConnected` | below |
 | `X00000006-00120#1` | `UnorientableShape`, `InvalidCurveOnSurface`, `InvalidSameParameterFlag` | analytic; volume agrees to 8e-13, area to 3.4e-11 |
 | `X00000006-00044#3` | the same three | analytic; volume agrees to 6e-11, area as read to 1.1e-9 |
 | `P0046#3` | the same three, on the refined files as on the exported ones | refined: volume agrees to 3.3e-10, area to 1.8e-9 |
 
-On the last three the booleans agree in every measure and only OCCT's
-checker objects to OCCT's shape. (Without the reader-split rule below,
+On all three the booleans agree in every measure and only OCCT's checker
+objects to OCCT's shape. (Without the reader-split rule below,
 `X00000006-00044#3` reads as an `EXPORT_MISMATCH`, which outranks the
 failure.)
+
+### `C0118#0` — OPEN
+
+OCCT's checker rejects OCCT's result here too (`BRepCheck_NotConnected`),
+and that does not decide the row, because the kernel's result is not the
+exact union either.
 
 `C0118#0` is a union of two cylinders that interpenetrate by 1e-5 mm: A on
 the z axis, R 500 mm, B on an axis parallel to x through y = 799.99999 mm,
@@ -412,8 +463,8 @@ overlap and the exact union is one body about 1e-16 m³ smaller. The
 interpenetration, 1e-8 m, is below `TAU_MODEL` (1e-7 m), and the corpus
 case is categorized CORRECT (its oracle admits `euler_target` 2 and a
 volume within 5 %). Whether two unfused bodies is the right answer for a
-contact below the model tolerance is the kernel owner's to rule; the row's
-entry is OCCT INVALID RESULT and says so.
+contact below the model tolerance is the kernel owner's to rule. Until it
+is ruled the row's entry is OPEN, and the row is outstanding.
 
 ### 10 further rows where OCCT's checker rejected its result as exported — WITHIN DERIVED BAND (9), OCCT INVALID RESULT (1)
 
@@ -821,7 +872,7 @@ A row marked COMPARISON, now `AGREE` is a reader's split (§4).
 | `C0066#0` | cut | DISAGREE | WITHIN DERIVED BAND | 2.1e-05 | 9.8e-11 |
 | `C0104#0` | cut | DISAGREE | COMPARISON | 2.8e-06 | — |
 | `C0106#0` | cut | DISAGREE | WITHIN DERIVED BAND | 2.5e-05 | 7.0e-11 |
-| `C0118#0` | union | OCCT_FAILED | OCCT INVALID RESULT | 7.7e-01 | — |
+| `C0118#0` | union | OCCT_FAILED | OPEN | 7.7e-01 | — |
 | `P0003#0` | cut | DISAGREE | WITHIN DERIVED BAND | 1.3e-04 | 5.3e-10 |
 | `P0005#1` | union | DISAGREE | OCCT WRONG | 5.6e-02 | 5.6e-02 |
 | `P0007#0` | union | DISAGREE | WITHIN DERIVED BAND | 2.8e-05 | 4.9e-09 |
