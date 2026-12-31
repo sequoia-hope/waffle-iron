@@ -9535,13 +9535,26 @@ and its piece of the cap; the intersection builds the cone lens between the
 two arcs and then stops loud in kernel-v2's render tessellation
 (`TessellationFailed`, "patch triangulation folded"): the lens's
 lateral × cone edge is a degree-4 curve the mesh holds as eight uneven
-points, two pairs of them 3e-5 m apart on chords of 0.09 m. That is the
-"uneven and sparse" polyline §4.3.4 refines (`:575-578`), and
-`refine_intersection_curves` refines periodic conics only (N7 amendment,
-matrix `4.3-21`): **`pm_06_cylinder_cone_intersect_s1` is a named loud dip
-against F4's "§4.3.4 refinement for every curve"**, taken in place of a
-silent wrong. Seed 6: 189 CORRECT / 9 ERROR / 2 TIMEOUT, every case in the
-category it had. The contact matrix: 117 CORRECT / 0 WRONG of 255 runs, 19
+points, two pairs of them 3e-5 m apart on chords of 0.09 m.
+**`pm_06_cylinder_cone_intersect_s1` is a named loud dip**, taken in place
+of a silent wrong. That polyline is the "uneven and sparse" one §4.3.4
+refines (`:575-578`), and `refine_intersection_curves` refines periodic
+conics only (N7 amendment, matrix `4.3-21`) — but the refinement alone
+does not answer it, by measurement. With §4.3.4 applied to every edge that
+has no periodic parameter (`subdivide_segment_s434`, one binary, counted first and
+then applied; not landed) the pair's degree-4 curves take 18,274 points
+(1,023 on one edge), the build goes from 20 s to 93 s, and the intersection
+still stops at the same check — on the large cone face now, whose render
+patch grows from 18,685 triangles to 295,809. Every point of such a curve
+is a B-Rep vertex and every chord a B-Rep edge (matrix `4.4-23`, N94: no
+curve is fitted), so a denser polyline is a denser boundary of near
+vertices, and the render tessellation splits a boundary chord in 3D and
+its neighbour on the surface. The dip is named against **F6's §4.4.2
+restoration** — one edge per curve between its junctions — with §4.3.4 for
+every curve waiting behind it.
+
+Seed 6: 189 CORRECT / 9 ERROR / 2 TIMEOUT, every case in the category it
+had. The contact matrix: 117 CORRECT / 0 WRONG of 255 runs, 19
 of 74 cells, the totals of its last report (2026-11-26); eight runs differ
 from that report in category, four each way, and the four that left
 CORRECT hold no reduced curve — this test does not act in them, and their
