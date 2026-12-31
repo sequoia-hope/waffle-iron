@@ -217,6 +217,75 @@ patch's triangles (`ChartFacts::of_triangles`, unchanged in effect — corpus
 also draws its seam on the cover — the paper's case — and whether that
 seam or the chart's own (N122) cuts the face is §7 item 7.
 
+## 5c. Measured: the band family through the face mesher
+
+A scratch switch (2026-12-31, not landed) sent every cylinder and cone
+face — tube, zipper, strip, frustum, apex fan — to `mesh_face_on_chart`.
+Nothing that reads Stage-1 structure (§3) was changed. Run three times,
+each run adding one piece the run before named:
+
+| run | what the driver and the chart do | corpus |
+|---|---|---|
+| 1 | a face's edge list is read as its closed loops | 342C / 1W / 22E / 5EE / 4T |
+| 2 | + a loop of one closed edge takes the direction its face needs | 348C / 1W / 16E / 5EE / 4T |
+| 3 | + the points a face already holds are carried by the chart; the chart cuts a band at the face's own seam | 351C / 1W / 12E / 5EE / 5T |
+
+The landed build is 359C / 0W / 10E / 5EE / 0T. Of yang-rs's unit tests
+60, 46 and 30 fail under the switch.
+
+**What each piece is.**
+
+- *Loops and seams.* A B-Rep lists a tube's two rims in one edge list,
+  with the ruling that joins them passed out and back. An edge the list
+  passes twice (or two line edges between the same two vertices) has the
+  face on both sides: it is a seam, inside the face, and no part of its
+  boundary. What is left closes into loops.
+- *A loop without a direction.* A loop of one closed edge — a circle —
+  is listed by that edge alone, and the same edge bounds the face on its
+  other side; `BRepFace` carries no sense for it, and the chart read one
+  from the circle's normal. Six cases (`C0044`, `C0048`, `P0016`,
+  `P0019`, `P0047`, `P0059`) are bands whose two rims are drawn the same
+  way and refused as `DomainRefusal::Cycles`. On a domain open across
+  the band two loops round the axis bound one face however they are
+  drawn; with a loop round the domain present a loop that goes round
+  nothing is a hole; with none, the largest is the outer boundary. A
+  torus band is not decided by this (two loops bound two bands): that
+  needs the sense on the edge, increment 4.
+- *Held points.* A junction mint is a point of the face made before the
+  face is meshed. Spliced into the finished triangles it met a grid node
+  or the chart's own cut (five cases: `C0058`, `F0056`, `F0057`,
+  `F0058`, `F0060`). The chart already carries interior vertices for
+  Stage 4 — on its cut as seam vertices, inside as input of the
+  triangulation — and a face's held points take the same path; a grid
+  node nearer one than the node clearance is left out. The loud rule of
+  the splice stays: a held point within `TAU_MODEL·(1 + scale)` of
+  another vertex of the face is refused.
+- *The seam.* Where the face has a B-Rep seam the chart cuts the band
+  there, so the seam edge is a chain of mesh edges; a seam's own samples
+  are held points.
+
+**What is left, nine cases.**
+
+| cases | what stops | whose |
+|---|---|---|
+| `R0044` | **WRONG**: one non-manifold render edge, Euler 1 for 0 | unread; nothing is wired with it |
+| `C0056`, `F0059`, `F0060`, `R0003` → TIMEOUT; `P0026` ERROR → TIMEOUT | the 900 s budget. A face refined by k is meshed to d_ε / k², one more four-way split for every doubling: 4× the triangles a rung, where a tube's two rings gave 2× | §7 item 3, and the §4.5.2 ladder (N67) |
+| `C0058` | Stage 3 `AmbiguousCurve` on an intersection edge | unread |
+| `C0063` | `Stage1SelfContact`, one operand's own mesh | N88, increment 5 |
+| `R0019` | kernel-v2 render: `patch triangle below render resolution` | kernel-v2 render tessellation |
+
+With the switch on the mesher makes 49,541 face meshes in 222 cases, for
+3,718 in 66.
+
+Of the 30 unit tests, some pin the structured arms' triangle counts or
+the splice (they move with the arms), three are the Stage 0 cylinder
+overlay declining a lateral with interior rows (§3's first reader), and
+the rest are unread.
+
+What the runs cannot show: a cylinder pair that Stage 0 declines without
+stopping builds through Stages 2–4 instead and may still be CORRECT.
+That needs its own census (`STAGE0_NONE reason=ring_count`).
+
 ## 6. Increments
 
 Each lands on its own; 1 is result-neutral, everything after changes
