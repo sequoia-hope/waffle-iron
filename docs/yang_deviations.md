@@ -7796,7 +7796,7 @@ six cases spanning sizes (full table in
 
 **Progress (2026-12-10) — wired.** `boolean::CLASSIFY_AFTER_UPDATE` = `true`: every boolean sends the whole welded arrangement through Stage 4 (§4.3 optimization and the §4.4.1 update of both meshes) and keeps the op's triangles after it (`stage5_topology::keep_op_triangles_after_update`), the paper's order (`:574-578`). Three pins restated with it: the constant's own (`classify_after_update_agrees_with_classify_first_on_plain_crossings`, classify-first now behind the test-only `ClassifyFirst` guard), F0060's pin's classify-first half, and `m8_disc_coplanar`'s subtract, renamed `disc_disc_crossing_subtract_leaves_b_unchanged` (B returned: three faces, outward, side vertices on the cylinder). Measured on the flip commit's tree: rewrite tier pass; corpus **359C / 0W / 10E / 5EE / 0T** — the held 360C / 0W / 9E / 5EE less F0055, the named dip the owner took with the flip (2026-12-09; its cause, the boundary read before the §4.3.4 refinement, is gate 3.7's, spec `yang_f2_fig11b_cdt_input_merge.md` §8.29); always-on harness 689 / 0; rigid-motion sweep 1,385 OK / 102 ERR / 9 DIFF against 1,386 / 104 / 6, five cases move: P0055 motion 2 and R0046 motion 3 ERR → OK; F0055 the dip (its unmoved reference now loud, so motions 0–1 read DIFF against it); C0043 motion 0 OK → ERR (loud: B's discs, dropped by the union, are now updated before the keep and the §4.5.2 loop exhausts on a relocation region where the coplanar caps meet the tangent wall, `LocalRefinementRequired` on faces A0, B0, B2 — motion 3 was already loud on today's order; F3's locality); F0060 motion 2 ERR → DIFF (3 bodies for 4, total exact volume equal to 1e-9, `geo` 2.8e-4: the line split after the keep pairs each operand's two sheets, so two pieces that touch along the tangent line are one body whose operand surfaces run across the line; the unmoved build pairs them per piece — one solid, two readings of the same line contact; recorded under N74, not a WRONG). Spec `yang_442_classify_after_update.md` §6.7.
 
-**State: RESOLVED (2026-12-10, the flip).** Found 2026-10-16; I1, the cost measurement and I3a primitives 2026-10-27; I3b built 2026-12-09; F0060's line pinch on the owner's option 1 and wired 2026-12-10. Left with other milestones: F0055 (gate 3.7), C0043 motion 0 (F3), F0060 motion 2's body count (N74), the F0060 pin's zero-area subtract triangles (F6).
+**State: RESOLVED (2026-12-10, the flip).** Found 2026-10-16; I1, the cost measurement and I3a primitives 2026-10-27; I3b built 2026-12-09; F0060's line pinch on the owner's option 1 and wired 2026-12-10. Left with other milestones: F0055 (gate 3.7), C0043 motion 0 (F3), F0060 motion 2's body count (N74), the F0060 pin's zero-area subtract triangles (F6), and two contact-matrix runs the flip turned from CORRECT to loud errors — `cm_05_cylinder_cylinder_edgeinface_through_intersect` and `cm_10_cone_sphere_edgeinface_through_intersect`, an edge of one operand lying in a face of the other, F0055's class under gate 3.7 (bisected 2026-12-30, `docs/yang_tail_triage.md`).
 
 ### N81 — Within Stage 4 the §4.3 point removals and the Case-IV rule-out run after §4.5.3 and §4.4.1, and §4.4.1 runs in three places (matrix O-2)
 
@@ -7898,7 +7898,11 @@ the outer loop at one point, the chord polygons of the two loops cross
 beside that point once the hole's circle is refined, and the CDT refuses
 the ring (`TessellationFailed { FaceId(7), "ring rejected by CDT" }`).
 C0056 under motions 1 and 2 stops with that error before the landing. It is
-a customer of gate 3.7's contact matrix and of emission (F6). One STEP
+a customer of gate 3.7's contact matrix and of emission (F6) — and the
+contact matrix holds the same class since this landing:
+`cm_05_cylinder_cylinder_tangentcurve_internal_union`, CORRECT before it
+and `TessellationFailed { FaceId(6), "ring rejected by CDT" }` from it on
+(bisected 2026-12-30, `docs/yang_tail_triage.md`). One STEP
 fixture moved (`step-import/tests/fixtures/analytic/drilled_block.step`,
 regenerated): the same seven faces, the bore's two circles cut at another
 point — where a closed circle with no vertex of an input on it is cut is
@@ -11071,6 +11075,8 @@ a recorded fast path with a pin. **State: OPEN** (found and built
 **State: RESOLVED 2026-12-05** — the cylinder arm is deleted; the merge reads planes only (N123). It was OPEN from 2026-11-17 (the matrix re-audit's out-of-scope list named it) and never signed.
 
 **Who needed it** (2026-12-05, one binary at `e2687aff` with the arm switched off, the switch since deleted). On the corpus no category moves and two detail strings do (`C0044`, `C0048`: where the on-surface maximum is read). On the rotation sweep no status moves, 1,386 OK / 104 ERR / 6 DIFF with the arm on or off; nine lines differ in `hash`, all of `C0044` and `C0048`. Every yang-rs and kernel-v2 test passes with it off. `C0044` is a cylinder extruded on the cap of another of the same radius: with the arm the union had one lateral face, and without it it has the two lateral faces of its operands and the cap's rim circle between them, which is §4.4.2's result — the rim is an original boundary curve of both. `C0048` stacks the same way and takes later features. The update no longer meets a patch of two cylinder faces, whose parts the d(T) budget refused (N106, the `C0044` / `C0048` remainder of the face-by-face update of 2026-12-01).
+
+**A customer the corpus and the sweep do not hold** (bisected 2026-12-30). The contact matrix's `cm_05_cylinder_cylinder_coincident_overlap_intersect` — two coaxial cylinders of one radius sharing their lateral surface over part of their height — was CORRECT with the arm and is a loud `RefinementExhausted` (`OffSurfaceVertex` on the shared cylinder) from `48734fd4` on. There the arm was standing in for Stage 0's shared trimmed surface on a coincident cylinder pair (§4.5.5, N103); the run is a named dip against F6's Stage 0, `docs/yang_tail_triage.md`.
 
 **Pin.** `kernel-v2/tests/f6_coincident_cylinder.rs` `stacked_coaxial_cylinders_union_keeps_the_rim_between_them` (red with the arm: three faces for four).
 

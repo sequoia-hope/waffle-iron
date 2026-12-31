@@ -13,6 +13,45 @@ When a probe confirms a diagnosis, replace PROBE with CONFIRMED + source.
 Re-generate the baseline column only from a committed `results.json`.
 
 
+## 2026-12-30 (gate 3.7: the contact matrix's four lost runs, each to its commit)
+
+Against the 2026-11-26 report four runs of `assay_contact_matrix` went
+from CORRECT to a loud ERROR. Bisected over the 15 kernel commits between
+`87466f69` and `298fb8f9` (one binary per commit, every case flips once,
+each first-bad commit next to a tested good one). None is WRONG. The
+readings of *why* below are from the commits' diffs and are not
+instrumented.
+
+| run | first bad | error | milestone |
+|---|---|---|---|
+| `cm_05_cylinder_cylinder_tangentcurve_internal_union` | `5777b0b7` (the §4.3.4 refinement made in Stage 4) | kernel-v2 `TessellationFailed { FaceId(6), "ring rejected by CDT" }` | F6 emission |
+| `cm_05_cylinder_cylinder_coincident_overlap_intersect` | `48734fd4` (the cylinder arm of the patch merge deleted, N111) | `RefinementExhausted`, `OffSurfaceVertex` ×14 (×20 since `77d8b91b`) on one cylinder | F6 Stage 0 (N103) |
+| `cm_05_cylinder_cylinder_edgeinface_through_intersect` | `77d8b91b` (F1's flip) | `Stage-4 relocation region around vertex 126 is invalid: DegenerateTriangle` | gate 3.7, with F0055 |
+| `cm_10_cone_sphere_edgeinface_through_intersect` | `77d8b91b` (F1's flip) | `RefinementExhausted`, `IllegalIntersection` ×4: the §4.4.1 update refuses a patch whose cycles cross | gate 3.7, with F0055 |
+
+- **The tangent hole** is the class the refinement's landing named on
+  C0056 under motion 0: a cap whose hole circle touches its outer circle at
+  one point. The hole is an intersection curve and is refined; the outer
+  circle is an original boundary and keeps its Stage-1 polygon; the two
+  chord polygons cross beside the touch and the render triangulation
+  refuses the ring. That face 6 is that cap was not checked.
+- **The coincident band** is two coaxial cylinders of one radius that
+  share their lateral surface over part of their height. The deleted arm
+  joined the band's fragments, attributed to A and to B, into one lateral
+  face; without it each is a face of its own whose corners lie on the
+  operands' flat facets. The corpus and the rotation sweep N111 was
+  measured on hold no such pair (its two customers stack on a rim). The
+  off-surface distances were not measured.
+- **The edge in a face** puts three surfaces on one whole curve (a ruling
+  of both cylinders and A's flat; the rim circle of both cones and the
+  sphere). Classifying first, only the two kept sheets reached §4.3 there;
+  in the paper's order all of them do.
+- **Gains, not narrowed:** `cm_04_plane_torus_tangentpoint_saddle_cut` and
+  `_union` and `cm_07_cylinder_sphere_tangentcurve_nested_union` became
+  CORRECT between `ddd04755` and `3a3c0a73`;
+  `cm_06_cylinder_cone_sharededge_through_union` between `77d8b91b` and
+  `c6e32ae1`.
+
 ## 2026-12-30 (F3, N90: a region that declines goes to refinement on its own)
 
 `:659-667` chooses between §4.5.1 and §4.5.2 "for each erroneous region".
