@@ -126,6 +126,45 @@ v) and the subdivision driver.
   ceiling of 64 (measured against today's density, 1.8 GB on wasm32) has
   to be measured again.
 
+## 5a. Measured: the grid §4.1.1 would give the corpus
+
+`YANG_S1_LEVEL_CENSUS=<file>` writes, for every curved face of every
+initial operand, the parameter rectangle its Stage-1 mesh covers, a base
+partition of it (spans of at most a quarter turn in an angular direction,
+one span in a ruled one) and the level `uniform_subdivision_level` reaches
+— at the paper's d_ε (1 % of the operand's AABB diagonal) and at the bound
+the face is meshed to today. Corpus, 60 s a case (operands a case builds
+after that are not seen): 19,614 face rows in the 237 cases that hold a
+curved face, 13,005 distinct. The grid counted is the rectangle's, two
+triangles a cell; a trimmed face keeps less of it.
+
+| faces | rows | level at the paper's d_ε (0 / 1 / 2 / 3) | grid ÷ today's triangles, median (p10 – p90) |
+|---|---|---|---|
+| cylinder, whole turn | 1,690 | 775 / 167 / 419 / 329 | 0.29 (0.29 – 19.7) |
+| cylinder, part of a turn | 176 | 27 / 23 / 88 / 38 | 2.9 (0.33 – 19.2) |
+| cone | 17,631 | 72 / 3,456 / 12,508 / 1,595 | 1.8 (0.48 – 2.7) |
+| sphere | 7 | 0 / 0 / 0 / 7 | 3.8 |
+| torus | 110 | 0 / 1 / 22 / 87 | 4.7 (0.67 – 7.3) |
+
+- **No face needs more than three levels** at the paper's d_ε, and no
+  case more than three (77 cases stop at two).
+- **Summed over the corpus** the grid holds 2.05 M triangles against
+  today's 1.20 M (1.7 ×); at today's own bounds it would hold 4.66 M
+  (3.9 ×) — the factor of two of §5 and the rows of the four-way split.
+  Per case the median is 6.2 × (p90 19.7 ×): most cases are a plate and a
+  few tubes, and a tube of N segments is 2N triangles today and
+  2·(4·2^L)·2^L on the grid.
+- **Nearly half the whole-turn cylinders pass at level 0.** A quarter-turn
+  cell is within 0.71 r of its two triangles, so a hole of radius under
+  1.4 % of its model's diagonal is certified as a square prism: the
+  paper's d_ε is relative to the model, not to the feature. 4,826 of the
+  19,614 rows get a coarser grid than today's mesh. What the coarsest mesh
+  of a small feature is then rests on the base partition (§7 item 1) and
+  on N85's d_ε; the §4.5.2 loop is what refines a face the booleans find
+  too coarse.
+- **The gear cases hold the cones** (54 cases, up to 1,792 rows in one):
+  level 2 for most, 1.6 × today's triangles in total.
+
 ## 6. Increments
 
 Each lands on its own; 1 is result-neutral, everything after changes
@@ -137,9 +176,14 @@ meshes and is measured on the corpus, the sweep and a seed.
      over `bezier_patches`, unwired. Pins `param_surface/tests.rs`
      (`quad_bound_*`, `a_concave_projected_quadrangle_*`,
      `uniform_level_*`, `subdivision_cells_*`).
-   - b. A census of the level and grid every corpus face would take,
-     against today's N — before any design for cost.
-   - c. Stage 1 writes its sampled (u, v) on the pinned embedding (N109).
+   - b. *Measured 2026-12-30 (§5a):* the level and grid every corpus
+     face would take, against today's triangles
+     (`YANG_S1_LEVEL_CENSUS`, print-only).
+   - c. Sampled (u, v) (N109) is not a step of its own. The paths that
+     would have to write their angles are the ones increments 2–4 delete;
+     a grid vertex carries the (u, v) it was sampled at by construction,
+     and a boundary sample keeps the closed-form inverse until the
+     boundary curves are parameter-domain curves (N94).
    - d. The face chart from B-Rep loops, held on every corpus face to
      `domain_chart` fed today's triangles.
    - e. The uniform tube and the frustum band through the azimuth zipper

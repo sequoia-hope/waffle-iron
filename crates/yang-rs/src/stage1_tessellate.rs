@@ -5228,7 +5228,9 @@ mod normals_chord_bounds;
 pub(crate) use normals_chord_bounds::*;
 
 mod deps_census;
+mod level_census;
 pub(crate) use deps_census::*;
+pub(crate) use level_census::maybe_log_stage1_level_census;
 
 /// EXACT doubled signed chart area (shoelace) of the sub-loop of `lp` that
 /// runs forward from index `from` to index `to` and then closes directly back

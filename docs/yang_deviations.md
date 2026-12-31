@@ -9694,6 +9694,14 @@ The plan they are the first step of, and the ten places the paper leaves
 to a reading, are `specs/yang_f5b_stage1_one_cdt_per_face.md`. Matrix
 `4.1-11`, `4.1-12`, `4.1-13`, `A-03`: MISSING → PARTIAL. State: OPEN.
 
+*Measured the same day* (`YANG_S1_LEVEL_CENSUS`, print-only; spec §5a):
+on the corpus's 19,614 curved-face rows no face needs more than three
+levels of the four-way split at the paper's d_ε. The grid would hold
+1.7 × today's curved triangles in total, and 4,826 rows would get a
+coarser mesh than today's — 775 of the 1,690 whole-turn cylinders pass
+with four quarter-turn cells, because the paper's d_ε is 1 % of the
+model's diagonal whatever the feature's radius (N85).
+
 ### N94 — Boundary curves are restored as 3D analytic curves; no parametric-domain (p-)curves (matrix M-7)
 
 **Paper.** §4.4.2 (`:581-594`, right column): "the boundary curves can then

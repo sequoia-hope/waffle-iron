@@ -1013,6 +1013,11 @@ impl BRep {
                 &faces,
                 tess_res.as_ref(),
             );
+            if let Ok(tess) = tess_res.as_ref() {
+                crate::stage1_tessellate::maybe_log_stage1_level_census(
+                    &verts, &edges, &faces, tess,
+                );
+            }
         }
         let tess = tess_res?;
         let mut out = Self::from_topology_and_tess(verts, edges, faces, min_n_seg, tess)?;
