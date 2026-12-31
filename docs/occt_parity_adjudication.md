@@ -5,38 +5,70 @@ is also run through OpenCASCADE as a black box (`assay_occt_parity`,
 `docs/TESTING.md` §"Running the OCCT parity oracle"), and every row on which
 the two kernels do not agree is adjudicated in writing. This file is that
 writing. The table the run counts is
-`crates/test-harness/corpora/occt_parity_adjudications.json`; an entry there
-stops counting when its row measures something else.
+`crates/test-harness/corpora/occt_parity_adjudications.json`. An entry
+records both operands and both results of its row in absolute terms and
+stops counting when any of them is no longer that shape, to 1e-6.
 
-It describes the run of 2026-12-30 — the kernel results of commit
+Adjudicated is not passed. The figure the gate holds against its target of
+0 is the run's `outstanding`: the rows not adjudicated plus the rows
+adjudicated KERNEL WRONG or EXPORT.
+
+This file describes the run of 2026-12-30 — the kernel results of commit
 `4d3ecdb7`, OCCT 7.9.2, 2,000 boolean steps — judged by the harness as it is
-now (`rejudge`). A run of a later kernel is counted against the same table:
-an entry whose row has moved goes stale, and the run names it.
+now (`rejudge`), with four of its cases replayed on a later kernel
+(`rerun_cases`; below). Every other row is the run's: the kernel that
+produced it is not the kernel of the commit this file is in. A run of a
+later kernel is counted against the same table: an entry whose row has
+moved goes stale, and the run names it.
 
 | | rows |
 |---|---|
-| boolean steps (pair matrix 135, corpus 971, seed 6 894) | 2,000 |
-| `AGREE` as exported | 1,740 |
-| `AGREE_REFINED` — inside the row's derived band (§5) | 229 |
-| do not agree (`DISAGREE` 27, `OCCT_FAILED` 4, `EXPORT_MISMATCH` 0, `KERNEL_ERROR` 0) | 31 |
-| — KERNEL WRONG | 7 |
+| boolean steps compared (pair matrix 134, corpus 971, seed 6 894) | 1,999 |
+| `AGREE` as exported | 1,744 |
+| `AGREE_REFINED` — inside the row's derived band (§5) | 231 |
+| do not agree (`DISAGREE` 20, `OCCT_FAILED` 4, `EXPORT_MISMATCH` 0, `KERNEL_ERROR` 0) | 24 |
+| — KERNEL WRONG | 0 |
 | — OCCT WRONG | 11 |
 | — OCCT INVALID RESULT | 4 |
 | — COMPARISON | 9 |
 | — EXPORT | 0 |
 | — OPEN, stale or without an entry | 0 |
 
-**Not adjudicated: 0 of 31.** Adjudicated is not fixed: the
-7 KERNEL WRONG rows are kernel defects (§4, §5), each named against the
-commit that answers it, and they stay rows that do not agree until a run
-of a kernel with those commits makes their entries obsolete.
+**Outstanding against the gate: 0 of 24** — 0 not adjudicated,
+0 KERNEL WRONG, 0 EXPORT.
+
+Two kernel defects were among the run's rows — 7 rows, KERNEL WRONG (§4,
+§5) — and both are fixed on main: `298fb8f9` (`stage4_correct::loop_seed`)
+and `fc470ccf` (`shell_body_clusters` reads containment). The 4 cases that
+held those rows were replayed on the kernel of `fc470ccf` (`rerun_cases`),
+and the report's rows of those cases are that kernel's; every other row is
+still the run's (`reruns` in the report names each replayed case and the
+commit that replayed it):
+
+| case | category at the replay | rows that did not agree in the run | now |
+|---|---|---|---|
+| `pm_06_cylinder_cone_cut_s1` | CORRECT | #0 DISAGREE | #0 AGREE_REFINED |
+| `pm_06_cylinder_cone_union_s1` | CORRECT | #0 DISAGREE | #0 AGREE_REFINED |
+| `pm_06_cylinder_cone_intersect_s1` | ERROR | #0 DISAGREE | no row: not compared |
+| `X00000006-00121` | CORRECT | #0 AGREE_REFINED, #1 DISAGREE, #9 DISAGREE, #10 DISAGREE, #14 AGREE_REFINED, #15 DISAGREE, #16 DISAGREE | #0 AGREE_REFINED, #1 DISAGREE, #14 AGREE_REFINED |
+
+6 of the 7 rows agree and their table entries are deleted. The
+seventh, the intersection of `pm_06_cylinder_cone_*_s1`, is a typed error
+on that kernel: its case is no longer CORRECT, so its boolean is not
+compared and the report holds 1 row fewer than the run did. That is
+not an agreement. It is a loud failure the pair matrix counts (roadmap F6,
+§4.4.2: one edge per curve), and this oracle will see the row again when
+the case builds.
+
+0 outstanding is of this report: one seed where the gate asks for two, and
+703 of the run's 707 cases not replayed on the fixed kernel.
 
 The run as first judged had 279 rows that did not agree (245 `DISAGREE`,
 12 `OCCT_FAILED`, 22 `EXPORT_MISMATCH`). Where they went:
 
 | as first judged | rows | now |
 |---|---|---|
-| `DISAGREE` | 245 | 218 WITHIN DERIVED BAND; 11 OCCT WRONG; 9 COMPARISON; 7 KERNEL WRONG |
+| `DISAGREE` | 245 | 218 WITHIN DERIVED BAND; 11 OCCT WRONG; 9 COMPARISON; 4 KERNEL WRONG in the run, fixed (now `AGREE`); 2 KERNEL WRONG in the run, fixed (now `AGREE_REFINED`); 1 KERNEL WRONG in the run, now a typed error (not compared) |
 | `OCCT_FAILED` | 12 | 9 WITHIN DERIVED BAND; 3 OCCT INVALID RESULT |
 | `EXPORT_MISMATCH` | 22 | 19 COMPARISON, now `AGREE`; 2 WITHIN DERIVED BAND; 1 OCCT INVALID RESULT |
 
@@ -46,13 +78,13 @@ Verdicts used here:
 
 | verdict | meaning | counted by the run as |
 |---|---|---|
-| KERNEL WRONG | the kernel's result is not the boolean of its operands | table entry `KERNEL_WRONG` |
+| KERNEL WRONG | the kernel's result is not the boolean of its operands | table entry `KERNEL_WRONG`; outstanding until the row agrees |
 | OCCT WRONG | OCCT's result, or OCCT's measure of a result, is wrong | table entry `OCCT_WRONG` |
 | OCCT INVALID RESULT | OCCT's own checker rejects OCCT's result | table entry `OCCT_INVALID_RESULT` |
-| EXPORT | the kernel's STEP export misstates the shape | table entry `EXPORT` |
+| EXPORT | the kernel's STEP export misstates the shape | table entry `EXPORT`; outstanding until the row agrees |
 | COMPARISON | the two results are one shape to within what OCCT itself states; the 1e-6 band on OCCT's measures is tighter than that | table entry `COMPARISON`, or `AGREE` where the harness now makes the comparison right |
 | WITHIN DERIVED BAND | the difference is the sampling error of the export's polylines, measured row by row | verdict `AGREE_REFINED` |
-| OPEN | not decided | table entry `OPEN`, or no entry |
+| OPEN | not decided | table entry `OPEN`, or no entry; outstanding |
 
 ## How to reproduce
 
@@ -63,6 +95,10 @@ ASSAY_JOBS=8 ASSAY_CASE_TIMEOUT_SECS=900 OCCT_PARITY_SEED_DIRS=target/prospect/s
   cargo test --release -p test-harness --test assay_occt_parity occt_parity -- --ignored --exact --nocapture
 # judge a finished run again (refined reading included), and count
 ASSAY_JOBS=8 cargo test --release -p test-harness --test assay_occt_parity rejudge -- --ignored --exact --nocapture
+# replay some of its cases on this checkout's kernel, in place of their rows
+OCCT_PARITY_CASES=pm_06_cylinder_cone_cut_s1,pm_06_cylinder_cone_union_s1,pm_06_cylinder_cone_intersect_s1,X00000006-00121 \
+  OCCT_PARITY_SEED_DIRS=target/prospect/seed-6 ASSAY_JOBS=8 \
+  cargo test --release -p test-harness --test assay_occt_parity rerun_cases -- --ignored --exact --nocapture
 ./scripts/kernel_1_0_score.sh
 ```
 
@@ -386,7 +422,14 @@ entry is OCCT INVALID RESULT and says so.
 `X00000006-00177#3`: an operand carries sampled curves, and OCCT's boolean
 of the operands as exported — trimmed along chords — came out invalid by
 its own checker, with tolerances of 3e-5 to 0.33 mm. On the refined files
-(§5) OCCT's result is valid and every comparison is inside the band. The
+(§5) OCCT's result is valid and every comparison is inside the band.
+A rejection of this kind is one of the two things a refined reading is
+allowed to answer (§5): the faces of a chord-trimmed operand meet, as read,
+along chords that lie on neither face's surface between two samples, OCCT
+carries that gap as edge tolerance, and its checker rejects what the
+boolean builds from it. The refined run puts the same boolean and the same
+checker to operands without the gap; the finding is tested again, not
+excused. The
 tenth, `P0046#3`, is in the table above.
 
 ### The reader's split — COMPARISON, fixed in the harness (22 rows)
@@ -401,12 +444,31 @@ that disagreed for their sampled curves, 1 on `P0018#1`). The shape is the
 same; volume and area as read are held to the band as before.
 
 The harness tells a seam split from another census difference
-(`assay::occt_parity::reader_split_only`): the same plane faces, at least
-as many and at most twice as many faces of each curved type (four times on
-a torus), no more distinct surfaces of a type than the kernel wrote faces
-of it. With it, 19 of the 22 rows are AGREE as exported, 2 agree on their
-refined files (`X00000006-00055#8`, `X00000006-00176#6`: WITHIN DERIVED
-BAND), and `X00000006-00044#3` is the OCCT INVALID RESULT row above.
+(`assay::occt_parity::reader_split_only`) by counting the kernel's file
+itself (`step_refine::file_census`: faces and distinct surfaces per type,
+the latter by the sidecar's own same-surface rule, and the faces with no
+seam edge). A face count as read is a note, not a mismatch, when
+
+- the shape as read lies on exactly the file's distinct surfaces, type by
+  type — a cut makes no surface;
+- no plane face was gained or lost; and
+- each curved type has at least the file's faces and at most one more per
+  seamless face of that type in the file (three more on a torus, which has
+  two seams).
+
+Two faces on one cylinder read as three faces on two cylinders is a
+mismatch; so is one face more on a type whose faces all have a seam. All
+46 shapes pass the rule. With it, 19 of the 22 rows are AGREE as exported,
+2 agree on their refined files (`X00000006-00055#8`, `X00000006-00176#6`:
+WITHIN DERIVED BAND), and `X00000006-00044#3` is the OCCT INVALID RESULT
+row above.
+
+What the rule leaves unchecked: it forgives a face count and nothing else,
+and where the kernel has an exact volume or area the reading is still held
+to it. But none of the 46 shapes has an exact kernel area, and 23 have no
+exact volume either: for those the export check holds the shape as read to
+its surfaces and its face counts only, and the comparison of the two
+results is what holds the rest.
 
 | now AGREE | rows |
 |---|---|
@@ -415,25 +477,33 @@ BAND), and `X00000006-00044#3` is the OCCT INVALID RESULT row above.
 
 This is not a defect of the export. A reader that needs a seam builds one.
 
-### `X00000006-00121#9`, `#10`, `#15`, `#16` — KERNEL WRONG
+### `X00000006-00121#9`, `#10`, `#15`, `#16` — KERNEL WRONG in the run, fixed
 
-OCCT reads the kernel's result as 3 solids where the kernel has 2 bodies
-and OCCT's own result has 2. The export is faithful; the kernel's result
-is what is wrong. One body is written as a `BREP_WITH_VOIDS` whose void
-shell lies outside its outer shell and inside another body's: the kernel
-filed a void under a body that does not contain it (`shell_body_clusters`).
-The total volume is right; the per-body membership is not.
+On the run's kernel OCCT reads the kernel's result as 3 solids where the
+kernel has 2 bodies and OCCT's own result has 2. The export is faithful;
+the kernel's result is what is wrong. One body is written as a
+`BREP_WITH_VOIDS` whose void shell lies outside its outer shell and inside
+another body's: the kernel filed a void under a body that does not contain
+it (`shell_body_clusters` read containment from boxes). The total volume
+is right; the per-body membership is not.
 
 ```
+# on the result file a replay of the case at the run's commit writes
 python3 sidecars/occt/adjudication/void_shells.py $W/X00000006-00121/step009_ours.step
 #   void shell #558 (4 faces) …: OUTSIDE its outer shell's box
 #     it lies inside the box of shell #5739 (32 faces)
 ```
 
-Fixed in the commit that reads containment in `shell_body_clusters`. No
-other row of the run has it: every `BREP_WITH_VOIDS` among the kept files
-has its voids inside its outer shell, and "N solids exported, M read" is a
-finding of these four rows only.
+No other row of the run has it: every `BREP_WITH_VOIDS` among the kept
+files has its voids inside its outer shell, and "N solids exported, M
+read" is a finding of these four rows only.
+
+Fixed in `fc470ccf` (`shell_body_clusters`: a void belongs to the lump it
+is inside, by winding number). Replayed on that kernel, the four rows are
+`AGREE` — 2 solids written, 2 read, 2 in OCCT's result — and the case's
+other 13 rows keep the verdicts they had (`#1` still matches its
+COMPARISON entry: every shape of the row within 1e-6 of what the entry
+recorded on the run's kernel).
 
 ## 5. Rows that carry a sampled intersection curve
 
@@ -469,6 +539,38 @@ sampling error, measured:
 A row inside its derived band has verdict `AGREE_REFINED`. A row outside
 it keeps its verdict and is adjudicated by itself.
 
+Two things a clean refined reading cannot answer, so that a row with either
+keeps its as-exported verdict (`refined.withheld` in the report):
+
+- **A difference of shape as exported.** Chords move a volume, an area, an
+  area per surface type, and can make OCCT's checker reject OCCT's result
+  (§4). They do not make a body, a surface or an empty result. A row whose
+  as-exported reading has a body count, a census of distinct surfaces, an
+  operand or a result that OCCT read differently, or a boolean OCCT could
+  not run, is not `AGREE_REFINED` whatever the refined reading finds.
+  No row is kept from `AGREE_REFINED` by this alone: the 12 rows of the run
+  that carry such a finding (7 after the replays) also differ on their
+  refined files.
+- **A curve outside the regime the refinement was measured in.** The
+  refinement rests on a chord turning a little: Newton from a chord then
+  lands on the arc that chord samples, and a cubic follows it. The export
+  does not promise that — it bounds a chord's sag (that of a 2π/n_seg step
+  on the smallest local radius of the two surfaces), not its turn — so the
+  turn is measured: each chord's sagitta as a fraction of its length,
+  tan(θ/4)/2 for a chord of a circle that turns θ
+  (`refined.max_sagitta_over_chord`). Over the 54,970 chords of the 39,723
+  sampled curves in the 324 files the run kept that carry one, the largest
+  is 0.0262, a turn of 12°. That measurement is the bound
+  (`step_refine::MAX_SAGITTA_OVER_CHORD`), with no margin over it: it is
+  the regime in which the density table below shows the reading converged,
+  and nothing was measured beyond it. A file with a chord beyond it, or
+  with a polyline that turns back on itself, is flagged and its row is not
+  `AGREE_REFINED`. No row is: the largest ratio among the 249 rows of the
+  run that took the refined reading is 0.0262.
+
+The refined file is a function of the exported file alone (entities are
+walked in id order), so a row reads the same on every run.
+
 What the refinement cannot hide: the points, the surfaces and the topology
 are the export's. A sample that does not lie on both of its surfaces
 (beyond 1e-9·(1 + |p|) of the file's millimetres) is an export finding and
@@ -476,8 +578,9 @@ its curve is left as written — the run has none (249 rows read this way;
 the largest distance of a sample from one of its surfaces is 1.2e-8 mm). A
 face on the wrong side of a curve, a missing face or body, a wrong surface
 all survive refinement:
-`pm_06_cylinder_cone_*_s1` (next) differ by 3.6e-6 to 2.5e-5 in area
-*after* it, under 2.6e-5 to 7.6e-5 of chord error as exported.
+the run's `pm_06_cylinder_cone_*_s1` rows (next) differ by 3.6e-6 to
+2.5e-5 in area *after* it, under 2.6e-5 to 7.6e-5 of chord error as
+exported — and agree after it once the kernel is fixed.
 
 ### What it decides
 
@@ -486,11 +589,11 @@ judged:
 
 | as first judged | rows | now |
 |---|---|---|
-| `DISAGREE` | 237 | 218 WITHIN DERIVED BAND; 10 OCCT WRONG; 7 KERNEL WRONG; 2 COMPARISON |
+| `DISAGREE` | 237 | 218 WITHIN DERIVED BAND; 10 OCCT WRONG; 4 KERNEL WRONG in the run, fixed (now `AGREE`); 2 KERNEL WRONG in the run, fixed (now `AGREE_REFINED`); 2 COMPARISON; 1 KERNEL WRONG in the run, now a typed error (not compared) |
 | `OCCT_FAILED` | 10 | 9 WITHIN DERIVED BAND; 1 OCCT INVALID RESULT |
 | `EXPORT_MISMATCH` | 8 | 6 COMPARISON, now `AGREE`; 2 WITHIN DERIVED BAND |
 
-249 rows take the refined reading (372 s of OCCT in all); 229 of them are
+249 rows take the refined reading (504 s of OCCT in all); 229 of them are
 inside their derived band. On those 229 the largest volume or area
 difference as exported runs from 5.9e-08 to 2.7e-03 (median
 2.6e-05); refined, its median is 3.6e-10 and its largest
@@ -501,8 +604,13 @@ in the report).
 
 The rows outside their derived band are adjudicated by themselves: the 10
 OCCT WRONG rows of §1, §2 and `X00000006-00017#3` (below), the 2 COMPARISON
-rows `P0034#0` and `X00000006-00121#1` (§3), `P0046#3` (§4), and 7 KERNEL
-WRONG rows.
+rows `P0034#0` and `X00000006-00121#1` (§3), `P0046#3` (§4), and the 7
+rows that were KERNEL WRONG in the run.
+
+These are the run's numbers. With the four replayed cases the report holds
+231 `AGREE_REFINED` rows: the cut and the union of
+`pm_06_cylinder_cone_*_s1` are inside their derived band on the fixed
+kernel.
 
 Density. The same run judged at 2, 4 and 8 cubic pieces per chord:
 
@@ -512,7 +620,7 @@ Density. The same run judged at 2, 4 and 8 cubic pieces per chord:
 | 4 | 229 | none |
 | 8 | 229 | none |
 
-The seven KERNEL WRONG rows:
+The seven rows that were KERNEL WRONG in the run:
 
 - `pm_06_cylinder_cone_cut_s1#0`, `…union_s1#0`, `…intersect_s1#0`. One
   region — the sliver of the cylinder outside the cone, bounded by a plane
@@ -522,7 +630,7 @@ The seven KERNEL WRONG rows:
   piece where the other two belong); the intersection contains it (closed
   by the plane and cylinder pieces where the cone piece belongs). The area
   per type of the kernel's result as read, less OCCT's, on the refined
-  files, in mm²:
+  files of the run, in mm²:
 
   | row | plane | cylinder | cone | bodies | volume, of the result |
   |---|---|---|---|---|---|
@@ -530,11 +638,19 @@ The seven KERNEL WRONG rows:
   | union s1 | −543.24 | −538.70 | +764.94 | 1 vs 1 | −2.9e-8 |
   | intersect s1 | +543.24 | +538.70 | −764.94 | 1 vs 1 | +3.5e-8 |
 
-  The cut and the union are fixed in the commit that adds
-  `stage4_correct::loop_seed`. With it the intersection builds the cone
-  piece and then stops as a typed `TessellationFailed` — a loud error in
-  place of a silent wrong, open under roadmap F4 (§4.3.4 refinement of
-  non-conic curves).
+  The union and the intersection have the right body count and a volume
+  inside the band: the area per surface type is the only comparison that
+  sees them.
+
+  Fixed in `298fb8f9` (`stage4_correct::loop_seed`: §4.3.3's curve that
+  the removals reduce to one point). Replayed on a kernel with it, the cut
+  has its two bodies and the cut and the union are `AGREE_REFINED`
+  (refined, the largest volume or area difference is 7.1e-10 and
+  1.4e-08). The intersection stops there as a typed
+  `TessellationFailed`: a loud error in place of a silent wrong,
+  open under roadmap F6's §4.4.2 restoration (one edge per curve) —
+  applying §4.3.4 to the open curves was measured not to clear it. Its
+  case is then not CORRECT and its boolean is not compared.
 - `X00000006-00121#9`, `#10`, `#15`, `#16`: §4.
 
 `X00000006-00017#3` (OCCT WRONG). A cut by a cylinder whose end cap lies at
@@ -597,13 +713,13 @@ A row marked COMPARISON, now `AGREE` is a reader's split (§4).
 | `pm_05_cylinder_cylinder_intersect_s1#0` | intersect | DISAGREE | WITHIN DERIVED BAND | 1.1e-04 | 1.7e-10 |
 | `pm_05_cylinder_cylinder_intersect_s2#0` | intersect | DISAGREE | WITHIN DERIVED BAND | 4.8e-04 | 5.2e-10 |
 | `pm_06_cylinder_cone_union_s0#0` | union | DISAGREE | WITHIN DERIVED BAND | 2.2e-05 | 9.6e-09 |
-| `pm_06_cylinder_cone_union_s1#0` | union | DISAGREE | KERNEL WRONG | 2.6e-05 | 3.6e-06 |
+| `pm_06_cylinder_cone_union_s1#0` | union | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE_REFINED`) | 2.6e-05 | 3.6e-06 |
 | `pm_06_cylinder_cone_union_s2#0` | union | DISAGREE | WITHIN DERIVED BAND | 7.2e-05 | 4.8e-08 |
 | `pm_06_cylinder_cone_cut_s0#0` | cut | DISAGREE | WITHIN DERIVED BAND | 2.1e-05 | 2.1e-10 |
-| `pm_06_cylinder_cone_cut_s1#0` | cut | DISAGREE | KERNEL WRONG | 5.7e-05 | 2.5e-05 |
+| `pm_06_cylinder_cone_cut_s1#0` | cut | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE_REFINED`) | 5.7e-05 | 2.5e-05 |
 | `pm_06_cylinder_cone_cut_s2#0` | cut | DISAGREE | WITHIN DERIVED BAND | 1.3e-04 | 8.8e-08 |
 | `pm_06_cylinder_cone_intersect_s0#0` | intersect | DISAGREE | WITHIN DERIVED BAND | 6.8e-05 | 1.4e-10 |
-| `pm_06_cylinder_cone_intersect_s1#0` | intersect | DISAGREE | KERNEL WRONG | 7.6e-05 | 7.4e-06 |
+| `pm_06_cylinder_cone_intersect_s1#0` | intersect | DISAGREE | KERNEL WRONG in the run, now a typed error (not compared) | 7.6e-05 | 7.4e-06 |
 | `pm_06_cylinder_cone_intersect_s2#0` | intersect | DISAGREE | WITHIN DERIVED BAND | 2.0e-04 | 3.7e-09 |
 | `pm_07_cylinder_sphere_union_s0#0` | union | DISAGREE | WITHIN DERIVED BAND | 3.8e-05 | 1.5e-08 |
 | `pm_07_cylinder_sphere_union_s1#0` | union | DISAGREE | WITHIN DERIVED BAND | 4.1e-05 | 1.9e-08 |
@@ -798,11 +914,11 @@ A row marked COMPARISON, now `AGREE` is a reader's split (§4).
 | `X00000006-00121#5` | union | EXPORT_MISMATCH | COMPARISON, now `AGREE` | 0.0e+00 | — |
 | `X00000006-00121#6` | union | EXPORT_MISMATCH | COMPARISON, now `AGREE` | 0.0e+00 | — |
 | `X00000006-00121#8` | union | EXPORT_MISMATCH | COMPARISON, now `AGREE` | 5.2e-08 | — |
-| `X00000006-00121#9` | union | DISAGREE | KERNEL WRONG | 6.6e-06 | 6.6e-06 |
-| `X00000006-00121#10` | union | DISAGREE | KERNEL WRONG | 6.6e-06 | 6.6e-06 |
+| `X00000006-00121#9` | union | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE`) | 6.6e-06 | 6.6e-06 |
+| `X00000006-00121#10` | union | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE`) | 6.6e-06 | 6.6e-06 |
 | `X00000006-00121#14` | union | DISAGREE | WITHIN DERIVED BAND | 1.5e-05 | 6.7e-12 |
-| `X00000006-00121#15` | union | DISAGREE | KERNEL WRONG | 5.1e-06 | 5.1e-06 |
-| `X00000006-00121#16` | union | DISAGREE | KERNEL WRONG | 5.0e-06 | 5.0e-06 |
+| `X00000006-00121#15` | union | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE`) | 5.1e-06 | 5.1e-06 |
+| `X00000006-00121#16` | union | DISAGREE | KERNEL WRONG in the run, fixed (now `AGREE`) | 5.0e-06 | 5.0e-06 |
 | `X00000006-00122#0` | union | DISAGREE | WITHIN DERIVED BAND | 2.8e-05 | 3.7e-11 |
 | `X00000006-00122#1` | union | DISAGREE | WITHIN DERIVED BAND | 1.2e-05 | 3.5e-11 |
 | `X00000006-00125#4` | cut | DISAGREE | WITHIN DERIVED BAND | 4.4e-04 | 4.6e-10 |

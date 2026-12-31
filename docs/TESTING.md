@@ -823,6 +823,11 @@ cargo test --release -p test-harness --test assay_occt_parity summary -- --ignor
 
 # table entries, as JSON, for the rows that have no matching one
 cargo test --release -p test-harness --test assay_occt_parity adjudication_entries -- --ignored --exact --nocapture
+
+# after a kernel fix: replay the named cases on this checkout's kernel and
+# put their rows in the existing report in place of the ones it holds
+OCCT_PARITY_CASES=X00000006-00121,pm_06_cylinder_cone_cut_s1 OCCT_PARITY_SEED_DIRS=target/prospect/seed-6 ASSAY_JOBS=8 \
+  cargo test --release -p test-harness --test assay_occt_parity rerun_cases -- --ignored --exact --nocapture
 ```
 
 Knobs: `OCCT_PARITY_SUITES` (comma list of `pair-matrix`, `corpus`, `seeds`;
@@ -856,7 +861,7 @@ by hand. `./scripts/kernel_1_0_score.sh` reads the report.
 | verdict | meaning |
 |---|---|
 | `AGREE` | every comparison inside the band |
-| `AGREE_REFINED` | not AGREE as exported; every comparison inside the band once the sampled curves of the three files are read as the curves they sample (the refined reading, below) |
+| `AGREE_REFINED` | not AGREE as exported; every comparison inside the band once the sampled curves of the three files are read as the curves they sample, no as-exported finding was a difference of shape, and every sampled curve lies in the regime the refinement was measured in (the refined reading, below) |
 | `DISAGREE` | the two results differ: body count, volume, area, area per surface type, or the distinct surfaces per type |
 | `OCCT_FAILED` | OCCT gave no usable result: an error alert, a result its own checker rejects, a timeout |
 | `EXPORT_MISMATCH` | OCCT read an operand (or, when nothing else is wrong, the kernel's result) as another shape than the kernel measures — a STEP export or reading finding, not a boolean one |
@@ -871,18 +876,44 @@ verdict and evidence of every row that does not agree;
 the run counts. An entry names a row (`case`, `step`), a verdict
 (`KERNEL_WRONG`, `OCCT_WRONG`, `OCCT_INVALID_RESULT`, `EXPORT`,
 `COMPARISON`, or `OPEN` for a row looked at and not decided), a note, and
-what the row measured when the verdict was written (`measured`: the row's
-verdict, which comparisons differ, and the deciding volume and area
-differences). An entry counts only while its row still measures that: the
-verdict and the comparisons must be the same and each difference within
-1 % of the recorded one (two differences that are both inside the band
-are the same, whatever their digits). Otherwise the entry is *stale* and the row counts
-as not adjudicated, as a row with no entry or an `OPEN` one does. An entry
-whose row now agrees is *obsolete*, one whose row the report does not hold
-is *absent*; both are listed, to be removed. The summary line
-`OCCT_PARITY adjudication:` and the scoreboard print the counts; the
-report carries them as `adjudication`. `adjudication_entries` prints an
-`OPEN` entry, measured values filled in, for every row that needs one.
+what the row measured when the verdict was written (`measured`): the row's
+verdict, what differs, and each shape in absolute terms — the kernel's own
+counts and exact volume and area of both operands and of its result, and
+those three files and OCCT's result as OCCT measures them (solids, volume,
+area, area per surface type, faces and distinct surfaces per type, OCCT's
+checker). An entry counts only while every one of them is still that
+shape: the counts equal and each measure within the 1e-6 band of the
+recorded one. (The kernel's own area per surface type is not held: a
+curved face's is the area of its mesh, which moves with the tessellation
+and not with the shape.) It is each
+side that is held, not the difference between the sides: on a row
+adjudicated as OCCT's error the entry is all that holds the kernel's
+result. Otherwise the entry is *stale* and the row counts as not
+adjudicated, as a row with no entry or an `OPEN` one does. An entry whose
+row now agrees is *obsolete*, one whose row the report does not hold is
+*absent*; both are listed, to be removed.
+
+**The figure the gate holds against its target** is `outstanding`: the
+rows not adjudicated plus the rows adjudicated `KERNEL_WRONG` or `EXPORT`.
+A written verdict that the kernel is wrong is a known defect, not a pass:
+it stays outstanding until a run of a fixed kernel makes the row agree and
+its entry obsolete. The summary line `OCCT_PARITY adjudication:` and the
+scoreboard print the figure and its parts; the report carries them as
+`adjudication`, and the scoreboard prints nothing that is not in that
+block (`summary` rewrites it after a change to the table).
+`adjudication_entries` prints an `OPEN` entry, measured values filled in,
+for every row that needs one.
+
+**A fix is measured by `rerun_cases`.** It replays the named cases on the
+kernel of the checkout and replaces their rows in the report; the entry of
+a row that now agrees is listed obsolete and is deleted from the table.
+The report's `commit` stays the run's, and `reruns` names each replayed
+case with the commit that replayed it, its category there and its rows
+before and after — so a report that mixes two kernels says which rows are
+whose. A case that is no longer CORRECT has no row (its booleans are not
+compared; the assay's own category counts it), and its entry is listed
+absent. The replay overwrites the case's STEP files under
+`target/occt-parity/work/`.
 
 Reading a result:
 
@@ -912,27 +943,62 @@ Reading a result:
   from a chord (error `θ²/8` of the radius for a turn of `θ`) to a cubic
   (`θ⁴/128` at one piece per chord, sixteen times less per doubling). OCCT
   then runs the boolean and the measures again on the copies, and the same
-  `judge` with the same band decides: `AGREE_REFINED` when nothing differs.
-  The row keeps both readings, and the change of each of OCCT's measures
-  from one to the other — the sampling error of that row, measured
-  (`refined.sampling`): the row's band is that error plus 1e-6. A row that
-  still differs keeps its verdict and its refined findings, and is a row to
-  adjudicate. A sample the refinement finds off its two surfaces (beyond
-  `1e-9·(1 + |p|)` of the file's millimetres) is reported as an export
-  finding and its curve is left as written; a curve whose faces do not name
-  two distinct surfaces is left as written and counted. A file that
-  carries a sampled curve gets its refined copy beside it
-  (`step<NNN>_ours.refined.step`); a file without one is read as it is.
+  `judge` with the same band decides. The row keeps both readings, and the
+  change of each of OCCT's measures from one to the other — the sampling
+  error of that row, measured (`refined.sampling`): the row's band is that
+  error plus 1e-6. A row that still differs keeps its verdict and its
+  refined findings, and is a row to adjudicate. A sample the refinement
+  finds off its two surfaces (beyond `1e-9·(1 + |p|)` of the file's
+  millimetres) is reported as an export finding and its curve is left as
+  written; a curve whose faces do not name two distinct surfaces is left as
+  written and counted. A file that carries a sampled curve gets its
+  refined copy beside it (`step<NNN>_ours.refined.step`); a file without
+  one is read as it is. The refined text is a function of the exported
+  text alone (entities are walked in id order).
+- **What a clean refined reading cannot make `AGREE_REFINED`**
+  (`refined.withheld` on the row; the row keeps its as-exported verdict):
+  - *A difference of shape as exported.* Chords can move a volume, an
+    area and an area per surface type, and can make OCCT's checker reject
+    the result OCCT built from chord-trimmed operands (their faces meet,
+    as read, along chords that lie on neither surface, and OCCT carries the
+    gap as edge tolerance); the refined run tests each of those again. A
+    body count, a census of distinct surfaces, an empty result, an operand
+    or a result OCCT read differently, a boolean OCCT could not run are
+    not sampling: such a finding stays on the row whatever the refined
+    reading finds (`sampling_can_cause`).
+  - *A curve outside the regime the refinement was measured in.* The
+    export bounds a chord's sag, not its turn, so each chord's sagitta is
+    measured as a fraction of its length (`refined.max_sagitta_over_chord`
+    on the row, per file in `refined.stats`; `tan(θ/4)/2` for a chord of a
+    circle turning `θ`). The bound, `step_refine::MAX_SAGITTA_OVER_CHORD`
+    = 0.0262 (12° per chord), is the largest ratio of the run of
+    2026-12-30, in which 4 and 8 pieces per chord give every row one
+    verdict; it is that measurement, not a margin over it. A file with a
+    chord beyond it, or with a polyline that turns back on itself (two
+    consecutive chords at more than a right angle; left as written), is
+    flagged. Raising the bound takes a run that measures the same
+    convergence on coarser chords.
 - **A face the reader splits is not a different census.** `step_export`
   writes a periodic band (a cylinder, cone, sphere or torus face closed
   around its axis) as one face with two bounds and no seam edge, which is
   legal STEP; OCCT's reader cuts it along the surface's seam into two
-  faces (a torus, periodic both ways, into up to four). When OCCT reads a
-  file with the same plane faces, at least as many and at most twice as
-  many faces of each curved type (four times on a torus), and no more
-  distinct surfaces of a type than the kernel wrote faces of it, the count
-  is a note (`reader_split_only`), not an `EXPORT_MISMATCH`. Volume and
-  area as read are held to the band either way.
+  faces (a torus, periodic both ways, into up to four). The harness counts
+  the kernel's file itself (`step_refine::file_census`, on every row as
+  `recorded.file_census`: faces and distinct surfaces per type by the
+  sidecar's own same-surface rule, and the faces with no seam edge). A
+  face count as read that differs from the kernel's is a note
+  (`reader_split_only`), not an `EXPORT_MISMATCH`, when the shape as read
+  lies on exactly the file's distinct surfaces, type by type; no plane was
+  gained or lost; and each curved type has at least the file's faces and
+  at most one more per SEAMLESS face of that type in the file (three more
+  on a torus). Two faces on one cylinder read as three faces on two
+  cylinders is a mismatch, and so is one face more on a type whose faces
+  all have a seam. The rule forgives a face count and nothing else — and
+  it leaves little else checked: where the kernel has an exact volume or
+  area the reading is still held to it, but of the 46 shapes forgiven on
+  the run of 2026-12-30 none has an exact kernel area and 23 have no exact
+  volume either. For those the comparison of the two results is what
+  holds the shape.
 - **Faces are not compared by count.** Two kernels split one surface into
   different faces. What is judged is the number of distinct surfaces per
   type (faces on one plane, or one cylinder, count once) and the area per
