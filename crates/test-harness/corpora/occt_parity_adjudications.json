@@ -1,439 +1,594 @@
 {
-  "about": "Kernel 1.0 gate 1.4: the written verdict of every OCCT parity row that does not agree. The evidence is in docs/occt_parity_adjudication.md; `measured` is what the row measured when the verdict was written (assay::occt_parity::Fingerprint), and an entry counts only while the row still measures it. New entries: `cargo test --release -p test-harness --test assay_occt_parity adjudication_entries -- --ignored --exact --nocapture`.",
+  "about": "Kernel 1.0 gate 1.4: the written verdict of every OCCT parity row that does not agree. The evidence is in docs/occt_parity_adjudication.md. `measured` is what the row measured when the verdict was written (assay::occt_parity::Fingerprint): both operands and both results, each side in absolute terms (metres) - the kernel's own measures, the kernel's files as OCCT reads them, and OCCT's result. An entry counts only while every one of them is still that shape: the counts equal, each measure within 1e-6. A row adjudicated KERNEL_WRONG or EXPORT stays outstanding against the gate. New entries: `cargo test --release -p test-harness --test assay_occt_parity adjudication_entries -- --ignored --exact --nocapture`.",
   "rows": [
     {
-      "case": "pm_06_cylinder_cone_union_s1",
-      "step": 0,
-      "verdict": "KERNEL_WRONG",
+      "case": "pm_06_cylinder_cone_union_s1", "step": 0, "verdict": "KERNEL_WRONG",
+      "note": "The kernel's union lacks the sliver that cut s1 drops: it is closed by the cone piece (764.94 mm2) where the plane and cylinder pieces belong. Fixed in 298fb8f9 (`stage4_correct::loop_seed`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 2.947675705828672e-08,
-        "area_as_read": 3.639885412427332e-06
-      },
-      "note": "The kernel's union lacks the sliver that cut s1 drops: it is closed by the cone piece (764.94 mm2) where the plane and cylinder pieces belong. Fixed in the commit that adds `stage4_correct::loop_seed`."
+        "differs": "area; cone area; cylinder area; plane area",
+        "operands": [
+          {"solids": 1, "volume": 46.5352581167253, "area": 71.65259735247086, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 31.838980364754324, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 46.53525811671786, "area": 71.65259735247086, "area_by_type": {"plane": 22.876870798204465, "cylinder": 48.77572655426639, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 31.83898036475, "area": 58.23696622395796, "area_by_type": {"plane": 16.17353744864051, "cylinder": 0.0, "cone": 42.06342877531744, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 57.587698200208976, "area": 87.09059276954302, "area_by_type": {"plane": 25.37984347164688, "cylinder": 35.804984440844116, "cone": 25.90576485705201, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 57.587699897707616, "area": 87.09090977047505, "area_by_type": {"plane": 25.38038671072812, "cylinder": 35.80552314260965, "cone": 25.904999917137257, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 5, "cylinder": 2, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "pm_06_cylinder_cone_cut_s1",
-      "step": 0,
-      "verdict": "KERNEL_WRONG",
+      "case": "pm_06_cylinder_cone_cut_s1", "step": 0, "verdict": "KERNEL_WRONG",
+      "note": "One body for two: the kernel drops the sliver of the cylinder outside the cone (plane 543.24, cylinder 538.70, cone 764.94 mm2 of faces). Fixed in 298fb8f9 (`stage4_correct::loop_seed`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 2.8160248398897423e-08,
-        "area_as_read": 2.4696974830510766e-05
-      },
-      "note": "One body for two: the kernel drops the sliver of the cylinder outside the cone (plane 543.24, cylinder 538.70, cone 764.94 mm2 of faces). Fixed in the commit that adds `stage4_correct::loop_seed`."
+        "differs": "area; bodies; cone area; cylinder area; plane area",
+        "operands": [
+          {"solids": 1, "volume": 46.5352581167253, "area": 71.65259735247086, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 31.838980364754324, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 3, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 46.53525811671786, "area": 71.65259735247086, "area_by_type": {"plane": 22.876870798204465, "cylinder": 48.77572655426639, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 31.83898036475, "area": 58.23696622395796, "area_by_type": {"plane": 16.17353744864051, "cylinder": 0.0, "cone": 42.06342877531744, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 25.748718807598546, "area": 74.77980666225419, "area_by_type": {"plane": 22.817158303144765, "cylinder": 35.80498444084401, "cone": 16.157663918265406, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 3, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 3, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 25.748719532688884, "area": 74.78165354286952, "area_by_type": {"plane": 22.81770154222598, "cylinder": 35.80552314260965, "cone": 16.158428858033886, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 3, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "pm_06_cylinder_cone_intersect_s1",
-      "step": 0,
-      "verdict": "KERNEL_WRONG",
+      "case": "pm_06_cylinder_cone_intersect_s1", "step": 0, "verdict": "KERNEL_WRONG",
+      "note": "The kernel's intersection contains the sliver that cut s1 drops: it is closed by the plane and cylinder pieces where the cone piece (764.94 mm2) belongs. With 298fb8f9 (`stage4_correct::loop_seed`) the build stops as a typed TessellationFailed instead; open under roadmap F6, the section 4.4.2 restoration (one edge per curve) - applying section 4.3.4 to the open curves was measured not to clear it.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 3.474537818912713e-08,
-        "area_as_read": 7.406653932681354e-06
-      },
-      "note": "The kernel's intersection contains the sliver that cut s1 drops: it is closed by the plane and cylinder pieces where the cone piece (764.94 mm2) belongs. With the commit that adds `stage4_correct::loop_seed` the build stops as a typed TessellationFailed instead (open: section 4.3.4 refinement of non-conic curves, roadmap F4)."
+        "differs": "area; cone area; cylinder area; plane area",
+        "operands": [
+          {"solids": 1, "volume": 46.5352581167253, "area": 71.65259735247086, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 31.838980364754324, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 46.53525811671786, "area": 71.65259735247086, "area_by_type": {"plane": 22.876870798204465, "cylinder": 48.77572655426639, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 31.83898036475, "area": 58.23696622395796, "area_by_type": {"plane": 16.17353744864051, "cylinder": 0.0, "cone": 42.06342877531744, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 20.78653930907382, "area": 42.79897080688576, "area_by_type": {"plane": 13.670564775198072, "cylinder": 12.970742113422265, "cone": 16.157663918265417, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 20.78653858683765, "area": 42.79865380972032, "area_by_type": {"plane": 13.670021536116847, "cylinder": 12.970203415569578, "cone": 16.158428858033886, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 2, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 1, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "pm_12_sphere_sphere_intersect_s1",
-      "step": 0,
-      "verdict": "COMPARISON",
+      "case": "pm_12_sphere_sphere_intersect_s1", "step": 0, "verdict": "COMPARISON",
+      "note": "The kernel's exact volume is OCCT's own result's to 4e-13 and the two results have one skeleton. What differs is OCCT's measure of the kernel's sphere faces as read (volume 1.4e-6 and sphere area 1.2e-6 high, its two integrators 2.6e-7 apart).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; export of kernel result",
-        "volume": 3.3693170492565464e-13,
-        "area": null,
-        "volume_as_read": 1.421606820930453e-06,
-        "area_as_read": 1.1661381755342659e-06
-      },
-      "note": "The kernel's exact volume is OCCT's own result's to 4e-13 and the two results have one skeleton. What differs is OCCT's measure of the kernel's sphere faces as read (volume 1.4e-6 and sphere area 1.2e-6 high, its two integrators 2.6e-7 apart)."
+        "differs": "area; export of kernel result; sphere area",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 9.684952369493372, "area": null, "area_by_type": null, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 31.90505454171133, "area": 48.64711825483291, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 0.0, "sphere": 48.647118254832904, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 22.089929200141956, "area": 38.07269973902024, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 0.0, "sphere": 38.07269973902024, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 9.684966137710557, "area": 23.41579967576148, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 0.0, "sphere": 23.415799675761477, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 9.684952369496635, "area": 23.415772369703568, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 0.0, "sphere": 23.415772369703568, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0009",
-      "step": 0,
-      "verdict": "COMPARISON",
+      "case": "R0009", "step": 0, "verdict": "COMPARISON",
+      "note": "A model 5.8e-6 m across. The kernel's exact volume is the cylinder-less-box volume by quadrature to 1e-9 (`cylinder_minus_box.py`); OCCT's result is 2.6e-5 above it, inside what the tolerance OCCT states for that result leaves open (area x largest tolerance, 3.4e-10 m, is 9e-4 of the volume). The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; volume",
-        "volume": 2.603354551756466e-05,
-        "area": null,
-        "volume_as_read": 2.6021719967584466e-05,
-        "area_as_read": 1.9076802696288757e-06
-      },
-      "note": "A model 5.8e-6 m across. The kernel's exact volume is the cylinder-less-box volume by quadrature to 1e-9 (`cylinder_minus_box.py`); OCCT's result is 2.6e-5 above it, inside what the tolerance OCCT states for that result leaves open (area x largest tolerance, 3.4e-10 m, is 9e-4 of the volume). The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "area; cylinder area; volume",
+        "operands": [
+          {"solids": 1, "volume": 4.59444969618136e-14, "area": 7.732145313954483e-09, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 2.0211800574665808e-13, "area": 2.086676479154938e-08, "area_by_type": null, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 4, "volume": 1.9910365276608123e-16, "area": null, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 4, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 4.594449696180698e-14, "area": 7.732145313954487e-09, "area_by_type": {"plane": 1.270721632462148e-09, "cylinder": 6.4614236814923385e-09, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 2.0211800574665819e-13, "area": 2.0866764791549386e-08, "area_by_type": {"plane": 2.0866764791549383e-08, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 4, "volume": 1.9910365512065273e-16, "area": 5.466021059627426e-10, "area_by_type": {"plane": 3.793640741858569e-10, "cylinder": 1.6723803177688564e-10, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 4, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 4, "volume": 1.9910883627503335e-16, "area": 5.466031487067847e-10, "area_by_type": {"plane": 3.793640741858558e-10, "cylinder": 1.672390745209288e-10, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 5, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0017",
-      "step": 0,
-      "verdict": "OCCT_WRONG",
+      "case": "R0017", "step": 0, "verdict": "OCCT_WRONG",
+      "note": "The two results have one skeleton. OCCT's surface integrator reads its own plane face 3.6e-5 above the area of that face's boundary polygon, which is the kernel's face area to 1e-10 (`plane_area.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 3.7270223416995774e-07,
-        "area_as_read": 1.1535397716905038e-06
-      },
-      "note": "The two results have one skeleton. OCCT's surface integrator reads its own plane face 3.6e-5 above the area of that face's boundary polygon, which is the kernel's face area to 1e-10 (`plane_area.tcl`)."
+        "differs": "area; plane area",
+        "operands": [
+          {"solids": 1, "volume": 51746897609.05447, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 6435797870.291631, "area": 21274872.042698644, "area_by_type": null, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 51746897609.05126, "area": 104637482.88178797, "area_by_type": {"plane": 10564864.585163618, "cylinder": 0.0, "cone": 94072618.29662433, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 6435797870.291632, "area": 21274872.042698648, "area_by_type": {"plane": 21274872.042698644, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 57552778901.77319, "area": 120575577.0666006, "area_by_type": {"plane": 28795454.812676303, "cylinder": 0.0, "cone": 91780122.25392428, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 57552800351.83047, "area": 120575716.15548469, "area_by_type": {"plane": 28795578.54442404, "cylinder": 0.0, "cone": 91780137.61106065, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0032",
-      "step": 0,
-      "verdict": "OCCT_WRONG",
+      "case": "R0032", "step": 0, "verdict": "OCCT_WRONG",
+      "note": "OCCT's cut has two bodies for three: the points of the third are in A and not in B (`difference_probe.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies; distinct surfaces per type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.08657150394403797,
-        "area_as_read": 0.12568135601732705
-      },
-      "note": "OCCT's cut has two bodies for three: the points of the third are in A and not in B (`difference_probe.tcl`)."
+        "differs": "area; bodies; cone area; distinct surfaces per type; torus area; volume",
+        "operands": [
+          {"solids": 1, "volume": 823342.6950688382, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 29477180.09075299, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 588, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 3, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 105, "sphere": 0, "torus": 3, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 823342.6950686472, "area": 59987.25038199344, "area_by_type": {"plane": 5803.041210648496, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 54184.20917134494, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 29477180.09075425, "area": 1125223.0957371034, "area_by_type": {"plane": 91842.56979890847, "cylinder": 0.0, "cone": 1033380.5259381952, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 588, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 588, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 75523.9221629074, "area": 20999.933031059398, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 12968.406723413776, "sphere": 0.0, "torus": 8031.526307645628, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 105, "sphere": 0, "torus": 3, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 105, "sphere": 0, "torus": 1, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 68985.70263751205, "area": 18360.632971442796, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 11328.042864115278, "sphere": 0.0, "torus": 7032.590107327528, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 89, "sphere": 0, "torus": 6, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 89, "sphere": 0, "torus": 1, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0044",
-      "step": 0,
-      "verdict": "OCCT_WRONG",
+      "case": "R0044", "step": 0, "verdict": "OCCT_WRONG",
+      "note": "OCCT's union is operand B alone: points of A outside B are outside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; distinct surfaces per type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.04411719420197613,
-        "area_as_read": 0.03044831138161916
-      },
-      "note": "OCCT's union is operand B alone: points of A outside B are outside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+        "differs": "area; cone area; cylinder area; distinct surfaces per type; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": 8246111106.54914, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 97419983059.42172, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 448, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 10, "cylinder": 4, "cone": 455, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 8246111106.549099, "area": 30081839.37660693, "area_by_type": {"plane": 21319717.167643007, "cylinder": 8762122.208963921, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 97419983059.417, "area": 280921167.9469072, "area_by_type": {"plane": 15360895.507403808, "cylinder": 0.0, "cone": 265560272.43950343, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 448, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 432, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 101916241686.22417, "area": 289743364.1183405, "area_by_type": {"plane": 22659167.629402187, "cylinder": 3853630.7255046642, "cone": 263230565.76343355, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 10, "cylinder": 4, "cone": 455, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 2, "cone": 432, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 97419983059.41748, "area": 280921167.9469074, "area_by_type": {"plane": 15360895.507403806, "cylinder": 0.0, "cone": 265560272.4395036, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 7, "cylinder": 0, "cone": 513, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 432, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0091",
-      "step": 1,
-      "verdict": "COMPARISON",
+      "case": "R0091", "step": 1, "verdict": "COMPARISON",
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": 1.9497667246307708e-07,
-        "area": null,
-        "volume_as_read": 1.9485786383472152e-07,
-        "area_as_read": 1.0236183093485972e-07
-      },
-      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "cylinder area",
+        "operands": [
+          {"solids": 1, "volume": 3.8391736791251223e-13, "area": 3.4523694266104685e-08, "area_by_type": null, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1.8289205164763136e-13, "area": 1.8949310954407138e-08, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 2.5871691165905586e-13, "area": null, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 3.839173679125123e-13, "area": 3.452369426610469e-08, "area_by_type": {"plane": 3.4523694266104685e-08, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1.828920516475853e-13, "area": 1.894931095440714e-08, "area_by_type": {"plane": 9.583192097159836e-09, "cylinder": 9.366118857247302e-09, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 2.5871691168979367e-13, "area": 3.7832144122521725e-08, "area_by_type": {"plane": 3.4810373846662643e-08, "cylinder": 3.0217702758590735e-09, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 2.5871696210282825e-13, "area": 3.7832140249954184e-08, "area_by_type": {"plane": 3.4810373846662657e-08, "cylinder": 3.0217664032915242e-09, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "R0100",
-      "step": 1,
-      "verdict": "OCCT_WRONG",
+      "case": "R0100", "step": 1, "verdict": "OCCT_WRONG",
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.04550096399473351,
-        "area_as_read": 0.07213878407847073
-      },
-      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union."
+        "differs": "area; bodies; cone area; volume",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 8274579.870798457, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 10, "cylinder": 0, "cone": 11, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 20939704.241869316, "area": 691257.2832587232, "area_by_type": {"plane": 58670.48772586632, "cylinder": 0.0, "cone": 632586.7955328567, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 7, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 8274579.870797611, "area": 329154.06952181907, "area_by_type": {"plane": 23452.308217079488, "cylinder": 0.0, "cone": 305701.7613047396, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 27885006.023124576, "area": 946800.1185310862, "area_by_type": {"plane": 82122.79594294581, "cylinder": 0.0, "cone": 864677.3225881401, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 10, "cylinder": 0, "cone": 11, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 0, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 29214284.11266695, "area": 1020411.352780542, "area_by_type": {"plane": 82122.79594294581, "cylinder": 0.0, "cone": 938288.5568375961, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 10, "cylinder": 0, "cone": 9, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 0, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "C0104",
-      "step": 0,
-      "verdict": "COMPARISON",
+      "case": "C0104", "step": 0, "verdict": "COMPARISON",
+      "note": "The kernel's exact volume is OCCT's own result's to 1e-12 and the two results have one skeleton. What differs is OCCT's measure of the kernel's one-face sphere remainder as read (volume 2.8e-6 and sphere area 2.5e-6 high, its two integrators 4e-7 apart).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; export of kernel result",
-        "volume": 1.3203228538774012e-12,
-        "area": null,
-        "volume_as_read": 2.8128707750713276e-06,
-        "area_as_read": 1.5578703478076913e-06
-      },
-      "note": "The kernel's exact volume is OCCT's own result's to 1e-12 and the two results have one skeleton. What differs is OCCT's measure of the kernel's one-face sphere remainder as read (volume 2.8e-6 and sphere area 2.5e-6 high, its two integrators 4e-7 apart)."
+        "differs": "area; export of kernel result; sphere area",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1.5, "area": 10.0, "area_by_type": null, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 0.08482300164692445, "area": null, "area_by_type": null, "faces_by_type": {"plane": 1, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 0.26808257310632905, "area": 2.0106192982974678, "area_by_type": {"plane": 0.0, "cylinder": 0.0, "cone": 0.0, "sphere": 2.0106192982974678, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 0, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1.5, "area": 10.0, "area_by_type": {"plane": 10.0, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 0.08482324024384998, "area": 1.2252230436395637, "area_by_type": {"plane": 0.4712388980384687, "cylinder": 0.0, "cone": 0.0, "sphere": 0.753984145601095, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 1, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 1, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 0.08482300164703645, "area": 1.2252211349009146, "area_by_type": {"plane": 0.47123889803846863, "cylinder": 0.0, "cone": 0.0, "sphere": 0.7539822368624459, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 1, "cylinder": 0, "cone": 0, "sphere": 2, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 1, "cylinder": 0, "cone": 0, "sphere": 1, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "C0118",
-      "step": 0,
-      "verdict": "OCCT_INVALID_RESULT",
+      "case": "C0118", "step": 0, "verdict": "OCCT_INVALID_RESULT",
+      "note": "OCCT's checker rejects OCCT's result (NotConnected), whose volume reads V(A) - V(B) for a union though its shells bound A union B point for point. The operands interpenetrate by 1e-8 m, below TAU_MODEL; the kernel returns them as two bodies of volume V(A) + V(B), where the exact union is one body about 1e-16 m3 smaller.",
       "measured": {
         "verdict": "OCCT_FAILED",
         "differs": "OCCT's own checker rejects OCCT's result; bodies; volume",
-        "volume": 0.773006134974472,
-        "area": 0.0,
-        "volume_as_read": 0.7730061349725983,
-        "area_as_read": 1.1829120154211127e-16
-      },
-      "note": "OCCT's checker rejects OCCT's result (NotConnected), whose volume reads V(A) - V(B) for a union though its shells bound A union B point for point. The operands interpenetrate by 1e-8 m, below TAU_MODEL; the kernel returns them as two bodies of volume V(A) + V(B), where the exact union is one body about 1e-16 m3 smaller."
+        "operands": [
+          {"solids": 1, "volume": 1.5707963267948966, "area": 7.853981633974483, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 0.9896016858807848, "area": 7.162831250184728, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": 2.560398012675681, "area": 15.016812884159211, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 1.5707963267946667, "area": 7.853981633974481, "area_by_type": {"plane": 1.5707963267948963, "cylinder": 6.2831853071795845, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 0.9896016858805395, "area": 7.162831250184729, "area_by_type": {"plane": 0.5654866776461627, "cylinder": 6.5973445725385655, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 2, "volume": 2.5603980126545465, "area": 15.01681288415921, "area_by_type": {"plane": 2.1362830044410592, "cylinder": 12.88052987971815, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 0.5811946409009335, "area": 15.016812884159211, "area_by_type": {"plane": 2.1362830044410592, "cylinder": 12.88052987971815, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": false}
+      }
     },
     {
-      "case": "P0005",
-      "step": 1,
-      "verdict": "OCCT_WRONG",
+      "case": "P0005", "step": 1, "verdict": "OCCT_WRONG",
+      "note": "OCCT's union has boundary where A union B has none; around every place the results differ the operands side with the kernel (`difference_probe.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.010389808622215094,
-        "area_as_read": 0.055636001851528054
-      },
-      "note": "OCCT's union has boundary where A union B has none; around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+        "differs": "area; cone area; cylinder area; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 404, "cylinder": 0, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1809557368.4677207, "area": 8545132.017764237, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 407, "cylinder": 1, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 819628104.5633477, "area": 8386870.6328636035, "area_by_type": {"plane": 5467418.109971757, "cylinder": 0.0, "cone": 2919452.5228918567, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 404, "cylinder": 0, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 274, "cylinder": 0, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1809557368.4673955, "area": 8545132.017764237, "area_by_type": {"plane": 4021238.5965949344, "cylinder": 4523893.421169302, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 2601743236.0953608, "area": 15959887.151003528, "area_by_type": {"plane": 8976147.370435014, "cylinder": 4417583.31720892, "cone": 2566156.463359599, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 407, "cylinder": 1, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 276, "cylinder": 1, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 2629058652.3498545, "area": 16900143.569952495, "area_by_type": {"plane": 9471537.448497908, "cylinder": 4509153.598562727, "cone": 2919452.5228918577, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 451, "cylinder": 2, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 276, "cylinder": 1, "cone": 4, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0034",
-      "step": 0,
-      "verdict": "COMPARISON",
+      "case": "P0034", "step": 0, "verdict": "COMPARISON",
+      "note": "On the refined files. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 1.0747606243579146e-10,
-        "area_as_read": 5.974699824107627e-10
-      },
-      "note": "On the refined files. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "cone area",
+        "operands": [
+          {"solids": 1, "volume": 9.649412617726037e-12, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1.8031877265307147e-10, "area": 1.7733662210983666e-06, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 9.649412617726365e-12, "area": 2.7480516312170226e-07, "area_by_type": {"plane": 5.196152422706633e-08, "cylinder": 0.0, "cone": 2.2284363889463598e-07, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1.8031877265302683e-10, "area": 1.7733662210983668e-06, "area_by_type": {"plane": 5.211525221187039e-07, "cylinder": 1.2522136989796628e-06, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 1.803195984452546e-10, "area": 1.773461018862291e-06, "area_by_type": {"plane": 5.211525221187036e-07, "cylinder": 1.2515822869789498e-06, "cone": 7.262097646376272e-10, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 1.8031959842587455e-10, "area": 1.7734610199218808e-06, "area_by_type": {"plane": 5.211525221187039e-07, "cylinder": 1.2515822851760207e-06, "cone": 7.262126271561845e-10, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0042",
-      "step": 0,
-      "verdict": "OCCT_WRONG",
+      "case": "P0042", "step": 0, "verdict": "OCCT_WRONG",
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.026618737658189198,
-        "area_as_read": 0.08346156153635512
-      },
-      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+        "differs": "area; bodies; cone area; cylinder area; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": 232574580.15484026, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 549778714.3782138, "area": 3769911.1843077517, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 232574580.1548649, "area": 2334418.0112442127, "area_by_type": {"plane": 436325.82889898616, "cylinder": 0.0, "cone": 1898092.1823452262, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 549778714.3780773, "area": 3769911.184307751, "area_by_type": {"plane": 1570796.3267948958, "cylinder": 2199114.8575128545, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 761528037.4297816, "area": 5594852.348759339, "area_by_type": {"plane": 1892302.7274940973, "cylinder": 2040306.2766469582, "cone": 1662243.3446182832, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 782353294.5329748, "area": 6104329.195552078, "area_by_type": {"plane": 2007122.1556938814, "cylinder": 2199114.8575128545, "cone": 1898092.1823453421, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 5, "cylinder": 1, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0043",
-      "step": 2,
-      "verdict": "OCCT_WRONG",
+      "case": "P0043", "step": 2, "verdict": "OCCT_WRONG",
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.03083852023662013,
-        "area_as_read": 0.09130590570386883
-      },
-      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+        "differs": "area; bodies; cone area; cylinder area; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": 232574580.15484026, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 527683721.58625454, "area": 3658133.388612698, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 232574580.1548649, "area": 2334418.0112442127, "area_by_type": {"plane": 436325.82889898616, "cylinder": 0.0, "cone": 1898092.1823452262, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 527683721.5861235, "area": 3658133.388612697, "area_by_type": {"plane": 1493379.398102538, "cylinder": 2164753.9905101587, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 736813060.7177236, "area": 5445396.066816088, "area_by_type": {"plane": 1805630.9692401008, "cylinder": 1994390.448929432, "cone": 1645374.6486465542, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 760258301.7410226, "area": 5992551.39985702, "area_by_type": {"plane": 1929705.2270015245, "cylinder": 2164753.9905101587, "cone": 1898092.1823453365, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 5, "cylinder": 1, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 5, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0046",
-      "step": 3,
-      "verdict": "OCCT_INVALID_RESULT",
+      "case": "P0046", "step": 3, "verdict": "OCCT_INVALID_RESULT",
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag), on the refined files as on the exported ones; refined, its volume and area agree with the kernel's to 1e-8.",
       "measured": {
         "verdict": "OCCT_FAILED",
         "differs": "OCCT's own checker rejects OCCT's result",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 3.2794153330872596e-10,
-        "area_as_read": 1.7610071142320258e-09
-      },
-      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag), on the refined files as on the exported ones; refined, its volume and area agree with the kernel's to 1e-8."
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 54842.78295371703, "area": 8092.742675647307, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 7, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 10310.389437827347, "area": 4245.30173123045, "area_by_type": {"plane": 1779.5535834062546, "cylinder": 0.0, "cone": 2465.7481478241953, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 0, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 54842.78295370903, "area": 8092.742675647309, "area_by_type": {"plane": 3323.8050274980005, "cylinder": 4768.937648149307, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 60130.66958231761, "area": 9699.743999497688, "area_by_type": {"plane": 4008.8855783045965, "cylinder": 4101.7622438306325, "cone": 1589.0961773624551, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 7, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 1, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 60130.66956259827, "area": 9699.744016579007, "area_by_type": {"plane": 4008.8855783045965, "cylinder": 4101.7622452126825, "cone": 1589.0961930617248, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 7, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 1, "cone": 6, "sphere": 0, "torus": 0, "other": 0}, "valid": false}
+      }
     },
     {
-      "case": "P0048",
-      "step": 1,
-      "verdict": "COMPARISON",
+      "case": "P0048", "step": 1, "verdict": "COMPARISON",
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": 5.484534521013876e-07,
-        "area": null,
-        "volume_as_read": 5.126994852814935e-07,
-        "area_as_read": 8.057504774371285e-07
-      },
-      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "cylinder area",
+        "operands": [
+          {"solids": 1, "volume": 6.705482624452443e-12, "area": 2.223297040439608e-07, "area_by_type": null, "faces_by_type": {"plane": 16, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1.8307631188794516e-11, "area": 3.8547341859546753e-07, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 2.2041728786385468e-11, "area": null, "area_by_type": null, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 6.705482624452443e-12, "area": 2.2232970404396082e-07, "area_by_type": {"plane": 2.223297040439608e-07, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 16, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 14, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1.8307631188791443e-11, "area": 3.854734185954678e-07, "area_by_type": {"plane": 1.413716694115408e-07, "cylinder": 2.44101749183927e-07, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 2.204172957446514e-11, "area": 4.798681449645555e-07, "area_by_type": {"plane": 2.700311752784794e-07, "cylinder": 2.0983696968607606e-07, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 16, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 2.2041740875254342e-11, "area": 4.79868531618854e-07, "area_by_type": {"plane": 2.7003117527847936e-07, "cylinder": 2.0983735634037455e-07, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 16, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0050",
-      "step": 1,
-      "verdict": "OCCT_WRONG",
+      "case": "P0050", "step": 1, "verdict": "OCCT_WRONG",
+      "note": "OCCT's union lacks material of A: around the kernel's vertices that lie far from OCCT's boundary the operands side with the kernel (`difference_probe.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.001723928830886563,
-        "area_as_read": 0.0016297354686434183
-      },
-      "note": "OCCT's union lacks material of A: around the kernel's vertices that lie far from OCCT's boundary the operands side with the kernel (`difference_probe.tcl`)."
+        "differs": "area; plane area; torus area; volume",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 66896.8411283623, "area": 15367.770050184477, "area_by_type": null, "faces_by_type": {"plane": 618, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 662, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 4, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 18926.34377730868, "area": 4534.753380336306, "area_by_type": {"plane": 1348.023865142114, "cylinder": 1702.8003877220522, "cone": 0.0, "sphere": 0.0, "torus": 1483.9291274721395, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 66896.84112836237, "area": 15367.77005018459, "area_by_type": {"plane": 15367.77005018459, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 618, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 596, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 75291.42237371733, "area": 16550.055956625718, "area_by_type": {"plane": 14908.566026169598, "cylinder": 1005.7557481168702, "cone": 0.0, "sphere": 0.0, "torus": 635.73418233925, "other": 0.0}, "faces_by_type": {"plane": 662, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 4, "other": 0}, "surfaces_by_type": {"plane": 600, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 75161.62531996882, "area": 16577.072199154944, "area_by_type": {"plane": 15003.472538374459, "cylinder": 1005.7557481104391, "cone": 0.0, "sphere": 0.0, "torus": 567.8439126700333, "other": 0.0}, "faces_by_type": {"plane": 683, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 3, "other": 0}, "surfaces_by_type": {"plane": 600, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 1, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "P0052",
-      "step": 1,
-      "verdict": "OCCT_WRONG",
+      "case": "P0052", "step": 1, "verdict": "OCCT_WRONG",
+      "note": "OCCT's cut is operand A unchanged: points inside B are still inside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; distinct surfaces per type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.1976538402123388,
-        "area_as_read": 0.1340153098022095
-      },
-      "note": "OCCT's cut is operand A unchanged: points inside B are still inside it. Around every place the results differ the operands side with the kernel (`difference_probe.tcl`)."
+        "differs": "area; cone area; cylinder area; distinct surfaces per type; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": 273608565.4396029, "area": null, "area_by_type": null, "faces_by_type": {"plane": 446, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 6892249334.8666525, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 398, "cylinder": 3, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 273608565.44706994, "area": 5471602.0793688195, "area_by_type": {"plane": 5019067.432497369, "cylinder": 452534.64687145257, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 446, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 328, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 6892249334.866699, "area": 22074167.917799108, "area_by_type": {"plane": 3862587.1034541344, "cylinder": 0.0, "cone": 18211580.81434497, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 2, "volume": 219528781.77098605, "area": 4752030.649480494, "area_by_type": {"plane": 4107684.4615124217, "cylinder": 451660.8676134821, "cone": 192685.32035458705, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 398, "cylinder": 3, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 306, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 273608565.44646984, "area": 5487430.324426558, "area_by_type": {"plane": 5026981.555026233, "cylinder": 452534.64687145257, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 518, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 329, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00017",
-      "step": 3,
-      "verdict": "OCCT_WRONG",
+      "case": "X00000006-00017", "step": 3, "verdict": "OCCT_WRONG",
+      "note": "OCCT's cut keeps a sliver behind the tool's end cap that is outside operand A (`ray_parity.tcl` at the lens face of area 5.56e-4 mm2); the kernel's result has no such face.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 2.5134478320745903e-07,
-        "area_as_read": 9.152261722287563e-05
-      },
-      "note": "OCCT's cut keeps a sliver behind the tool's end cap that is outside operand A (`ray_parity.tcl` at the lens face of area 5.56e-4 mm2); the kernel's result has no such face."
+        "differs": "area; cylinder area; plane area",
+        "operands": [
+          {"solids": 1, "volume": 3.2377671935059564e-09, "area": null, "area_by_type": null, "faces_by_type": {"plane": 17, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 1.369929964036369e-09, "area": 8.561989919522867e-06, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 21, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 3.2377671935059556e-09, "area": 1.4342350915278619e-05, "area_by_type": {"plane": 7.942377111240773e-06, "cylinder": 6.399973804037846e-06, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 17, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 15, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 1.369929964036029e-09, "area": 8.561989919522867e-06, "area_by_type": {"plane": 5.680429699349432e-06, "cylinder": 2.8815602201734353e-06, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 2, "volume": 2.3376326530035e-09, "area": 1.6688434786116053e-05, "area_by_type": {"plane": 9.554017388295024e-06, "cylinder": 7.134417397821024e-06, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 21, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 15, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 2.337632065451728e-09, "area": 1.6689962295146656e-05, "area_by_type": {"plane": 9.554573226884842e-06, "cylinder": 7.135389068261813e-06, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 22, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 15, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00044",
-      "step": 3,
-      "verdict": "OCCT_INVALID_RESULT",
+      "case": "X00000006-00044", "step": 3, "verdict": "OCCT_INVALID_RESULT",
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-8.",
       "measured": {
         "verdict": "OCCT_FAILED",
         "differs": "OCCT's own checker rejects OCCT's result",
-        "volume": 6.135456735006952e-11,
-        "area": null,
-        "volume_as_read": 1.6062687439834812e-09,
-        "area_as_read": 1.0661986715962321e-09
-      },
-      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-8."
+        "operands": [
+          {"solids": 1, "volume": 435579803.52233946, "area": null, "area_by_type": null, "faces_by_type": {"plane": 310, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 2917398738.6519704, "area": 12250349.641122477, "area_by_type": null, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 295962876.51259476, "area": null, "area_by_type": null, "faces_by_type": {"plane": 21, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 435579803.55059355, "area": 4035315.8024612204, "area_by_type": {"plane": 1756525.9846980013, "cylinder": 2278789.8177632187, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 310, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 299, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 2917398738.651971, "area": 12250349.641122477, "area_by_type": {"plane": 12250349.641122475, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 6, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 295962876.01904017, "area": 2799550.671414007, "area_by_type": {"plane": 1534841.5587199335, "cylinder": 1264709.112694073, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 21, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 20, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 295962876.4944361, "area": 2799550.674398884, "area_by_type": {"plane": 1534841.5587199335, "cylinder": 1264709.1156789511, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 21, "cylinder": 3, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 20, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": false}
+      }
     },
     {
-      "case": "X00000006-00094",
-      "step": 1,
-      "verdict": "COMPARISON",
+      "case": "X00000006-00094", "step": 1, "verdict": "COMPARISON",
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": 3.913210273123399e-07,
-        "area": null,
-        "volume_as_read": 3.7774219257469005e-07,
-        "area_as_read": 2.3449474130496815e-07
-      },
-      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "cylinder area",
+        "operands": [
+          {"solids": 1, "volume": 1.2560427375311078e-11, "area": null, "area_by_type": null, "faces_by_type": {"plane": 10, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 5.7553079784750226e-12, "area": 1.8704694742468563e-07, "area_by_type": null, "faces_by_type": {"plane": 9, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 1.829284815001803e-11, "area": null, "area_by_type": null, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 1.256042760142499e-11, "area": 4.494454125548321e-07, "area_by_type": {"plane": 3.7620283877119535e-07, "cylinder": 7.32425737836368e-08, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 10, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 5.755307978475024e-12, "area": 1.8704694742468568e-07, "area_by_type": {"plane": 1.8704694742468566e-07, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 9, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 1.829284839841369e-11, "area": 6.302182605864402e-07, "area_by_type": {"plane": 5.585663226775732e-07, "cylinder": 7.165193790886688e-08, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 1.8292855308396962e-11, "area": 6.302181128035722e-07, "area_by_type": {"plane": 5.585663226777512e-07, "cylinder": 7.165179012582095e-08, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 18, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00120",
-      "step": 1,
-      "verdict": "OCCT_INVALID_RESULT",
+      "case": "X00000006-00120", "step": 1, "verdict": "OCCT_INVALID_RESULT",
+      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-10.",
       "measured": {
         "verdict": "OCCT_FAILED",
         "differs": "OCCT's own checker rejects OCCT's result",
-        "volume": 8.1677844616022e-13,
-        "area": null,
-        "volume_as_read": 8.112882084145767e-13,
-        "area_as_read": 3.3927142920549675e-11
-      },
-      "note": "OCCT's checker rejects OCCT's result (UnorientableShape, InvalidCurveOnSurface, InvalidSameParameterFlag); its volume and area agree with the kernel's to 1e-10."
+        "operands": [
+          {"solids": 1, "volume": 189154556.11638373, "area": null, "area_by_type": null, "faces_by_type": {"plane": 12, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 2145792122.2651632, "area": 9582538.036724243, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": 2258147404.1099844, "area": null, "area_by_type": null, "faces_by_type": {"plane": 19, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 189154556.10452026, "area": 2334533.06110443, "area_by_type": {"plane": 1642395.0933136807, "cylinder": 692137.967790749, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 12, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 12, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 2145792122.2651632, "area": 9582538.036724243, "area_by_type": {"plane": 9582538.036724241, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 2258147404.109972, "area": 10358013.65731725, "area_by_type": {"plane": 10008950.14847816, "cylinder": 349063.50883909035, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 19, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 19, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 2258147404.10814, "area": 10358013.656965831, "area_by_type": {"plane": 10008950.148478162, "cylinder": 349063.50848767033, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 19, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 19, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": false}
+      }
     },
     {
-      "case": "X00000006-00121",
-      "step": 1,
-      "verdict": "COMPARISON",
+      "case": "X00000006-00121", "step": 1, "verdict": "COMPARISON",
+      "note": "On the refined files; OCCT states its result to 0.144 mm. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 2.7030853295549235e-07,
-        "area_as_read": 5.156100290255248e-07
-      },
-      "note": "On the refined files; OCCT states its result to 0.144 mm. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "cone area",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 33.03892957845282, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 3, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 11, "cylinder": 5, "cone": 14, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 89.47791977012679, "area": 129.1811545195275, "area_by_type": {"plane": 61.12898150570888, "cylinder": 68.05217301381859, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 33.038929578453235, "area": 217.97435865304718, "area_by_type": {"plane": 5.810445152042165, "cylinder": 0.0, "cone": 212.16391350100503, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 86.10604973637936, "area": 141.42232841440827, "area_by_type": {"plane": 54.64734246204566, "cylinder": 66.19650207675103, "cone": 20.578483875611578, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 11, "cylinder": 5, "cone": 14, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 3, "volume": 86.10607301158564, "area": 141.42240133321673, "area_by_type": {"plane": 54.64734246204562, "cylinder": 66.19651033048657, "cone": 20.578548540684558, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 11, "cylinder": 5, "cone": 14, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 2, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00121",
-      "step": 9,
-      "verdict": "KERNEL_WRONG",
-      "measured": {
-        "verdict": "DISAGREE",
-        "differs": "export of kernel result; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 6.572269039863924e-06,
-        "area_as_read": 2.047534265542886e-16
-      },
-      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
-    },
-    {
-      "case": "X00000006-00121",
-      "step": 10,
-      "verdict": "KERNEL_WRONG",
+      "case": "X00000006-00121", "step": 9, "verdict": "KERNEL_WRONG",
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`.",
       "measured": {
         "verdict": "DISAGREE",
         "differs": "export of kernel result; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 6.550657678237555e-06,
-        "area_as_read": 2.0252097573557812e-16
-      },
-      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 20, "cylinder": 6, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 0.1597158519974023, "area": 2.2355655634494167, "area_by_type": {"plane": 0.35540608789820094, "cylinder": 0.7087561874226791, "cone": 1.1714032881285361, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 143.0626161220759, "area": 275.3833237386862, "area_by_type": {"plane": 175.11489390919516, "cylinder": 83.3424653756514, "cone": 16.925964453839644, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 20, "cylinder": 6, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 143.2232732777088, "area": 277.61888930213564, "area_by_type": {"plane": 175.47029999709332, "cylinder": 84.05122156307408, "cone": 18.09736774196818, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 143.22233197582406, "area": 277.6188893021357, "area_by_type": {"plane": 175.47029999709335, "cylinder": 84.05122156307408, "cone": 18.09736774196818, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00121",
-      "step": 15,
-      "verdict": "KERNEL_WRONG",
+      "case": "X00000006-00121", "step": 10, "verdict": "KERNEL_WRONG",
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`.",
       "measured": {
         "verdict": "DISAGREE",
         "differs": "export of kernel result; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 5.061070615015493e-06,
-        "area_as_read": 1.7945696645646998e-16
-      },
-      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 20, "cylinder": 6, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 0.6322256729726567, "area": 5.2958437122238164, "area_by_type": {"plane": 1.352865247313614, "cylinder": 1.6298506778593456, "cone": 2.313127787050857, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 143.0626161220759, "area": 275.3833237386862, "area_by_type": {"plane": 175.11489390919516, "cylinder": 83.3424653756514, "cone": 16.925964453839644, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 20, "cylinder": 6, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 143.69578309981543, "area": 280.67916745091, "area_by_type": {"plane": 176.46775915650875, "cylinder": 84.97231605351075, "cone": 19.239092240890503, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 143.69484179793054, "area": 280.67916745091003, "area_by_type": {"plane": 176.46775915650878, "cylinder": 84.97231605351075, "cone": 19.239092240890503, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 22, "cylinder": 7, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 11, "cylinder": 3, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00121",
-      "step": 16,
-      "verdict": "KERNEL_WRONG",
+      "case": "X00000006-00121", "step": 15, "verdict": "KERNEL_WRONG",
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`.",
       "measured": {
         "verdict": "DISAGREE",
         "differs": "export of kernel result; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 5.048245396827826e-06,
-        "area_as_read": 1.7773974782301345e-16
-      },
-      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`."
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 23, "cylinder": 8, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 0.1597158519974023, "area": 2.2355655634494167, "area_by_type": {"plane": 0.35540608789820094, "cylinder": 0.7087561874226791, "cone": 1.1714032881285361, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 185.82803109588465, "area": 314.5168012196827, "area_by_type": {"plane": 170.6201914880047, "cylinder": 126.97064527783826, "cone": 16.92596445383964, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 23, "cylinder": 8, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 185.9886882517721, "area": 316.75236678313206, "area_by_type": {"plane": 170.97559757590292, "cylinder": 127.67940146526094, "cone": 18.097367741968178, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 185.98774694988725, "area": 316.7523667831321, "area_by_type": {"plane": 170.97559757590292, "cylinder": 127.67940146526094, "cone": 18.097367741968178, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00127",
-      "step": 2,
-      "verdict": "OCCT_WRONG",
+      "case": "X00000006-00121", "step": 16, "verdict": "KERNEL_WRONG",
+      "note": "A void shell is filed under a body that does not contain it (`shell_body_clusters`): the total volume is right, the per-body membership is not, and the export states it faithfully as a BREP_WITH_VOIDS whose void lies outside its outer shell. Fixed in the commit that reads containment in `shell_body_clusters`.",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area; area per surface type; bodies; distinct surfaces per type; volume",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 0.02082823729923497,
-        "area_as_read": 0.06865741950926572
-      },
-      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`)."
+        "differs": "export of kernel result; volume",
+        "operands": [
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 23, "cylinder": 8, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 2, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 0.6322256729726567, "area": 5.2958437122238164, "area_by_type": {"plane": 1.352865247313614, "cylinder": 1.6298506778593456, "cone": 2.313127787050857, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 185.82803109588465, "area": 314.5168012196827, "area_by_type": {"plane": 170.6201914880047, "cylinder": 126.97064527783826, "cone": 16.92596445383964, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 23, "cylinder": 8, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 8, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 3, "volume": 186.46119807413282, "area": 319.8126449319065, "area_by_type": {"plane": 171.97305673531832, "cylinder": 128.6004959556976, "cone": 19.2390922408905, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 186.46025677224796, "area": 319.81264493190656, "area_by_type": {"plane": 171.97305673531832, "cylinder": 128.6004959556976, "cone": 19.2390922408905, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 25, "cylinder": 9, "cone": 12, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 13, "cylinder": 4, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     },
     {
-      "case": "X00000006-00165",
-      "step": 0,
-      "verdict": "COMPARISON",
+      "case": "X00000006-00127", "step": 2, "verdict": "OCCT_WRONG",
+      "note": "OCCT returns the union as two interpenetrating solids (volume V(A) + V(B)); points inside both operands are inside both of its solids. The kernel's one body is the union. The operands overlap by arithmetic on the operands alone (`revolve_cylinder_overlap.py`).",
       "measured": {
         "verdict": "DISAGREE",
-        "differs": "area per surface type",
-        "volume": null,
-        "area": null,
-        "volume_as_read": 5.808791357011893e-08,
-        "area_as_read": 7.380145757748432e-08
-      },
-      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be."
+        "differs": "area; bodies; cone area; cylinder area; distinct surfaces per type; plane area; volume",
+        "operands": [
+          {"solids": 1, "volume": 4715000.031426901, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 84876928.04965772, "area": 1082410.8820657027, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 3, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 4715000.031426604, "area": 190007.31067571134, "area_by_type": {"plane": 20986.155425563622, "cylinder": 0.0, "cone": 169021.15525014768, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 84876928.04963861, "area": 1082410.8820657027, "area_by_type": {"plane": 284108.6989665575, "cylinder": 798302.1830991452, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 1, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 87725886.14293332, "area": 1185057.243091145, "area_by_type": {"plane": 294601.7766793393, "cylinder": 787555.6656702502, "cone": 102899.8007415555, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 3, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 3, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 2, "volume": 89591928.08110252, "area": 1272418.192741414, "area_by_type": {"plane": 305094.8543921211, "cylinder": 798302.1830991452, "cone": 169021.15525014774, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 4, "cylinder": 1, "cone": 10, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 4, "cylinder": 1, "cone": 7, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
+    },
+    {
+      "case": "X00000006-00165", "step": 0, "verdict": "COMPARISON",
+      "note": "The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
+      "measured": {
+        "verdict": "DISAGREE",
+        "differs": "cone area",
+        "operands": [
+          {"solids": 1, "volume": 3.0870503799409094e-12, "area": 1.2644804639141501e-07, "area_by_type": null, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+          {"solids": 1, "volume": 4.106356170195252e-12, "area": null, "area_by_type": null, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 3, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null}
+        ],
+        "kernel_result": {"solids": 1, "volume": null, "area": null, "area_by_type": null, "faces_by_type": {"plane": 9, "cylinder": 0, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": null, "valid": null},
+        "operands_as_read": [
+          {"solids": 1, "volume": 3.08705037994091e-12, "area": 1.2644804639141501e-07, "area_by_type": {"plane": 1.2644804639141501e-07, "cylinder": 0.0, "cone": 0.0, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 8, "cylinder": 0, "cone": 0, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+          {"solids": 1, "volume": 4.106356170195254e-12, "area": 1.781938288728194e-07, "area_by_type": {"plane": 3.3462731770007216e-08, "cylinder": 0.0, "cone": 1.447310971028122e-07, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 2, "cylinder": 0, "cone": 3, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 2, "cylinder": 0, "cone": 3, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+        ],
+        "kernel_result_as_read": {"solids": 1, "volume": 2.9527756729034087e-12, "area": 1.2559907944460498e-07, "area_by_type": {"plane": 1.2040460703912488e-07, "cylinder": 0.0, "cone": 5.194472405480064e-09, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 9, "cylinder": 0, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 0, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true},
+        "occt_result": {"solids": 1, "volume": 2.9527758444239968e-12, "area": 1.255990887140008e-07, "area_by_type": {"plane": 1.204046070391353e-07, "cylinder": 0.0, "cone": 5.194481674865519e-09, "sphere": 0.0, "torus": 0.0, "other": 0.0}, "faces_by_type": {"plane": 9, "cylinder": 0, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "surfaces_by_type": {"plane": 9, "cylinder": 0, "cone": 2, "sphere": 0, "torus": 0, "other": 0}, "valid": true}
+      }
     }
   ]
 }

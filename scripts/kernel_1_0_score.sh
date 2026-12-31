@@ -145,7 +145,12 @@ echo "Gate 1.4 — independent kernel (OCCT)"
 # refined (AGREE_REFINED) is owed a written adjudication (docs/kernel_1_0.md
 # §1 gate 1.4). The report holds each against the checked-in table
 # (crates/test-harness/corpora/occt_parity_adjudications.json): an entry
-# counts only while its row still measures what the entry recorded.
+# counts only while both results of its row are still the shapes it
+# recorded. The figure held against the target is the report's
+# `adjudication.outstanding`: the rows not adjudicated PLUS the rows
+# adjudicated as the kernel's own (KERNEL_WRONG, EXPORT) — a written verdict
+# that the kernel is wrong is a known defect, not a pass. Everything printed
+# here is the report's own block (`rejudge` or `summary` rewrites it).
 if [ -f target/occt-parity/report.json ]; then
   python3 - target/occt-parity/report.json <<'PY'
 import json, sys
@@ -160,33 +165,24 @@ print(f"   OCCT parity (assay_occt_parity, commit {r['commit']}, OCCT {r['occt_v
 print(f"   not agreeing, each owed a written verdict: {t['disagree']} DISAGREE / {t['occt_failed']} OCCT_FAILED / "
       f"{t['export_mismatch']} EXPORT_MISMATCH / {t['kernel_error']} KERNEL_ERROR")
 a = r.get("adjudication")
-if a is None:
-    # A report written before the table existed: nothing is adjudicated.
-    print(f"   independent-kernel (OCCT) disagreements not adjudicated: {steps - t['agree'] - refined} "
-          f"(report predates the adjudication table; rerun `rejudge`) "
+if a is None or "outstanding" not in a:
+    # A report written before the table, or before the figure, existed.
+    print(f"   independent-kernel (OCCT) disagreements outstanding: {steps - t['agree'] - refined} "
+          f"(the report carries no adjudication figure; run `summary` or `rejudge`) "
           f"(target: 0, over the corpus and two seeds)")
 else:
     by = ", ".join(f"{n} {k}" for k, n in sorted(a["adjudicated"].items())) or "none"
-    print(f"   independent-kernel (OCCT) disagreements not adjudicated: {a['not_adjudicated']} of {a['rows']} "
-          f"({len(a['unlisted'])} with no entry, {len(a['open'])} OPEN, {len(a['stale'])} stale) "
-          f"(target: 0, over the corpus and two seeds)")
+    print(f"   independent-kernel (OCCT) disagreements outstanding: {a['outstanding']} of {a['rows']} "
+          f"= {a['not_adjudicated']} not adjudicated ({len(a['unlisted'])} with no entry, "
+          f"{len(a['open'])} OPEN, {len(a['stale'])} stale) + {len(a['kernel_wrong'])} KERNEL_WRONG "
+          f"+ {len(a['export'])} EXPORT (target: 0, over the corpus and two seeds)")
     print(f"   adjudicated in writing (docs/occt_parity_adjudication.md): {by}")
-    # Adjudicated is not fixed: a KERNEL_WRONG row is a kernel defect until
-    # its row agrees and its entry is deleted.
-    try:
-        table = json.load(open("crates/test-harness/corpora/occt_parity_adjudications.json"))["rows"]
-    except (OSError, ValueError, KeyError):
-        table = []
-    disagreeing = {f"{row['case_id']}#{row['recorded']['step']}" for row in r["rows"]
-                   if row["verdict"] not in ("AGREE", "AGREE_REFINED")}
-    wrong = [k for k in (f"{e['case']}#{e['step']}" for e in table if e["verdict"] == "KERNEL_WRONG")
-             if k in disagreeing]
-    if wrong:
-        print(f"   of those, rows where the KERNEL is wrong ({len(wrong)}): {', '.join(wrong)}")
-    for name, what in (("stale", "stale entry"), ("open", "OPEN"), ("unlisted", "no entry")):
+    for name, what in (("kernel_wrong", "the kernel is wrong, to fix"),
+                       ("export", "the kernel's STEP export is wrong, to fix"),
+                       ("stale", "stale entry"), ("open", "OPEN"), ("unlisted", "no entry")):
         if a[name]:
             shown = ", ".join(a[name][:12]) + (" …" if len(a[name]) > 12 else "")
-            print(f"   {what}: {shown}")
+            print(f"   {what} ({len(a[name])}): {shown}")
     if a["obsolete"]:
         print(f"   table entries whose row now agrees (delete them): {', '.join(a['obsolete'])}")
 c = r["coverage"]
@@ -195,7 +191,8 @@ print(f"   {c['disagree_rows_with_sampled_curves']} of the DISAGREE rows carry a
       f"{c['rows_without_kernel_result_volume']} results, no exact area for {c['rows_without_kernel_result_area']}")
 # A difference in what the result IS, not in how much of it there is.
 shape = ("bodies", "distinct surfaces per type", "the kernel's result is empty", "OCCT's result is empty")
-deciding = lambda row: (row.get("refined") or row)["findings"]
+deciding = lambda row: ((row["refined"]["findings"] + row["refined"].get("withheld", []))
+                        if row.get("refined") else row["findings"])
 shape_rows = [row["case_id"] for row in r["rows"] if row["verdict"] == "DISAGREE"
               and any(f["kind"] == "disagreement" and f["text"].startswith(shape) for f in deciding(row))]
 shape_cases = sorted(set(shape_rows))

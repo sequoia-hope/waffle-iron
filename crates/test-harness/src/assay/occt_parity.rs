@@ -105,21 +105,42 @@
 //! of its three files rewritten as a cubic that follows the curve
 //! ([`crate::assay::step_refine`] — from the file's own points and its own
 //! two surfaces, nothing asked of the kernel), and judged again by the same
-//! [`judge`] at the same band ([`RefinedReading`]). The row's verdict is
-//! that second judgement's, `AGREE_REFINED` when it finds nothing. What each
-//! reading moved by between the two — the row's measured sampling error —
-//! is on the row ([`SamplingError`]): the as-exported difference of an
-//! `AGREE_REFINED` row lies within it plus the band.
+//! [`judge`] at the same band ([`RefinedReading`]). What each reading moved
+//! by between the two — the row's measured sampling error — is on the row
+//! ([`SamplingError`]): the as-exported difference of an `AGREE_REFINED`
+//! row lies within it plus the band.
+//!
+//! The second judgement decides the row, with two things it cannot
+//! override ([`RefinedReading::withheld`]). A row is `AGREE_REFINED` only
+//! when the refined reading finds nothing AND
+//!
+//! - every finding of the as-exported reading was of a kind chords can
+//!   cause ([`sampling_can_cause`]: a volume, an area, an area per surface
+//!   type, OCCT's checker on a result OCCT built from chord-trimmed
+//!   operands). A body count, a census of distinct surfaces, an operand
+//!   OCCT read differently: those are differences of shape, and one that
+//!   is gone on the refined files is a thing to look at, not to pass;
+//! - every sampled curve of its files lies in the regime the refinement
+//!   was measured in: no chord with a sagitta beyond
+//!   [`MAX_SAGITTA_OVER_CHORD`] of its length, no polyline that turns back
+//!   on itself.
+//!
+//! Otherwise the row keeps its as-exported verdict and those findings.
 //!
 //! ## Adjudication
 //!
 //! A row that is neither `AGREE` nor `AGREE_REFINED` is owed a written
 //! verdict. Those are a checked-in table ([`AdjudicationTable`],
 //! `crates/test-harness/corpora/occt_parity_adjudications.json`; the
-//! evidence is `docs/occt_parity_adjudication.md`), each entry carrying the
-//! measured values it was written against ([`Fingerprint`]). [`adjudicate`]
-//! holds a report against the table: an entry counts only while its row
-//! still measures what the entry recorded.
+//! evidence is `docs/occt_parity_adjudication.md`), each entry carrying
+//! what its row measured when it was written ([`Fingerprint`]): both
+//! results and both operands, each side in absolute terms. [`adjudicate`]
+//! holds a report against the table: an entry counts only while each of
+//! those is still the shape that was adjudicated, to the band.
+//!
+//! Adjudicated is not passed. The figure the gate holds against its target
+//! is [`AdjudicationSummary::outstanding`]: the rows not adjudicated plus
+//! the rows adjudicated as the kernel's own (`KERNEL_WRONG`, `EXPORT`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -127,9 +148,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::assay::step_refine::RefineStats;
+use crate::assay::step_refine::{
+    file_census, refine_sampled_curves, FileCensus, RefineStats, MAX_SAGITTA_OVER_CHORD,
+};
 use crate::occt_sidecar::{
-    FaceCensus, OcctBooleanReport, OcctMeasures, OcctOp, OcctShape, OverlapLattice, VertexDistances,
+    AreaCensus, FaceCensus, OcctBooleanReport, OcctMeasures, OcctOp, OcctShape, OverlapLattice,
+    VertexDistances,
 };
 use crate::recording_kernel::{BooleanCall, KernelMeasures, ResultCapture};
 
@@ -188,6 +212,12 @@ pub struct RecordedStep {
     /// `kernel_v2::step_export`), `[a, b, result]`. A shape with any is not
     /// held analytically by OCCT.
     pub sampled_curves: [usize; 3],
+    /// What each STEP file holds, counted from the file itself
+    /// ([`file_census`]), `[a, b, result]`; `None` where there is no file
+    /// or it could not be counted. It is what tells a face the reader cut
+    /// at a seam from another census difference ([`reader_split_only`]).
+    #[serde(default)]
+    pub file_census: [Option<FileCensus>; 3],
     /// Wall time the recording took (exports and the kernel's measures).
     pub capture_secs: f64,
 }
@@ -196,6 +226,20 @@ impl RecordedStep {
     /// No shape of this step carries a sampled curve.
     pub fn is_analytic(&self) -> bool {
         self.sampled_curves == [0, 0, 0]
+    }
+
+    /// Count the files that are still on disk and have no census yet (a
+    /// report written before the census was recorded).
+    pub fn fill_file_census(&mut self) {
+        let paths = [&self.a_step, &self.b_step, &self.result_step];
+        for (slot, path) in self.file_census.iter_mut().zip(paths) {
+            if slot.is_none() {
+                *slot = path
+                    .as_ref()
+                    .and_then(|p| std::fs::read_to_string(p).ok())
+                    .and_then(|text| file_census(&text).ok());
+            }
+        }
     }
 }
 
@@ -223,6 +267,7 @@ pub fn write_steps(
     for call in calls {
         let mut export_errors = Vec::new();
         let mut sampled_curves = [0usize; 3];
+        let mut census: [Option<FileCensus>; 3] = [None; 3];
         let mut put = |slot: usize,
                        name: &str,
                        step: &Result<String, String>|
@@ -233,6 +278,7 @@ pub fn write_steps(
                     let path = dir.join(format!("step{:03}_{name}.step", call.index));
                     std::fs::write(&path, text)?;
                     sampled_curves[slot] = count_sampled_curves(text);
+                    census[slot] = file_census(text).ok();
                     Ok(Some(path))
                 }
                 Err(e) => {
@@ -276,6 +322,7 @@ pub fn write_steps(
             result_step,
             export_errors,
             sampled_curves,
+            file_census: census,
             capture_secs: call.capture_secs,
         });
     }
@@ -347,6 +394,10 @@ pub enum FindingKind {
     CensusUnavailable,
     /// The kernel's boolean errored.
     KernelError,
+    /// A file of the refined reading lies outside what the refinement was
+    /// measured on ([`RefinedReading::withheld`]). [`judge`] never makes
+    /// one.
+    Refinement,
     /// Recorded, not judged (an OCCT warning, differing raw face counts).
     Note,
 }
@@ -424,6 +475,7 @@ impl Judge {
         kind: FindingKind,
         name: &str,
         kernel: &KernelMeasures,
+        file: Option<&FileCensus>,
         export_error: Option<&String>,
         read: Option<&'a OcctShape>,
     ) -> (Option<&'a OcctMeasures>, Option<f64>, Option<f64>) {
@@ -468,11 +520,15 @@ impl Judge {
         }
         if m.faces_by_type != kernel.faces_by_type {
             // A face the reader cut at its surface's seam is the same face.
-            let (kind, what) = if reader_split_only(
-                &kernel.faces_by_type,
-                &m.faces_by_type,
-                &m.surfaces_by_type,
-            ) {
+            let split = file.is_some_and(|file| {
+                reader_split_only(
+                    &kernel.faces_by_type,
+                    file,
+                    &m.faces_by_type,
+                    &m.surfaces_by_type,
+                )
+            });
+            let (kind, what) = if split {
                 (
                     FindingKind::Note,
                     "the reader split a periodic face at its surface's seam (not judged): faces",
@@ -531,26 +587,46 @@ impl Judge {
 /// cylinder between two circles, say — as one `ADVANCED_FACE` with two
 /// bounds and no seam edge, which is legal STEP. OCCT's reader gives every
 /// face of a periodic surface a seam and, where the face has none, cuts it
-/// in two along one. The shape is the same; its raw face count is not. So
-/// a difference is the reader's when no plane is involved, no surface type
-/// lost a face, none gained more than a cut along each of its seams can
-/// make (two faces from one; four on a torus, which has two seams), and the
-/// faces as read lie on no more distinct surfaces than the kernel has
-/// faces. Volume and area are held to the band either way.
+/// in two along one. The shape is the same; its raw face count is not.
+///
+/// A difference is the reader's when, with `file` the census of the file
+/// the kernel wrote ([`file_census`]):
+///
+/// - the file holds the faces the kernel counted, and no plane or `other`
+///   face was gained or lost;
+/// - the shape as read lies on exactly the distinct surfaces of the file,
+///   type by type — distinct surfaces against distinct surfaces, one rule
+///   on both sides. A cut makes no surface;
+/// - no curved type lost a face, and none gained more than a cut along
+///   each seam of each of the FILE's seamless faces of that type can make:
+///   one more face per seamless face, three more on a torus (two seams). A
+///   type with no seamless face in the file may gain none.
+///
+/// This forgives a face count and nothing else. Where the kernel has an
+/// exact volume or area of the shape, the reading is still held to it by
+/// the band. Where it has none the export check holds the shape as read to
+/// nothing further, and the comparison of the two results is what is left:
+/// of the 46 shapes the rule forgives on the run of 2026-12-30, none has
+/// an exact kernel area and 23 have no exact volume either.
 pub fn reader_split_only(
     exported: &FaceCensus,
+    file: &FileCensus,
     read: &FaceCensus,
     read_surfaces: &FaceCensus,
 ) -> bool {
-    if exported.plane != read.plane || exported.other != read.other {
+    if file.faces_by_type != *exported
+        || file.surfaces_by_type != *read_surfaces
+        || exported.plane != read.plane
+        || exported.other != read.other
+    {
         return false;
     }
-    let curved = |c: &FaceCensus| [(c.cylinder, 2), (c.cone, 2), (c.sphere, 2), (c.torus, 4)];
-    curved(exported)
-        .iter()
-        .zip(curved(read))
-        .zip(curved(read_surfaces))
-        .all(|((&(k, pieces), (r, _)), (s, _))| k <= r && r <= pieces * k && s <= k)
+    let curved = |c: &FaceCensus| [c.cylinder, c.cone, c.sphere, c.torus];
+    let more_per_face = [1, 1, 1, 3];
+    (0..4).all(|i| {
+        let (k, r) = (curved(exported)[i], curved(read)[i]);
+        k <= r && r <= k + more_per_face[i] * curved(&file.seamless_by_type)[i]
+    })
 }
 
 fn census_text(c: &FaceCensus) -> String {
@@ -609,6 +685,7 @@ pub fn judge(
                 FindingKind::OperandExport,
                 "operand A",
                 &step.a,
+                step.file_census[0].as_ref(),
                 export_error("a"),
                 Some(&r.a),
             );
@@ -617,6 +694,7 @@ pub fn judge(
                 FindingKind::OperandExport,
                 "operand B",
                 &step.b,
+                step.file_census[1].as_ref(),
                 export_error("b"),
                 Some(&r.b),
             );
@@ -656,7 +734,7 @@ pub fn judge(
                         j.add(
                             FindingKind::Disagreement,
                             format!(
-                                "the kernel's result is empty, OCCT's has {} solid(s), volume {:?} m³",
+                                "the kernel's result is empty: OCCT's has {} solid(s), volume {:?} m³",
                                 res.solids, res.volume
                             ),
                         );
@@ -667,7 +745,7 @@ pub fn judge(
                         j.add(
                             FindingKind::Disagreement,
                             format!(
-                                "OCCT's result is empty, the kernel's has {} solid(s), volume {:?} m³",
+                                "OCCT's result is empty: the kernel's has {} solid(s), volume {:?} m³",
                                 ours.solids, ours.volume
                             ),
                         );
@@ -716,6 +794,7 @@ pub fn judge(
                         FindingKind::ResultExport,
                         "kernel result",
                         ours,
+                        step.file_census[2].as_ref(),
                         export_error("ours"),
                         r.ours.as_ref(),
                     );
@@ -859,8 +938,9 @@ pub struct ParityRow {
     #[serde(default)]
     pub evidence_note: Option<String>,
     /// The second reading of a row that carries a sampled curve and did not
-    /// agree as exported. When present, `verdict` is this reading's and
-    /// `findings`, `diffs` and `occt` stay the as-exported reading's.
+    /// agree as exported. When present, `verdict` is the one this reading
+    /// gives the row ([`RefinedReading::row_verdict`]) and `findings`,
+    /// `diffs` and `occt` stay the as-exported reading's.
     #[serde(default)]
     pub refined: Option<RefinedReading>,
     /// Why a row that should carry one does not (its verdict is then the
@@ -875,23 +955,32 @@ impl ParityRow {
         format!("{}#{}", self.case_id, self.recorded.step)
     }
 
-    /// The findings and differences of the reading that decided the
-    /// verdict: the refined one where there is one.
-    pub fn deciding(&self) -> (&[Finding], &Diffs) {
+    /// The findings and differences that decided the verdict: where there
+    /// is a refined reading, its own findings and what it withholds an
+    /// agreement for ([`RefinedReading::withheld`]).
+    pub fn deciding(&self) -> (Vec<&Finding>, &Diffs) {
         match &self.refined {
-            Some(r) => (&r.findings, &r.diffs),
-            None => (&self.findings, &self.diffs),
+            Some(r) => (r.findings.iter().chain(&r.withheld).collect(), &r.diffs),
+            None => (self.findings.iter().collect(), &self.diffs),
+        }
+    }
+
+    /// OCCT's report of the reading that decided the verdict.
+    pub fn deciding_occt(&self) -> Option<&OcctBooleanReport> {
+        match &self.refined {
+            Some(r) => r.occt.as_ref(),
+            None => self.occt.as_ref(),
         }
     }
 
     /// What differs on the row, in a few words: its deciding findings
-    /// reduced to what they compare (the per-type area findings fold into
-    /// one, an export finding names its shape), sorted.
+    /// reduced to what they compare (an area finding names its surface
+    /// type, an export finding its shape), sorted.
     pub fn differs(&self) -> String {
         let mut what: Vec<String> = self
             .deciding()
             .0
-            .iter()
+            .into_iter()
             .filter(|f| f.kind != FindingKind::Note)
             .map(finding_subject)
             .collect();
@@ -900,8 +989,15 @@ impl ParityRow {
         what.join("; ")
     }
 
+    /// The row is owed a refined reading: it did not agree as exported and
+    /// one of its files carries a sampled curve. `verdict` must be the
+    /// as-exported one.
+    pub fn wants_refined(&self) -> bool {
+        self.verdict != Verdict::Agree && !self.recorded.is_analytic()
+    }
+
     /// Judge the row a second time from a run on its refined files, and
-    /// take that judgement's verdict.
+    /// take the verdict that reading gives it.
     pub fn set_refined(
         &mut self,
         density: usize,
@@ -914,6 +1010,58 @@ impl ParityRow {
         self.refined = Some(reading);
         self.refined_note = None;
     }
+}
+
+/// Where the refined copy of a STEP file goes: beside it.
+pub fn refined_path(step: &Path) -> PathBuf {
+    step.with_extension("refined.step")
+}
+
+/// The files of one step with their sampled curves refined.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RefinedFiles {
+    /// The file to hand OCCT for each shape: the refined copy, or the file
+    /// as exported where it has no sampled curve to refine.
+    pub a: PathBuf,
+    pub b: PathBuf,
+    pub ours: Option<PathBuf>,
+    /// What the refinement did to each, `[a, b, result]`.
+    pub stats: [Option<RefineStats>; 3],
+}
+
+/// Refine the sampled curves of a step's STEP files
+/// ([`crate::assay::step_refine`], `density` cubic pieces per chord), each
+/// copy written beside its file ([`refined_path`]). `Err` when an operand
+/// has no file, or a file cannot be read, refined or written.
+pub fn refine_step_files(step: &RecordedStep, density: usize) -> Result<RefinedFiles, String> {
+    let mut stats: [Option<RefineStats>; 3] = [None; 3];
+    let mut refine = |slot: usize, path: &Path| -> Result<PathBuf, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let refined = refine_sampled_curves(&text, density)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        stats[slot] = Some(refined.stats);
+        if refined.stats.refined == 0 {
+            return Ok(path.to_path_buf());
+        }
+        let out = refined_path(path);
+        std::fs::write(&out, refined.text)
+            .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
+        Ok(out)
+    };
+    let a = refine(
+        0,
+        step.a_step.as_deref().ok_or("operand A has no STEP file")?,
+    )?;
+    let b = refine(
+        1,
+        step.b_step.as_deref().ok_or("operand B has no STEP file")?,
+    )?;
+    let ours = match &step.result_step {
+        Some(p) => Some(refine(2, p)?),
+        None => None,
+    };
+    Ok(RefinedFiles { a, b, ours, stats })
 }
 
 /// The measured sampling error of a row: how far OCCT's two measures of the
@@ -948,6 +1096,53 @@ pub struct RefinedReading {
     pub occt_error: Option<String>,
     pub occt_secs: f64,
     pub sampling: SamplingError,
+    /// Why this reading, though it may find nothing, does not make the row
+    /// `AGREE_REFINED`:
+    ///
+    /// - every finding of the as-exported reading that sampling cannot
+    ///   cause ([`sampling_can_cause`]), as it stood there; and
+    /// - a file with a sampled curve outside what the refinement was
+    ///   measured on — a chord beyond
+    ///   [`MAX_SAGITTA_OVER_CHORD`], or a polyline that turns back on
+    ///   itself (kind [`FindingKind::Refinement`]).
+    ///
+    /// They are part of what decides the row ([`ParityRow::deciding`]).
+    #[serde(default)]
+    pub withheld: Vec<Finding>,
+    /// The largest sagitta of a chord, as a fraction of the chord, over the
+    /// sampled curves of the row's files (`stats`); `None` when no file
+    /// was refined.
+    #[serde(default)]
+    pub max_sagitta_over_chord: Option<f64>,
+}
+
+/// A finding of the as-exported reading that the chords of a sampled curve
+/// can cause, so that a refined reading without it answers it:
+///
+/// - a result volume, area, or area per surface type outside the band — the
+///   slivers between each chord and its curve;
+/// - OCCT's checker rejecting OCCT's own result. OCCT computed that result
+///   from operands whose faces, as read, meet along chords that lie on
+///   neither face's surface between two samples; it carries the gap as edge
+///   tolerance (3e-5 to 0.33 mm on the run's rows of this kind) and its
+///   checker then rejects what the boolean built from them. The refined
+///   reading runs the same boolean and the same checker on operands
+///   without the gap, so the finding is tested again, not excused.
+///
+/// Everything else — a body count, a census of distinct surfaces, an empty
+/// result, an operand or a result that OCCT read differently from what the
+/// kernel wrote, a boolean OCCT could not run — is a difference of shape,
+/// which a chord does not make: it stays on the row whatever the refined
+/// reading finds.
+pub fn sampling_can_cause(f: &Finding) -> bool {
+    match f.kind {
+        FindingKind::Note => true,
+        FindingKind::Disagreement => f.text.starts_with("result "),
+        FindingKind::OcctFailure => f
+            .text
+            .starts_with("OCCT's own checker rejects OCCT's result"),
+        _ => false,
+    }
 }
 
 impl RefinedReading {
@@ -995,6 +1190,43 @@ impl RefinedReading {
         }
         j.findings.extend(extra);
 
+        let mut withheld: Vec<Finding> = row
+            .findings
+            .iter()
+            .filter(|f| !sampling_can_cause(f))
+            .cloned()
+            .collect();
+        for ((_, name), s) in slots.iter().zip(&stats) {
+            let Some(s) = s else { continue };
+            if s.coarse > 0 {
+                withheld.push(Finding {
+                    kind: FindingKind::Refinement,
+                    text: format!(
+                        "{name}: {} sampled curve(s) with a chord whose sagitta is up to {:.4} \
+                         of its length; the refinement was measured up to \
+                         {MAX_SAGITTA_OVER_CHORD}",
+                        s.coarse, s.max_sagitta_over_chord
+                    ),
+                });
+            }
+            if s.doubled_back > 0 {
+                withheld.push(Finding {
+                    kind: FindingKind::Refinement,
+                    text: format!(
+                        "{name}: {} sampled curve(s) whose polyline turns back on itself, \
+                         left as exported",
+                        s.doubled_back
+                    ),
+                });
+            }
+        }
+        let max_sagitta_over_chord = stats
+            .iter()
+            .flatten()
+            .filter(|s| s.curves > 0)
+            .map(|s| s.max_sagitta_over_chord)
+            .reduce(f64::max);
+
         let moved = |raw: Option<f64>, refined: Option<f64>| match (raw, refined) {
             (Some(x), Some(y)) => Some(rel_diff(x, y)),
             _ => None,
@@ -1039,13 +1271,18 @@ impl RefinedReading {
             occt_error,
             occt_secs,
             sampling,
+            withheld,
+            max_sagitta_over_chord,
         }
     }
 
-    /// The verdict of a row that carries this reading.
+    /// The verdict of a row that carries this reading: `AGREE_REFINED` when
+    /// it finds nothing and withholds nothing; the as-exported verdict when
+    /// it finds nothing and something is withheld; its own otherwise.
     pub fn row_verdict(&self) -> Verdict {
         match self.verdict {
-            Verdict::Agree => Verdict::AgreeRefined,
+            Verdict::Agree if self.withheld.is_empty() => Verdict::AgreeRefined,
+            Verdict::Agree => self.raw_verdict,
             other => other,
         }
     }
@@ -1314,8 +1551,10 @@ impl Coverage {
     }
 }
 
-/// What one deciding finding compares, in a few words: the per-type area
-/// findings fold into one, an export finding names its shape.
+/// What one deciding finding compares, in a few words and without its
+/// numbers: a result finding is its measure (`volume`, `area`, `cylinder
+/// area`), an export finding names its shape, a refinement finding its
+/// file.
 fn finding_subject(f: &Finding) -> String {
     let head = f.text.split(':').next().unwrap_or(&f.text).trim();
     match f.kind {
@@ -1323,15 +1562,13 @@ fn finding_subject(f: &Finding) -> String {
             let shape = head.trim_end_matches(" volume").trim_end_matches(" area");
             format!("export of {shape}")
         }
-        FindingKind::Disagreement if head.starts_with("result ") => {
-            if head.contains("volume") {
-                "volume".to_string()
-            } else if head.starts_with("result area") {
-                "area".to_string()
-            } else {
-                "area per surface type".to_string()
-            }
-        }
+        FindingKind::Refinement => format!("refinement of {head}"),
+        FindingKind::Disagreement if head.starts_with("result ") => head["result ".len()..]
+            .split(',')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
         _ => head.to_string(),
     }
 }
@@ -1425,40 +1662,161 @@ impl AdjudicatedAs {
     }
 }
 
+/// One shape as one party measured it, in absolute terms (metres).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShapePrint {
+    pub solids: usize,
+    pub volume: Option<f64>,
+    pub area: Option<f64>,
+    /// Area per surface type as OCCT integrates it; `None` for the kernel's
+    /// own measures. The kernel's per-type areas are its face signatures —
+    /// a curved face's is the area of its mesh — and a mesh is not the
+    /// shape: a change of tessellation would move one and no result.
+    pub area_by_type: Option<AreaCensus>,
+    pub faces_by_type: FaceCensus,
+    /// Distinct surfaces per type; `None` where the party does not count
+    /// them (the kernel's own measures).
+    pub surfaces_by_type: Option<FaceCensus>,
+    /// OCCT's checker on the shape; `None` for the kernel's own measures.
+    pub valid: Option<bool>,
+}
+
+impl ShapePrint {
+    pub fn of_kernel(m: &KernelMeasures) -> Self {
+        ShapePrint {
+            solids: m.solids,
+            volume: m.volume,
+            area: m.area,
+            area_by_type: None,
+            faces_by_type: m.faces_by_type,
+            surfaces_by_type: None,
+            valid: None,
+        }
+    }
+
+    pub fn of_occt(m: &OcctMeasures) -> Self {
+        ShapePrint {
+            solids: m.solids,
+            volume: m.volume,
+            area: m.area,
+            area_by_type: m.area_by_type,
+            faces_by_type: m.faces_by_type,
+            surfaces_by_type: Some(m.surfaces_by_type),
+            valid: Some(m.valid),
+        }
+    }
+
+    /// `Err(what changed)` when `now` is not this shape: a count that
+    /// differs, or a measure that moved by more than [`REL_BAND`].
+    pub fn matches(&self, now: &ShapePrint) -> Result<(), String> {
+        if self.solids != now.solids {
+            return Err(format!("solids were {}, are {}", self.solids, now.solids));
+        }
+        if self.faces_by_type != now.faces_by_type {
+            return Err(format!(
+                "faces per type were {}, are {}",
+                census_text(&self.faces_by_type),
+                census_text(&now.faces_by_type)
+            ));
+        }
+        if self.surfaces_by_type != now.surfaces_by_type {
+            let text =
+                |c: &Option<FaceCensus>| c.as_ref().map_or("not counted".to_string(), census_text);
+            return Err(format!(
+                "distinct surfaces per type were {}, are {}",
+                text(&self.surfaces_by_type),
+                text(&now.surfaces_by_type)
+            ));
+        }
+        if self.valid != now.valid {
+            return Err(format!(
+                "OCCT's checker said {:?}, says {:?}",
+                self.valid, now.valid
+            ));
+        }
+        let measure = |name: &str, was: Option<f64>, is: Option<f64>| match (was, is) {
+            (None, None) => Ok(()),
+            (Some(x), Some(y)) if rel_diff(x, y) <= REL_BAND => Ok(()),
+            (Some(x), Some(y)) => Err(format!(
+                "{name} was {x:.9e}, is {y:.9e} (moved by {:.3e}, held to {REL_BAND:.0e})",
+                rel_diff(x, y)
+            )),
+            (Some(x), None) => Err(format!("{name} was {x:.9e}, is not measured")),
+            (None, Some(y)) => Err(format!("{name} was not measured, is {y:.9e}")),
+        };
+        measure("volume", self.volume, now.volume)?;
+        measure("area", self.area, now.area)?;
+        match (&self.area_by_type, &now.area_by_type) {
+            (None, None) => Ok(()),
+            (Some(was), Some(is)) => {
+                was.entries()
+                    .iter()
+                    .zip(is.entries())
+                    .try_for_each(|((label, x), (_, y))| {
+                        measure(&format!("{label} area"), Some(*x), Some(y))
+                    })
+            }
+            (Some(_), None) => Err("area per type was measured, is not".to_string()),
+            (None, Some(_)) => Err("area per type was not measured, is".to_string()),
+        }
+    }
+}
+
 /// What a row measured when its verdict was written. An adjudication is of
-/// these values: when the row measures something else, it is of another row.
+/// these two results of these two operands: when either result is another
+/// shape, it is of another row.
+///
+/// Each side is recorded in absolute terms and held at [`REL_BAND`], the
+/// band the comparison itself uses — not the DIFFERENCE between the sides.
+/// A difference of 1e-3 held to a hundredth of itself lets either result
+/// move by 1e-5 of its volume unnoticed, and on a row adjudicated as OCCT's
+/// error OCCT is no oracle: the entry is the only thing holding the
+/// kernel's result. Both kernels are deterministic and the refinement
+/// writes the same bytes every time, so a repeated run reproduces each
+/// number far inside the band.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Fingerprint {
     pub verdict: Verdict,
     /// [`ParityRow::differs`].
     pub differs: String,
-    /// The deciding reading's relative differences (`Diffs::result_volume`,
-    /// `result_area`, `result_volume_as_read`, `result_area_as_read`).
-    pub volume: Option<f64>,
-    pub area: Option<f64>,
-    pub volume_as_read: Option<f64>,
-    pub area_as_read: Option<f64>,
+    /// The kernel's own measures of operand A and operand B: its counts,
+    /// and its exact volume and area where it has them.
+    pub operands: [ShapePrint; 2],
+    /// The kernel's own measures of its result; `None` when it returned no
+    /// body (an empty result or an error — `differs` says which).
+    pub kernel_result: Option<ShapePrint>,
+    /// The deciding reading (the refined one where there is one), each
+    /// `None` where OCCT gave no measures: the operands and the kernel's
+    /// result as OCCT read the kernel's files, and OCCT's own result.
+    pub operands_as_read: [Option<ShapePrint>; 2],
+    pub kernel_result_as_read: Option<ShapePrint>,
+    pub occt_result: Option<ShapePrint>,
 }
-
-/// How far a recorded difference may sit from the measured one and still
-/// be the same measurement: 1 % of it. Both kernels are deterministic, so
-/// a repeated run reproduces a difference to the digits OCCT's integrator
-/// reproduces. Two differences that are both inside [`REL_BAND`] are the
-/// same measurement whatever their digits: inside the band a difference is
-/// rounding (1e-16 on one run, nothing on the next), and what it says —
-/// that the comparison holds — is already in what differs.
-pub const FINGERPRINT_REL: f64 = 0.01;
 
 impl Fingerprint {
     pub fn of(row: &ParityRow) -> Self {
-        let d = row.deciding().1;
+        let occt = row.deciding_occt();
+        let read = |shape: Option<&OcctShape>| {
+            shape
+                .and_then(|s| s.measures.as_ref())
+                .map(ShapePrint::of_occt)
+        };
         Fingerprint {
             verdict: row.verdict,
             differs: row.differs(),
-            volume: d.result_volume,
-            area: d.result_area,
-            volume_as_read: d.result_volume_as_read,
-            area_as_read: d.result_area_as_read,
+            operands: [
+                ShapePrint::of_kernel(&row.recorded.a),
+                ShapePrint::of_kernel(&row.recorded.b),
+            ],
+            kernel_result: match &row.recorded.result {
+                KernelResult::Solids { measures } => Some(ShapePrint::of_kernel(measures)),
+                KernelResult::Empty | KernelResult::Error { .. } => None,
+            },
+            operands_as_read: [read(occt.map(|r| &r.a)), read(occt.map(|r| &r.b))],
+            kernel_result_as_read: read(occt.and_then(|r| r.ours.as_ref())),
+            occt_result: occt
+                .and_then(|r| r.result.as_ref())
+                .map(ShapePrint::of_occt),
         }
     }
 
@@ -1477,32 +1835,47 @@ impl Fingerprint {
                 self.differs, now.differs
             ));
         }
-        let pairs = [
-            ("volume", self.volume, now.volume),
-            ("area", self.area, now.area),
-            ("volume as read", self.volume_as_read, now.volume_as_read),
-            ("area as read", self.area_as_read, now.area_as_read),
-        ];
-        for (name, was, is) in pairs {
-            let same = match (was, is) {
-                (None, None) => true,
-                (Some(x), Some(y)) => {
-                    (x <= REL_BAND && y <= REL_BAND)
-                        || (x - y).abs() <= FINGERPRINT_REL * x.abs().max(y.abs())
-                }
-                _ => false,
-            };
-            if !same {
-                let text =
-                    |v: Option<f64>| v.map_or_else(|| "none".to_string(), |x| format!("{x:.3e}"));
-                return Err(format!(
-                    "{name} difference was {}, is {}",
-                    text(was),
-                    text(is)
-                ));
-            }
-        }
-        Ok(())
+        let side = |name: &str, was: Option<&ShapePrint>, is: Option<&ShapePrint>| match (was, is) {
+            (None, None) => Ok(()),
+            (Some(was), Some(is)) => was.matches(is).map_err(|e| format!("{name}: {e}")),
+            (Some(_), None) => Err(format!("{name}: was measured, is not")),
+            (None, Some(_)) => Err(format!("{name}: was not measured, is")),
+        };
+        side(
+            "operand A, the kernel's own measures",
+            Some(&self.operands[0]),
+            Some(&now.operands[0]),
+        )?;
+        side(
+            "operand B, the kernel's own measures",
+            Some(&self.operands[1]),
+            Some(&now.operands[1]),
+        )?;
+        side(
+            "the kernel's result, its own measures",
+            self.kernel_result.as_ref(),
+            now.kernel_result.as_ref(),
+        )?;
+        side(
+            "operand A as OCCT reads it",
+            self.operands_as_read[0].as_ref(),
+            now.operands_as_read[0].as_ref(),
+        )?;
+        side(
+            "operand B as OCCT reads it",
+            self.operands_as_read[1].as_ref(),
+            now.operands_as_read[1].as_ref(),
+        )?;
+        side(
+            "the kernel's result as OCCT reads it",
+            self.kernel_result_as_read.as_ref(),
+            now.kernel_result_as_read.as_ref(),
+        )?;
+        side(
+            "OCCT's result",
+            self.occt_result.as_ref(),
+            now.occt_result.as_ref(),
+        )
     }
 }
 
@@ -1553,9 +1926,23 @@ impl AdjudicationTable {
 pub struct AdjudicationSummary {
     /// Rows that do not agree.
     pub rows: usize,
-    /// Of those, rows with an entry that still records what the row
-    /// measures, per written verdict (`OPEN` entries are not among them).
+    /// THE GATE'S FIGURE (kernel 1.0 gate 1.4, target 0): rows that do not
+    /// agree and are not accounted for as something other than the kernel
+    /// — `not_adjudicated` plus the rows adjudicated `KERNEL_WRONG` or
+    /// `EXPORT`. A written verdict that the kernel is wrong is a known
+    /// defect, not a pass.
+    #[serde(default)]
+    pub outstanding: usize,
+    /// Of the rows that do not agree, those with an entry that still
+    /// records what the row measures, per written verdict (`OPEN` entries
+    /// are not among them).
     pub adjudicated: BTreeMap<String, usize>,
+    /// Rows adjudicated `KERNEL_WRONG`, and rows adjudicated `EXPORT`: the
+    /// kernel's, still to fix.
+    #[serde(default)]
+    pub kernel_wrong: Vec<String>,
+    #[serde(default)]
+    pub export: Vec<String>,
     /// Rows still owed a verdict: `unlisted` + `open` + `stale`.
     pub not_adjudicated: usize,
     /// Rows with no entry.
@@ -1580,13 +1967,17 @@ impl AdjudicationSummary {
             .map(|(k, n)| format!("{n} {k}"))
             .collect();
         format!(
-            "{} not adjudicated of {} rows that do not agree ({} unlisted, {} OPEN, {} stale); \
-             adjudicated: {}; table entries obsolete {} / absent {}",
-            self.not_adjudicated,
+            "{} outstanding of {} rows that do not agree: {} not adjudicated ({} unlisted, {} \
+             OPEN, {} stale), {} KERNEL_WRONG, {} EXPORT; adjudicated: {}; table entries \
+             obsolete {} / absent {}",
+            self.outstanding,
             self.rows,
+            self.not_adjudicated,
             self.unlisted.len(),
             self.open.len(),
             self.stale.len(),
+            self.kernel_wrong.len(),
+            self.export.len(),
             if by.is_empty() {
                 "none".to_string()
             } else {
@@ -1625,7 +2016,12 @@ pub fn adjudicate(rows: &[ParityRow], table: &AdjudicationTable) -> Adjudication
                 Ok(()) => {
                     *s.adjudicated
                         .entry(a.verdict.label().to_string())
-                        .or_insert(0) += 1
+                        .or_insert(0) += 1;
+                    match a.verdict {
+                        AdjudicatedAs::KernelWrong => s.kernel_wrong.push(key),
+                        AdjudicatedAs::Export => s.export.push(key),
+                        _ => {}
+                    }
                 }
             },
         }
@@ -1636,13 +2032,14 @@ pub fn adjudicate(rows: &[ParityRow], table: &AdjudicationTable) -> Adjudication
         .cloned()
         .collect();
     s.not_adjudicated = s.unlisted.len() + s.open.len() + s.stale.len();
+    s.outstanding = s.not_adjudicated + s.kernel_wrong.len() + s.export.len();
     s
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::occt_sidecar::{AreaCensus, OcctBooleanStatus};
+    use crate::occt_sidecar::OcctBooleanStatus;
 
     const CUBE: f64 = 1e-6; // m³, a 10 mm cube
     const CUBE_AREA: f64 = 6e-4;
@@ -1721,6 +2118,7 @@ mod tests {
             result_step: Some(PathBuf::from("ours.step")),
             export_errors: Vec::new(),
             sampled_curves: [0, 0, 0],
+            file_census: [None; 3],
             capture_secs: 0.0,
         }
     }
@@ -1851,7 +2249,14 @@ mod tests {
         (res.solids, res.volume, res.area) = (0, Some(0.0), Some(0.0));
         res.area_by_type = Some(AreaCensus::default());
         res.surfaces_by_type = FaceCensus::default();
-        assert_eq!(verdict(&step(), r).verdict, Verdict::Disagree);
+        assert_eq!(verdict(&step(), r.clone()).verdict, Verdict::Disagree);
+        // What differs is named without the numbers of either result.
+        let differs = row_of(step(), r).differs();
+        assert!(differs.contains("OCCT's result is empty"), "{differs}");
+        assert!(!differs.contains(|c: char| c.is_ascii_digit()), "{differs}");
+        let mut r = report();
+        r.ours = None;
+        assert_eq!(row_of(s, r).differs(), "the kernel's result is empty");
     }
 
     #[test]
@@ -2121,7 +2526,7 @@ mod tests {
             finding_signatures(&rows),
             vec![
                 ("DISAGREE: volume".to_string(), 2),
-                ("DISAGREE: area; area per surface type".to_string(), 1),
+                ("DISAGREE: area; plane area".to_string(), 1),
                 ("DISAGREE: bodies; volume".to_string(), 1),
                 ("EXPORT_MISMATCH: export of operand A".to_string(), 1),
             ]
@@ -2206,47 +2611,128 @@ mod tests {
         }
     }
 
+    /// A file of `faces` on `surfaces` distinct surfaces, `seamless` of its
+    /// faces closed around their surface with no seam edge.
+    fn file(faces: FaceCensus, surfaces: FaceCensus, seamless: FaceCensus) -> FileCensus {
+        FileCensus {
+            solids: 1,
+            faces_by_type: faces,
+            surfaces_by_type: surfaces,
+            seamless_by_type: seamless,
+        }
+    }
+
     #[test]
     fn a_face_the_reader_split_at_a_seam_is_told_from_a_lost_or_added_face() {
-        // One cylinder band read as two halves on the one surface.
+        // One seamless cylinder band read as two halves on the one surface.
+        let band = file(census(2, 1, 0), census(2, 1, 0), census(0, 1, 0));
         assert!(reader_split_only(
             &census(2, 1, 0),
+            &band,
             &census(2, 2, 0),
             &census(2, 1, 0)
         ));
-        // Four faces on two cylinders, one of them split.
+        // Four faces on two cylinders, one of them seamless and split.
+        let four = file(census(6, 4, 0), census(6, 2, 0), census(0, 1, 0));
         assert!(reader_split_only(
             &census(6, 4, 0),
+            &four,
             &census(6, 5, 0),
             &census(6, 2, 0)
         ));
+        // ... and not two of them: the file has one face to cut.
+        assert!(!reader_split_only(
+            &census(6, 4, 0),
+            &four,
+            &census(6, 6, 0),
+            &census(6, 2, 0)
+        ));
         // A torus has two seams: one face can come back as four.
+        let torus = file(census(0, 0, 1), census(0, 0, 1), census(0, 0, 1));
         assert!(reader_split_only(
             &census(0, 0, 1),
+            &torus,
             &census(0, 0, 4),
             &census(0, 0, 1)
         ));
+        assert!(!reader_split_only(
+            &census(0, 0, 1),
+            &torus,
+            &census(0, 0, 5),
+            &census(0, 0, 1)
+        ));
         // Not a split: more pieces than a seam cut makes, a face lost, a
-        // plane involved, a surface that was not exported.
+        // plane involved.
         assert!(!reader_split_only(
             &census(2, 1, 0),
+            &band,
             &census(2, 3, 0),
             &census(2, 1, 0)
         ));
+        let two = file(census(2, 2, 0), census(2, 1, 0), census(0, 2, 0));
         assert!(!reader_split_only(
             &census(2, 2, 0),
+            &two,
             &census(2, 1, 0),
             &census(2, 1, 0)
         ));
         assert!(!reader_split_only(
             &census(2, 1, 0),
+            &band,
             &census(3, 2, 0),
             &census(3, 1, 0)
         ));
+    }
+
+    #[test]
+    fn a_split_makes_no_surface_and_needs_a_face_with_no_seam() {
+        // Two faces on ONE cylinder read as three faces on TWO cylinders:
+        // three is within two cuts, and two surfaces within two faces —
+        // but the file has one surface, and a cut makes none.
+        let two_on_one = file(census(2, 2, 0), census(2, 1, 0), census(0, 2, 0));
+        assert!(!reader_split_only(
+            &census(2, 2, 0),
+            &two_on_one,
+            &census(2, 3, 0),
+            &census(2, 2, 0)
+        ));
+        // On the one surface it is a split of one of the two.
+        assert!(reader_split_only(
+            &census(2, 2, 0),
+            &two_on_one,
+            &census(2, 3, 0),
+            &census(2, 1, 0)
+        ));
+        // A surface as read that the file does not have, or one of the
+        // file's missing, on any type.
+        let band = file(census(2, 1, 0), census(2, 1, 0), census(0, 1, 0));
         assert!(!reader_split_only(
             &census(2, 1, 0),
+            &band,
             &census(2, 2, 0),
             &census(2, 2, 0)
+        ));
+        assert!(!reader_split_only(
+            &census(2, 1, 0),
+            &band,
+            &census(2, 2, 0),
+            &census(1, 1, 0)
+        ));
+        // Every face of the type has a seam edge: nothing for a reader to
+        // cut, so one face more is not a split.
+        let seamed = file(census(2, 1, 0), census(2, 1, 0), census(0, 0, 0));
+        assert!(!reader_split_only(
+            &census(2, 1, 0),
+            &seamed,
+            &census(2, 2, 0),
+            &census(2, 1, 0)
+        ));
+        // The file does not hold the faces the kernel counted.
+        assert!(!reader_split_only(
+            &census(2, 2, 0),
+            &band,
+            &census(2, 2, 0),
+            &census(2, 1, 0)
         ));
     }
 
@@ -2256,25 +2742,36 @@ mod tests {
             m.faces_by_type.cylinder = faces;
             m.surfaces_by_type.cylinder = surfaces;
         };
-        // Operand A: six planes and a cylinder band, read as two halves.
+        // Operand A: six planes and a seamless cylinder band, read as two
+        // halves.
         let mut s = step();
         s.a.faces_by_type.cylinder = 1;
+        s.file_census[0] = Some(file(census(6, 1, 0), census(6, 1, 0), census(0, 1, 0)));
         let mut r = report();
         with_cylinder(r.a.measures.as_mut().unwrap(), 2, 1);
-        let j = verdict(&s, r);
+        let j = verdict(&s, r.clone());
         assert_eq!(j.verdict, Verdict::Agree, "{:?}", j.findings);
         assert_eq!(j.findings.len(), 1);
         assert_eq!(j.findings[0].kind, FindingKind::Note);
         assert!(j.findings[0].text.contains("split a periodic face"));
 
         // Three faces read from one: not a seam cut.
-        let mut r = report();
-        with_cylinder(r.a.measures.as_mut().unwrap(), 3, 1);
-        let j = verdict(&s, r);
+        let mut three = report();
+        with_cylinder(three.a.measures.as_mut().unwrap(), 3, 1);
+        let j = verdict(&s, three);
         assert_eq!(j.verdict, Verdict::ExportMismatch);
         assert!(j.findings[0]
             .text
             .starts_with("operand A: faces per type exported"));
+
+        // Without the file's own census nothing says the face had no seam:
+        // the difference stands.
+        s.file_census[0] = None;
+        assert_eq!(verdict(&s, r.clone()).verdict, Verdict::ExportMismatch);
+        // The band has a seam edge in the file: the reader had nothing to
+        // cut.
+        s.file_census[0] = Some(file(census(6, 1, 0), census(6, 1, 0), census(0, 0, 0)));
+        assert_eq!(verdict(&s, r).verdict, Verdict::ExportMismatch);
     }
 
     fn row_of(s: RecordedStep, r: OcctBooleanReport) -> ParityRow {
@@ -2316,27 +2813,28 @@ mod tests {
         Some(RefineStats {
             curves,
             refined: curves,
+            max_sagitta_over_chord: if curves > 0 { 0.012 } else { 0.0 },
             ..RefineStats::default()
         })
+    }
+
+    /// OCCT's report of a run on refined files in which both results read
+    /// `volume`.
+    fn refined_to(volume: f64) -> OcctBooleanReport {
+        let mut r = report();
+        r.result.as_mut().unwrap().volume = Some(volume);
+        r.ours.as_mut().unwrap().measures.as_mut().unwrap().volume = Some(volume);
+        r
     }
 
     #[test]
     fn a_row_that_agrees_once_its_curves_are_refined_is_agree_refined() {
         let mut row = sampled_row();
         assert_eq!(row.verdict, Verdict::Disagree);
+        assert!(row.wants_refined());
         // Refined, both readings land on one value, 1e-4 above the raw
         // reading of the kernel's result.
-        let v = 875e-9 * (1.0 + 1e-4);
-        let mut refined = report();
-        refined.result.as_mut().unwrap().volume = Some(v);
-        refined
-            .ours
-            .as_mut()
-            .unwrap()
-            .measures
-            .as_mut()
-            .unwrap()
-            .volume = Some(v);
+        let refined = refined_to(875e-9 * (1.0 + 1e-4));
         row.set_refined(2, [stats(0), stats(0), stats(4)], Ok(refined), 1.0);
         assert_eq!(row.verdict, Verdict::AgreeRefined);
         let reading = row.refined.as_ref().unwrap();
@@ -2344,6 +2842,8 @@ mod tests {
             (reading.raw_verdict, reading.verdict),
             (Verdict::Disagree, Verdict::Agree)
         );
+        assert!(reading.withheld.is_empty());
+        assert_eq!(reading.max_sagitta_over_chord, Some(0.012));
         // The measured sampling error: each reading against itself.
         let e = reading.sampling;
         assert!((e.kernel_result_volume.unwrap() - 1e-4).abs() < 1e-6);
@@ -2352,6 +2852,13 @@ mod tests {
         // The as-exported reading stays on the row.
         assert!((row.diffs.result_volume_as_read.unwrap() - 3e-4).abs() < 1e-6);
         assert_eq!(row.differs(), "");
+
+        // A row that agrees as exported, or carries no sampled curve, is
+        // not read a second time.
+        assert!(!row_of(step(), report()).wants_refined());
+        let mut analytic = sampled_row();
+        analytic.recorded.sampled_curves = [0, 0, 0];
+        assert!(!analytic.wants_refined());
     }
 
     #[test]
@@ -2369,10 +2876,9 @@ mod tests {
         let mut row = sampled_row();
         row.set_refined(2, [None; 3], Err("timed out".to_string()), 1.0);
         assert_eq!(row.verdict, Verdict::OcctFailed);
-        assert_eq!(
-            row.refined.as_ref().unwrap().sampling.occt_result_volume,
-            None
-        );
+        let reading = row.refined.as_ref().unwrap();
+        assert_eq!(reading.sampling.occt_result_volume, None);
+        assert_eq!(reading.max_sagitta_over_chord, None);
 
         // A sample point off its surfaces is an export finding even when
         // the measures agree; a curve left as exported is a note.
@@ -2399,6 +2905,289 @@ mod tests {
         assert_eq!(row.differs(), "export of kernel result");
     }
 
+    #[test]
+    fn a_difference_of_shape_as_exported_is_not_forgiven_by_a_clean_refined_reading() {
+        let clean = || refined_to(875e-9 * (1.0 + 1e-4));
+        let refine = |mut row: ParityRow| {
+            row.set_refined(4, [stats(0), stats(0), stats(4)], Ok(clean()), 1.0);
+            row
+        };
+        // As exported OCCT's result has two bodies for the kernel's one —
+        // and the refined run, as given here, finds nothing at all.
+        let mut bodies = sampled_row();
+        bodies
+            .occt
+            .as_mut()
+            .unwrap()
+            .result
+            .as_mut()
+            .unwrap()
+            .solids = 2;
+        let j = judge(
+            &bodies.recorded,
+            &Ok(bodies.occt.clone().unwrap()),
+            REL_BAND,
+        );
+        (bodies.verdict, bodies.findings) = (j.verdict, j.findings);
+        assert_eq!(bodies.differs(), "bodies; volume");
+        let row = refine(bodies);
+        let reading = row.refined.as_ref().unwrap();
+        assert_eq!(reading.verdict, Verdict::Agree);
+        assert_eq!(row.verdict, Verdict::Disagree, "the as-exported verdict");
+        assert_eq!(reading.withheld.len(), 1);
+        assert!(reading.withheld[0]
+            .text
+            .starts_with("bodies: kernel 1, OCCT 2"));
+        // The volume difference is answered by the refined reading; the
+        // body count is what the row still shows.
+        assert_eq!(row.differs(), "bodies");
+
+        // The census of distinct surfaces, likewise.
+        let mut census = sampled_row();
+        let res = census.occt.as_mut().unwrap().result.as_mut().unwrap();
+        res.surfaces_by_type.plane = 8;
+        let j = judge(
+            &census.recorded,
+            &Ok(census.occt.clone().unwrap()),
+            REL_BAND,
+        );
+        (census.verdict, census.findings) = (j.verdict, j.findings);
+        let row = refine(census);
+        assert_eq!(row.verdict, Verdict::Disagree);
+        assert_eq!(row.differs(), "distinct surfaces per type");
+
+        // An operand OCCT read with another body count.
+        let mut operand = sampled_row();
+        let a = operand.occt.as_mut().unwrap().a.measures.as_mut().unwrap();
+        a.solids = 2;
+        let j = judge(
+            &operand.recorded,
+            &Ok(operand.occt.clone().unwrap()),
+            REL_BAND,
+        );
+        (operand.verdict, operand.findings) = (j.verdict, j.findings);
+        assert_eq!(operand.verdict, Verdict::ExportMismatch);
+        let row = refine(operand);
+        assert_eq!(row.verdict, Verdict::ExportMismatch);
+        assert_eq!(row.differs(), "export of operand A");
+
+        // OCCT's checker rejecting the result OCCT built from chord-trimmed
+        // operands is answered by a refined run whose result it accepts.
+        let mut rejected = sampled_row();
+        let res = rejected.occt.as_mut().unwrap().result.as_mut().unwrap();
+        res.valid = false;
+        let j = judge(
+            &rejected.recorded,
+            &Ok(rejected.occt.clone().unwrap()),
+            REL_BAND,
+        );
+        (rejected.verdict, rejected.findings) = (j.verdict, j.findings);
+        assert_eq!(rejected.verdict, Verdict::OcctFailed);
+        let row = refine(rejected);
+        assert_eq!(row.verdict, Verdict::AgreeRefined);
+        assert!(row.refined.as_ref().unwrap().withheld.is_empty());
+    }
+
+    #[test]
+    fn what_sampling_can_cause_is_a_measure_or_occts_checker_and_nothing_else() {
+        let f = |kind: FindingKind, text: &str| Finding {
+            kind,
+            text: text.to_string(),
+        };
+        use FindingKind::*;
+        for can in [
+            f(Disagreement, "result volume: kernel 1 vs OCCT 2"),
+            f(Disagreement, "result area, both measured by OCCT: …"),
+            f(Disagreement, "result cone area, both measured by OCCT: …"),
+            f(OcctFailure, "OCCT's own checker rejects OCCT's result: …"),
+            f(Note, "raw faces per type (not judged): …"),
+        ] {
+            assert!(sampling_can_cause(&can), "{}", can.text);
+        }
+        for cannot in [
+            f(Disagreement, "bodies: kernel 1, OCCT 2"),
+            f(
+                Disagreement,
+                "distinct surfaces per type: kernel … vs OCCT …",
+            ),
+            f(
+                Disagreement,
+                "OCCT's result is empty: the kernel's has 1 solid(s)",
+            ),
+            f(
+                Disagreement,
+                "the kernel's result is empty: OCCT's has 1 solid(s)",
+            ),
+            f(OcctFailure, "OCCT's boolean reports an error: …"),
+            f(OcctFailure, "no OCCT report: timed out"),
+            f(
+                OcctFailure,
+                "OCCT gave no volume or area for its own result",
+            ),
+            f(
+                OperandExport,
+                "operand A volume: kernel 1 vs OCCT as read 2",
+            ),
+            f(OperandExport, "operand A: 1 solid(s) exported, 2 read"),
+            f(ResultExport, "kernel result: 2 solid(s) exported, 3 read"),
+            f(CensusUnavailable, "OCCT gave no area per surface type …"),
+            f(KernelError, "the kernel's boolean returned an error: …"),
+            f(Refinement, "kernel result: 1 sampled curve(s) …"),
+        ] {
+            assert!(!sampling_can_cause(&cannot), "{}", cannot.text);
+        }
+    }
+
+    #[test]
+    fn a_file_outside_the_measured_regime_withholds_the_agreement() {
+        let clean = || refined_to(875e-9 * (1.0 + 1e-4));
+        // One curve of the result has a chord that turns too far.
+        let coarse = Some(RefineStats {
+            curves: 4,
+            refined: 4,
+            coarse: 1,
+            max_sagitta_over_chord: 0.04,
+            ..RefineStats::default()
+        });
+        let mut row = sampled_row();
+        row.set_refined(4, [stats(0), stats(2), coarse], Ok(clean()), 1.0);
+        let reading = row.refined.as_ref().unwrap();
+        assert_eq!(reading.verdict, Verdict::Agree);
+        assert_eq!(row.verdict, Verdict::Disagree, "the as-exported verdict");
+        assert_eq!(reading.max_sagitta_over_chord, Some(0.04));
+        assert_eq!(reading.withheld.len(), 1);
+        assert_eq!(reading.withheld[0].kind, FindingKind::Refinement);
+        assert!(
+            reading.withheld[0].text.starts_with(
+                "kernel result: 1 sampled curve(s) with a chord whose sagitta is up to 0.0400"
+            ),
+            "{}",
+            reading.withheld[0].text
+        );
+        assert_eq!(row.differs(), "refinement of kernel result");
+
+        // A polyline of operand A that turns back on itself.
+        let doubled = Some(RefineStats {
+            curves: 3,
+            refined: 2,
+            doubled_back: 1,
+            max_sagitta_over_chord: 0.01,
+            ..RefineStats::default()
+        });
+        let mut row = sampled_row();
+        row.set_refined(4, [doubled, stats(0), stats(4)], Ok(clean()), 1.0);
+        assert_eq!(row.verdict, Verdict::Disagree);
+        assert_eq!(row.differs(), "refinement of operand A");
+        assert!(row.refined.as_ref().unwrap().withheld[0]
+            .text
+            .contains("turns back on itself"));
+
+        // A refined reading that still differs says both.
+        let mut row = sampled_row();
+        let mut refined = report();
+        refined.result.as_mut().unwrap().volume = Some(875e-9 * (1.0 + 5e-5));
+        row.set_refined(4, [stats(0), stats(0), coarse], Ok(refined), 1.0);
+        assert_eq!(row.verdict, Verdict::Disagree);
+        assert_eq!(row.differs(), "refinement of kernel result; volume");
+    }
+
+    const TWO_CYLINDERS: &str =
+        include_str!("../../corpora/occt_parity_cylinder_cylinder_intersection.step");
+    const NO_SAMPLED_CURVE: &str = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n\
+        #1 = CARTESIAN_POINT('',(0.,0.,0.));\nENDSEC;\nEND-ISO-10303-21;\n";
+
+    #[test]
+    fn a_steps_files_are_refined_beside_them_and_a_file_without_a_curve_is_passed_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name);
+        std::fs::write(path("step000_a.step"), TWO_CYLINDERS).unwrap();
+        std::fs::write(path("step000_b.step"), NO_SAMPLED_CURVE).unwrap();
+        let mut s = step();
+        s.a_step = Some(path("step000_a.step"));
+        s.b_step = Some(path("step000_b.step"));
+        s.result_step = None;
+
+        let files = refine_step_files(&s, 4).unwrap();
+        assert_eq!(files.a, path("step000_a.refined.step"));
+        assert_eq!(files.a, refined_path(&path("step000_a.step")));
+        assert_eq!(files.b, path("step000_b.step"), "nothing to refine");
+        assert_eq!(files.ours, None);
+        let [a, b, ours] = files.stats;
+        assert_eq!((a.unwrap().curves, a.unwrap().refined), (11, 11));
+        assert_eq!(b, Some(RefineStats::default()));
+        assert_eq!(ours, None);
+        let written = std::fs::read_to_string(&files.a).unwrap();
+        assert_eq!(
+            written,
+            crate::assay::step_refine::refine_sampled_curves(TWO_CYLINDERS, 4)
+                .unwrap()
+                .text
+        );
+        assert!(!path("step000_b.refined.step").exists());
+        // The file as exported is untouched.
+        assert_eq!(
+            std::fs::read_to_string(path("step000_a.step")).unwrap(),
+            TWO_CYLINDERS
+        );
+
+        // The result, when there is one, is the third slot.
+        std::fs::write(path("step000_ours.step"), TWO_CYLINDERS).unwrap();
+        s.result_step = Some(path("step000_ours.step"));
+        let files = refine_step_files(&s, 4).unwrap();
+        assert_eq!(files.ours, Some(path("step000_ours.refined.step")));
+        assert_eq!(files.stats[2].unwrap().refined, 11);
+
+        // No reading without its files.
+        s.result_step = Some(path("gone.step"));
+        assert!(refine_step_files(&s, 4)
+            .unwrap_err()
+            .starts_with("cannot read"));
+        s.a_step = None;
+        assert_eq!(
+            refine_step_files(&s, 4),
+            Err("operand A has no STEP file".to_string())
+        );
+        s.a_step = Some(path("step000_b.step"));
+        std::fs::write(path("junk.step"), "not a step file").unwrap();
+        s.b_step = Some(path("junk.step"));
+        assert!(refine_step_files(&s, 4).unwrap_err().contains("junk.step"));
+    }
+
+    #[test]
+    fn a_steps_files_are_counted_when_written_and_again_from_disk() {
+        use crate::recording_kernel::ShapeCapture;
+        let calls = vec![BooleanCall {
+            index: 0,
+            op: OcctOp::Union,
+            feature: None,
+            a: ShapeCapture {
+                step: Ok(TWO_CYLINDERS.to_string()),
+                measures: kernel(CUBE, CUBE_AREA, 4),
+            },
+            b: ShapeCapture {
+                step: Ok(NO_SAMPLED_CURVE.to_string()),
+                measures: kernel(CUBE, CUBE_AREA, 6),
+            },
+            result: ResultCapture::Empty,
+            capture_secs: 0.0,
+        }];
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = write_steps(&calls, dir.path(), None).unwrap().remove(0);
+        let census = file_census(TWO_CYLINDERS).unwrap();
+        assert_eq!(census.faces_by_type.total(), 4);
+        assert_eq!(
+            s.file_census,
+            [Some(census), Some(FileCensus::default()), None]
+        );
+        assert_eq!(s.sampled_curves, [11, 0, 0]);
+        // A report written before the census was recorded gets it from the
+        // files that are still there, and only where it has none.
+        s.file_census = [None, Some(census), None];
+        s.result_step = Some(dir.path().join("gone.step"));
+        s.fill_file_census();
+        assert_eq!(s.file_census, [Some(census), Some(census), None]);
+    }
+
     fn entry(row: &ParityRow, verdict: AdjudicatedAs) -> Adjudication {
         Adjudication {
             case: row.case_id.clone(),
@@ -2420,15 +3209,33 @@ mod tests {
             r.result.as_mut().unwrap().volume = Some(875e-9 * (1.0 + off));
             named(row_of(step(), r), id)
         };
+        // The kernel's boolean returned an error inside a CORRECT case.
+        let kernel_error = |id: &str| {
+            let mut s = step();
+            s.result = KernelResult::Error {
+                message: "typed".to_string(),
+            };
+            s.result_step = None;
+            let mut r = report();
+            r.ours = None;
+            let row = named(row_of(s, r), id);
+            assert_eq!(row.verdict, Verdict::KernelError);
+            row
+        };
         let agreeing = named(row_of(step(), report()), "agrees");
-        let wrong = disagreeing("wrong", 1e-3);
+        let wrong = disagreeing("occt", 1e-3);
         let moved_then = disagreeing("moved", 1e-3);
-        let moved_now = disagreeing("moved", 2e-3);
-        let same_then = disagreeing("same", 1e-3);
-        let same_now = disagreeing("same", 1.001e-3); // within 1 %
+        // OCCT's result 5e-6 of its volume further: half a percent of the
+        // difference, five times the band.
+        let moved_now = disagreeing("moved", 1.005e-3);
+        let same_then = disagreeing("kernel", 1e-3);
+        let same_now = disagreeing("kernel", 1e-3 + 5e-7); // inside the band
         let undecided = disagreeing("undecided", 1e-3);
         let unlisted = disagreeing("unlisted", 1e-3);
+        let exported = disagreeing("export", 1e-3);
         let gone = disagreeing("gone", 1e-3);
+        let error_listed = kernel_error("error-listed");
+        let error_unlisted = kernel_error("error-unlisted");
 
         let table = AdjudicationTable {
             about: String::new(),
@@ -2437,6 +3244,8 @@ mod tests {
                 entry(&moved_then, AdjudicatedAs::OcctWrong),
                 entry(&same_then, AdjudicatedAs::KernelWrong),
                 entry(&undecided, AdjudicatedAs::Open),
+                entry(&exported, AdjudicatedAs::Export),
+                entry(&error_listed, AdjudicatedAs::KernelWrong),
                 entry(&gone, AdjudicatedAs::Comparison),
                 // Written when the row disagreed; it agrees now.
                 Adjudication {
@@ -2445,28 +3254,67 @@ mod tests {
                 },
             ],
         };
-        let rows = vec![agreeing, wrong, moved_now, same_now, undecided, unlisted];
+        let rows = vec![
+            agreeing,
+            wrong,
+            moved_now,
+            same_now,
+            undecided,
+            unlisted,
+            exported,
+            error_listed,
+            error_unlisted,
+        ];
         let s = adjudicate(&rows, &table);
-        assert_eq!(s.rows, 5);
+        assert_eq!(s.rows, 8);
         assert_eq!(
             s.adjudicated,
             BTreeMap::from([
-                ("KERNEL_WRONG".to_string(), 1),
+                ("EXPORT".to_string(), 1),
+                ("KERNEL_WRONG".to_string(), 2),
                 ("OCCT_WRONG".to_string(), 1)
             ])
         );
-        assert_eq!(s.unlisted, vec!["unlisted#0".to_string()]);
+        // A row with no entry is not adjudicated, whatever its verdict.
+        assert_eq!(
+            s.unlisted,
+            vec!["unlisted#0".to_string(), "error-unlisted#0".to_string()]
+        );
         assert_eq!(s.open, vec!["undecided#0".to_string()]);
         assert_eq!(s.stale.len(), 1);
         assert!(
-            s.stale[0].starts_with("moved#0: volume difference was 9.99"),
+            s.stale[0].starts_with("moved#0: OCCT's result: volume was 8.75875"),
             "{}",
             s.stale[0]
         );
         assert_eq!(s.obsolete, vec!["agrees#0".to_string()]);
         assert_eq!(s.absent, vec!["gone#0".to_string()]);
-        assert_eq!(s.not_adjudicated, 3);
-        assert!(s.line().starts_with("3 not adjudicated of 5 rows"));
+        assert_eq!(s.not_adjudicated, 4);
+        // The kernel's own rows are reported apart and are not a pass.
+        assert_eq!(
+            s.kernel_wrong,
+            vec!["kernel#0".to_string(), "error-listed#0".to_string()]
+        );
+        assert_eq!(s.export, vec!["export#0".to_string()]);
+        assert_eq!(s.outstanding, 7);
+        assert!(
+            s.line().starts_with(
+                "7 outstanding of 8 rows that do not agree: 4 not adjudicated (2 unlisted, 1 \
+                 OPEN, 1 stale), 2 KERNEL_WRONG, 1 EXPORT; adjudicated: "
+            ),
+            "{}",
+            s.line()
+        );
+
+        // Every row adjudicated as OCCT's or the comparison's: nothing
+        // outstanding.
+        let only = disagreeing("occt", 1e-3);
+        let table = AdjudicationTable {
+            about: String::new(),
+            rows: vec![entry(&only, AdjudicatedAs::OcctWrong)],
+        };
+        let s = adjudicate(&[only], &table);
+        assert_eq!((s.rows, s.outstanding, s.not_adjudicated), (1, 0, 0));
     }
 
     #[test]
@@ -2490,23 +3338,192 @@ mod tests {
         let mut now = was.clone();
         now.differs = "bodies; volume".to_string();
         assert!(was.matches(&now).unwrap_err().starts_with("what differs"));
+        // A side that is no longer measured, or newly is.
         let mut now = was.clone();
-        now.area = None;
+        now.occt_result = None;
+        assert_eq!(
+            was.matches(&now),
+            Err("OCCT's result: was measured, is not".to_string())
+        );
+        let mut now = was.clone();
+        now.kernel_result.as_mut().unwrap().area = None;
         assert!(was
             .matches(&now)
             .unwrap_err()
-            .starts_with("area difference was"));
-        // Inside the band a difference is rounding, and its digits are not
-        // held; one that leaves the band is another measurement.
-        assert!(was.area.unwrap() <= REL_BAND);
+            .starts_with("the kernel's result, its own measures: area was 6.0"));
+        // Inside the band a number is the same number; outside it is not.
         let mut now = was.clone();
-        now.area = Some(0.5 * REL_BAND);
+        now.operands[1].volume = Some(CUBE * (1.0 + 0.5 * REL_BAND));
         assert_eq!(was.matches(&now), Ok(()));
-        now.area = Some(2.0 * REL_BAND);
+        now.operands[1].volume = Some(CUBE * (1.0 + 2.0 * REL_BAND));
         assert!(was
             .matches(&now)
             .unwrap_err()
-            .starts_with("area difference was"));
+            .starts_with("operand B, the kernel's own measures: volume was"));
+        let mut now = was.clone();
+        now.operands_as_read[0].as_mut().unwrap().valid = Some(false);
+        assert!(was
+            .matches(&now)
+            .unwrap_err()
+            .starts_with("operand A as OCCT reads it: OCCT's checker said"));
+        // It survives the table's JSON.
+        let back: Fingerprint =
+            serde_json::from_str(&serde_json::to_string(&was).unwrap()).unwrap();
+        assert_eq!(back, was);
+    }
+
+    #[test]
+    fn a_fingerprint_holds_each_result_and_not_the_difference_between_them() {
+        // OCCT's result 10 % above the kernel's: a row adjudicated as
+        // OCCT's error. OCCT is no oracle on it.
+        let row_with = |kernel_volume: f64| {
+            let mut s = step();
+            let KernelResult::Solids { measures } = &mut s.result else {
+                unreachable!()
+            };
+            measures.volume = Some(kernel_volume);
+            let mut r = refined_to(kernel_volume);
+            r.result.as_mut().unwrap().volume = Some(875e-9 * 1.1);
+            row_of(s, r)
+        };
+        let was = Fingerprint::of(&row_with(875e-9));
+        assert_eq!(was.differs, "volume");
+        // The kernel's result moves by 5e-5 of its volume: the difference
+        // between the two results changes by a two-thousandth of itself.
+        let moved = row_with(875e-9 * (1.0 + 5e-5));
+        let (d0, d1) = (0.1 / 1.1, (0.1 - 5e-5) / 1.1);
+        assert!((moved.diffs.result_volume.unwrap() - d1).abs() < 1e-9);
+        assert!((d0 - d1) / d0 < 0.01, "under 1 % of the difference");
+        let now = Fingerprint::of(&moved);
+        assert_eq!((now.verdict, now.differs.as_str()), (was.verdict, "volume"));
+        let why = was.matches(&now).unwrap_err();
+        assert!(
+            why.starts_with("the kernel's result, its own measures: volume was 8.750000000e-7"),
+            "{why}"
+        );
+        assert!(why.contains("moved by 5.000e-5"), "{why}");
+        // By less than the band it is the same result.
+        assert_eq!(
+            was.matches(&Fingerprint::of(&row_with(875e-9 * (1.0 + 5e-7)))),
+            Ok(())
+        );
+        // Where the kernel has no exact volume, OCCT's reading of the
+        // kernel's file is what holds the kernel's result.
+        let unmeasured = |as_read: f64| {
+            let mut row = row_with(875e-9);
+            let KernelResult::Solids { measures } = &mut row.recorded.result else {
+                unreachable!()
+            };
+            measures.volume = None;
+            let ours = row.occt.as_mut().unwrap().ours.as_mut().unwrap();
+            ours.measures.as_mut().unwrap().volume = Some(as_read);
+            Fingerprint::of(&row)
+        };
+        let why = unmeasured(875e-9)
+            .matches(&unmeasured(875e-9 * (1.0 + 5e-5)))
+            .unwrap_err();
+        assert!(
+            why.starts_with("the kernel's result as OCCT reads it: volume was"),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn a_fingerprint_sees_an_area_per_type_a_body_count_and_a_census_move() {
+        // Two surface types whose areas differ between the results by
+        // 3e-6 each way: the totals agree, both types are findings.
+        let half = CUBE_AREA / 2.0;
+        let split = |plane: f64, cylinder: f64| AreaCensus {
+            plane,
+            cylinder,
+            ..AreaCensus::default()
+        };
+        let row_with = |ours: AreaCensus| {
+            let mut r = report();
+            r.result.as_mut().unwrap().area_by_type =
+                Some(split(half * (1.0 - 3e-6), half * (1.0 + 3e-6)));
+            let read = r.ours.as_mut().unwrap().measures.as_mut().unwrap();
+            read.area_by_type = Some(ours);
+            row_of(step(), r)
+        };
+        let then = row_with(split(half, half));
+        assert_eq!(then.differs(), "cylinder area; plane area");
+        assert!(then.diffs.result_area.unwrap() <= REL_BAND);
+        // The kernel's result now has 1e-3 less cylinder and as much more
+        // plane: the same verdict, the same two types, the totals in band.
+        let now = row_with(split(half * (1.0 + 1e-3), half * (1.0 - 1e-3)));
+        assert_eq!(now.differs(), then.differs());
+        assert_eq!(now.verdict, then.verdict);
+        assert!(now.diffs.result_area.unwrap() <= REL_BAND);
+        assert!(now.diffs.result_volume.unwrap() <= REL_BAND);
+        let why = Fingerprint::of(&then)
+            .matches(&Fingerprint::of(&now))
+            .unwrap_err();
+        assert!(
+            why.starts_with("the kernel's result as OCCT reads it: plane area was 3.0"),
+            "{why}"
+        );
+
+        // Two bodies for one, then three for one: `bodies` both times.
+        let bodies = |n: usize| {
+            let mut r = report();
+            r.result.as_mut().unwrap().solids = n;
+            row_of(step(), r)
+        };
+        assert_eq!(bodies(2).differs(), bodies(3).differs());
+        assert_eq!(
+            Fingerprint::of(&bodies(2)).matches(&Fingerprint::of(&bodies(3))),
+            Err("OCCT's result: solids were 2, are 3".to_string())
+        );
+        // The kernel's own body count, with OCCT's unchanged.
+        let mut two = bodies(3);
+        let KernelResult::Solids { measures } = &mut two.recorded.result else {
+            unreachable!()
+        };
+        measures.solids = 2;
+        assert_eq!(two.differs(), bodies(3).differs());
+        assert_eq!(
+            Fingerprint::of(&bodies(3)).matches(&Fingerprint::of(&two)),
+            Err("the kernel's result, its own measures: solids were 1, are 2".to_string())
+        );
+
+        // The kernel's own per-type area is the area of its mesh: it moves
+        // with the tessellation and is no part of what was adjudicated.
+        let mut remeshed = bodies(3);
+        let KernelResult::Solids { measures } = &mut remeshed.recorded.result else {
+            unreachable!()
+        };
+        measures.area_by_type = Some(split(half * 1.01, half));
+        assert_eq!(
+            Fingerprint::of(&bodies(3)).matches(&Fingerprint::of(&remeshed)),
+            Ok(())
+        );
+
+        // A census of distinct surfaces that differs by one, then by two.
+        let census = |planes: usize| {
+            let mut r = report();
+            r.result.as_mut().unwrap().surfaces_by_type.plane = planes;
+            row_of(step(), r)
+        };
+        assert_eq!(census(8).differs(), "distinct surfaces per type");
+        assert_eq!(census(8).differs(), census(7).differs());
+        let why = Fingerprint::of(&census(8))
+            .matches(&Fingerprint::of(&census(7)))
+            .unwrap_err();
+        assert!(
+            why.starts_with("OCCT's result: distinct surfaces per type were plane 8, are plane 7"),
+            "{why}"
+        );
+        // Raw faces, which no verdict uses, are held too: another face
+        // count is another shape.
+        let mut faces = census(8);
+        let read = faces.occt.as_mut().unwrap().ours.as_mut().unwrap();
+        read.measures.as_mut().unwrap().faces_by_type.plane = 10;
+        let j = judge(&faces.recorded, &Ok(faces.occt.clone().unwrap()), REL_BAND);
+        (faces.verdict, faces.findings) = (j.verdict, j.findings);
+        assert!(Fingerprint::of(&census(8))
+            .matches(&Fingerprint::of(&faces))
+            .is_err());
     }
 
     #[test]

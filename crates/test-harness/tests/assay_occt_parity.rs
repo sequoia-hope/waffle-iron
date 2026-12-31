@@ -12,12 +12,15 @@
 //! (`assay::occt_parity::judge`): AGREE / DISAGREE / OCCT_FAILED /
 //! EXPORT_MISMATCH. A row that does not agree and carries a sampled
 //! intersection curve is read a second time with its curves refined
-//! (`assay::step_refine`) and takes that reading's verdict — AGREE_REFINED
-//! when nothing differs. A row that still does not agree is a finding to
-//! adjudicate in writing: the report holds them against the checked-in
-//! table (`crates/test-harness/corpora/occt_parity_adjudications.json`,
-//! evidence in `docs/occt_parity_adjudication.md`) and counts the rows not
-//! adjudicated. This test reports; it never fails on a row.
+//! (`assay::step_refine`): AGREE_REFINED when nothing differs there, no
+//! as-exported finding was a difference of shape, and every sampled curve
+//! lies in the regime the refinement was measured in. A row that still does
+//! not agree is a finding to adjudicate in writing: the report holds them
+//! against the checked-in table
+//! (`crates/test-harness/corpora/occt_parity_adjudications.json`, evidence
+//! in `docs/occt_parity_adjudication.md`) and counts the rows outstanding —
+//! not adjudicated, or adjudicated as the kernel's own. This test reports;
+//! it never fails on a row.
 //!
 //! Suites, in order: the surface-pair matrix's booleans (`pair-matrix`, the
 //! gate 3.1 generator), then every boolean step of every corpus case
@@ -74,15 +77,16 @@ use test_harness::assay::cpu_runner::{
 };
 use test_harness::assay::gen::AssayMeta;
 use test_harness::assay::occt_parity::{
-    adjudicate, distributions, finding_signatures, judge, write_steps, AdjudicatedAs, Adjudication,
-    AdjudicationSummary, AdjudicationTable, Coverage, Evidence, Fingerprint, KernelResult,
-    ParityReport, ParityRow, RecordedStep, SuiteSummary, Verdict, VerdictCounts, REL_BAND,
+    adjudicate, distributions, finding_signatures, judge, refine_step_files, refined_path,
+    write_steps, AdjudicatedAs, Adjudication, AdjudicationSummary, AdjudicationTable, Coverage,
+    Evidence, Fingerprint, KernelResult, ParityReport, ParityRow, RecordedStep, SuiteSummary,
+    Verdict, VerdictCounts, REL_BAND,
 };
 use test_harness::assay::pair_matrix::{
     build_pair_case, parse_case_id, resolve_git_commit, MatrixOp, ALL_SURFACE_PAIRS,
 };
 use test_harness::assay::randomized_runner::{discover_cases, DiscoveredCase};
-use test_harness::assay::step_refine::{refine_sampled_curves, RefineStats};
+use test_harness::assay::step_refine::MAX_SAGITTA_OVER_CHORD;
 use test_harness::occt_sidecar::{occt_boolean_bin, run_occt_boolean};
 use test_harness::recording_kernel::RecordingKernel;
 use test_harness::ModelBuilder;
@@ -92,8 +96,8 @@ const DEFAULT_OCCT_TIMEOUT_SECS: u64 = 600;
 /// Cubic pieces per exported chord in the refined reading. A cubic's error
 /// falls with the fourth power of its length, so 4 leaves 1/256 of what 1
 /// does; `docs/occt_parity_adjudication.md` holds what the run measures at
-/// 2, 4 and 8 (one row is not yet inside the band at 2; none moves from 4
-/// to 8).
+/// 2, 4 and 8 (one row is not yet inside the band at 2; no verdict moves
+/// from 4 to 8).
 const DEFAULT_REFINE_DENSITY: u64 = 4;
 
 fn workspace_root() -> PathBuf {
@@ -351,49 +355,19 @@ fn judge_step(
     row
 }
 
-/// Where the refined copy of a row's STEP file goes: beside it.
-fn refined_path(step: &Path) -> PathBuf {
-    step.with_extension("refined.step")
-}
-
 /// For a row that did not agree as exported and carries a sampled curve:
 /// rewrite the sampled curves of its files (`assay::step_refine`), run OCCT
-/// on the rewritten files and judge that run. The row takes the second
-/// judgement's verdict. `row.verdict` must be the as-exported one.
+/// on the rewritten files and judge that run. The row takes the verdict
+/// that second reading gives it (`RefinedReading::row_verdict`).
+/// `row.verdict` must be the as-exported one.
 fn attach_refined(bin: &Path, row: &mut ParityRow, timeout: Duration) {
     row.refined = None;
     row.refined_note = None;
-    if row.verdict == Verdict::Agree || row.recorded.is_analytic() {
+    if !row.wants_refined() {
         return;
     }
     let density = env_secs("OCCT_PARITY_REFINE_DENSITY", DEFAULT_REFINE_DENSITY).max(1) as usize;
-    let s = &row.recorded;
-    let mut stats: [Option<RefineStats>; 3] = [None; 3];
-    // A file without a sampled curve is handed to OCCT as it is.
-    let mut refine = |slot: usize, path: &Path| -> Result<PathBuf, String> {
-        let text =
-            fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-        let refined = refine_sampled_curves(&text, density)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        stats[slot] = Some(refined.stats);
-        if refined.stats.refined == 0 {
-            return Ok(path.to_path_buf());
-        }
-        let out = refined_path(path);
-        fs::write(&out, refined.text)
-            .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
-        Ok(out)
-    };
-    let files = (|| {
-        let a = refine(0, s.a_step.as_deref().ok_or("operand A has no STEP file")?)?;
-        let b = refine(1, s.b_step.as_deref().ok_or("operand B has no STEP file")?)?;
-        let ours = match &s.result_step {
-            Some(p) => Some(refine(2, p)?),
-            None => None,
-        };
-        Ok::<_, String>((a, b, ours))
-    })();
-    let (a, b, ours) = match files {
+    let files = match refine_step_files(&row.recorded, density) {
         Ok(f) => f,
         Err(e) => {
             row.refined_note = Some(e);
@@ -401,9 +375,17 @@ fn attach_refined(bin: &Path, row: &mut ParityRow, timeout: Duration) {
         }
     };
     let t0 = Instant::now();
-    let occt = run_occt_boolean(bin, s.op, &a, &b, ours.as_deref(), false, timeout)
-        .map_err(|e| e.to_string());
-    row.set_refined(density, stats, occt, t0.elapsed().as_secs_f64());
+    let occt = run_occt_boolean(
+        bin,
+        row.recorded.op,
+        &files.a,
+        &files.b,
+        files.ours.as_deref(),
+        false,
+        timeout,
+    )
+    .map_err(|e| e.to_string());
+    row.set_refined(density, files.stats, occt, t0.elapsed().as_secs_f64());
 }
 
 /// For a row that is not AGREE: a second OCCT run that also holds the two
@@ -516,6 +498,16 @@ fn row_text(r: &ParityRow) -> String {
         for f in &x.findings {
             let _ = writeln!(t, "      {:?}: {}", f.kind, f.text);
         }
+        if !x.withheld.is_empty() {
+            let _ = writeln!(
+                t,
+                "      what a refined reading cannot answer, so the row is not AGREE_REFINED \
+                 whatever it finds (as exported, or about the refinement itself):"
+            );
+            for f in &x.withheld {
+                let _ = writeln!(t, "        {:?}: {}", f.kind, f.text);
+            }
+        }
         let _ = writeln!(
             t,
             "      relative differences: result volume {} area {} | same integrator: volume {} area {}",
@@ -540,18 +532,22 @@ fn row_text(r: &ParityRow) -> String {
             let _ = writeln!(
                 t,
                 "      {name}: {} sampled curve(s), {} chord(s), {:.4e} mm; largest sagitta \
-                 {:.3e} mm, Σ sagitta × chord {:.3e} mm²; refined {} (sagitta {:.3e} mm, Σ {:.3e} \
-                 mm²), off-surface {}, left {}; largest sample residual {:.1e} mm",
+                 {:.3e} mm, {:.4} of its chord at most, Σ sagitta × chord {:.3e} mm²; refined {} \
+                 (sagitta {:.3e} mm, Σ {:.3e} mm²), off-surface {}, left {}, beyond the measured \
+                 regime {}, turning back {}; largest sample residual {:.1e} mm",
                 st.curves,
                 st.chords,
                 st.length,
                 st.max_sagitta,
+                st.max_sagitta_over_chord,
                 st.sagitta_area,
                 st.refined,
                 st.max_sagitta_refined,
                 st.sagitta_area_refined,
                 st.off_surface,
                 st.unrefined,
+                st.coarse,
+                st.doubled_back,
                 st.max_residual,
             );
         }
@@ -756,6 +752,7 @@ fn rejudge() {
     let total = report.rows.len();
     let rows = parallel_map(&report.rows, default_assay_jobs(), |old| {
         let mut row = old.clone();
+        row.recorded.fill_file_census();
         let occt = match (&row.occt, &row.occt_error) {
             (Some(r), _) => Ok(r.clone()),
             (None, e) => Err(e.clone().unwrap_or_else(|| "no OCCT report".to_string())),
@@ -1140,8 +1137,39 @@ fn print_summary(rows: &[ParityRow], occt_version: &str) -> AdjudicationSummary 
         "OCCT_PARITY totals (OCCT {occt_version}): {}",
         totals.line()
     );
+    // Rows with a finding no refined reading answers, and those of them a
+    // clean refined reading would otherwise have made AGREE_REFINED.
+    let withheld: Vec<&ParityRow> = rows
+        .iter()
+        .filter(|r| r.refined.as_ref().is_some_and(|x| !x.withheld.is_empty()))
+        .collect();
+    let held_back = withheld
+        .iter()
+        .filter(|r| {
+            r.refined
+                .as_ref()
+                .is_some_and(|x| x.verdict == Verdict::Agree)
+        })
+        .count();
+    let ratio = refined
+        .iter()
+        .filter_map(|r| r.refined.as_ref()?.max_sagitta_over_chord)
+        .reduce(f64::max);
+    println!(
+        "OCCT_PARITY refined reading: largest sagitta of a chord {} of its length (measured \
+         regime: up to {MAX_SAGITTA_OVER_CHORD}); {} rows carry a finding no refined reading \
+         answers (a difference of shape as exported, or a curve outside that regime), {held_back} \
+         of them kept from AGREE_REFINED by it alone",
+        ratio.map_or_else(|| "—".to_string(), |x| format!("{x:.4}")),
+        withheld.len(),
+    );
     let adjudication = adjudicate(rows, &adjudication_table());
     for (what, list) in [
+        (
+            "outstanding, adjudicated KERNEL_WRONG",
+            &adjudication.kernel_wrong,
+        ),
+        ("outstanding, adjudicated EXPORT", &adjudication.export),
         ("not adjudicated, no entry", &adjudication.unlisted),
         ("not adjudicated, entry OPEN", &adjudication.open),
         ("not adjudicated, entry STALE", &adjudication.stale),
