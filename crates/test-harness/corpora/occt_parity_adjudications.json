@@ -154,8 +154,8 @@
       }
     },
     {
-      "case": "C0118", "step": 0, "verdict": "OCCT_INVALID_RESULT",
-      "note": "OCCT's checker rejects OCCT's result (NotConnected), whose volume reads V(A) - V(B) for a union though its shells bound A union B point for point. The operands interpenetrate by 1e-8 m, below TAU_MODEL; the kernel returns them as two bodies of volume V(A) + V(B), where the exact union is one body about 1e-16 m3 smaller.",
+      "case": "C0118", "step": 0, "verdict": "OPEN",
+      "note": "For the kernel owner to rule. The operands interpenetrate by 1e-8 m, below TAU_MODEL; the kernel returns them as two bodies of volume V(A) + V(B), where the exact union is one body about 1e-16 m3 smaller. OCCT's checker rejects OCCT's result (NotConnected), whose volume reads V(A) - V(B) for a union though its shells bound A union B point for point: OCCT does not decide the row.",
       "measured": {
         "verdict": "OCCT_FAILED",
         "differs": "OCCT's own checker rejects OCCT's result; bodies; volume",
@@ -402,7 +402,7 @@
     },
     {
       "case": "X00000006-00121", "step": 1, "verdict": "COMPARISON",
-      "note": "On the refined files; OCCT states its result to 0.144 mm. The one area per surface type that differs does so by less than OCCT's own tolerance leaves undetermined on its result (perimeter x tolerance, `tolerance_band.tcl`); the 1e-6 band is tighter than OCCT states its result to be.",
+      "note": "On the refined files. The two results have the same 30 faces; the whole difference is on the two faces one edge of OCCT's result bounds - the cone x cylinder intersection, 942.87 mm long, tolerance 0.144 mm. That edge's curve on each face lies outside the kernel's face in a strip of 64.88 mm2 (cone) and 8.59 mm2 (cylinder), against area differences of 64.66 and 8.57 mm2 (`face_strip.tcl`); its 3D curve is 0.027 and 0.031 mm off the two operands' boundaries, where the kernel's edges are within 1e-8 mm of both (`edges_on_operands.tcl`). OCCT's result is inside the tolerance it states; the kernel's trim is the one on the operands.",
       "measured": {
         "verdict": "DISAGREE",
         "differs": "cone area",
