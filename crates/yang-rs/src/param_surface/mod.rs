@@ -283,6 +283,194 @@ pub(crate) fn control_net_distance<S: ParamSurface + ?Sized>(
     Ok(d_max)
 }
 
+/// How far the surface over a parameter rectangle can lie from the two
+/// triangles through the rectangle's four corners (Yang 2025 §4.1.1,
+/// `refs/text/yang2025_hybrid_boolean.txt:316-321`, `:348-369`; Fig. 3 and
+/// Fig. 4; Theorems A.1 and A.2, `:1163-1201`).
+///
+/// The corners are `v0 = S(u0, v0)`, `v1 = S(u0, v1)`, `v2 = S(u1, v1)`,
+/// `v3 = S(u1, v0)` — the paper's `p_00, p_0n, p_mn, p_m0` — and the two
+/// triangles are `△v0 v1 v3` and `△v1 v2 v3`.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub(crate) enum QuadBound {
+    /// Fig. 3: the corners projected onto the plane through the four edge
+    /// midpoints form a convex quadrangle `□w0 w1 w2 w3`. Every control
+    /// point is within `omega` of it and every point of it is within `d` of
+    /// the two triangles, so the surface is within `omega + d` of them
+    /// (Theorem A.2).
+    Convex { omega: f64, d: f64 },
+    /// Fig. 4(a): the projected quadrangle is concave, or the midpoints
+    /// span no plane. One of the two triangles is then the convex polygon
+    /// of Theorem A.1: every control point is within `dist` of it.
+    Triangle { dist: f64 },
+}
+
+impl QuadBound {
+    /// The certified surface-to-mesh distance.
+    pub(crate) fn bound(&self) -> f64 {
+        match *self {
+            QuadBound::Convex { omega, d } => omega + d,
+            QuadBound::Triangle { dist } => dist,
+        }
+    }
+
+    /// The paper's acceptance of the sub-patch at `d_eps`: `ω + d < d_ε`
+    /// (Theorem A.2, `:1199-1200`), or the control points "within d_ε" of
+    /// the chosen triangle (Theorem A.1, `:1167-1171`).
+    pub(crate) fn within(&self, d_eps: f64) -> bool {
+        match *self {
+            QuadBound::Convex { omega, d } => omega + d < d_eps,
+            QuadBound::Triangle { dist } => dist <= d_eps,
+        }
+    }
+}
+
+/// The §4.1.1 check of one sub-patch (`:348-369`): "we project the four
+/// corners of the patch onto the plane passing through the midpoints of the
+/// quadrangular formed by the two triangles to obtain the planar polygon. If
+/// the polygon is convex, we can control the surface-to-mesh distance by
+/// controlling the distance from the control points to the polygon … If the
+/// polygon is concave … we use the direct implementation of Theorem A.1
+/// which chooses one of the two generated triangles".
+///
+/// Generic over [`ParamSurface::bezier_patches`] like
+/// [`control_net_distance`]. A rectangle the instance returns as several
+/// patches is held by all their control points: each patch lies in the hull
+/// of its own net, so the bound covers their union. An affine
+/// parametrization returns exactly `Convex { 0, 0 }`.
+pub(crate) fn quad_bound<S: ParamSurface + ?Sized>(
+    surface: &S,
+    rect: ParamRect,
+) -> Result<QuadBound, SurfaceError> {
+    if ![rect.u0, rect.u1, rect.v0, rect.v1]
+        .iter()
+        .all(|c| c.is_finite())
+    {
+        return Err(SurfaceError::NonFiniteInput);
+    }
+    surface.validate()?;
+    if surface.is_affine() {
+        return Ok(QuadBound::Convex { omega: 0.0, d: 0.0 });
+    }
+    let v = [
+        surface.eval(Uv::new(rect.u0, rect.v0))?,
+        surface.eval(Uv::new(rect.u0, rect.v1))?,
+        surface.eval(Uv::new(rect.u1, rect.v1))?,
+        surface.eval(Uv::new(rect.u1, rect.v0))?,
+    ];
+    let patches = surface.bezier_patches(rect)?;
+    let tris = [[v[0], v[1], v[3]], [v[1], v[2], v[3]]];
+    let farthest = |polygon: &[[[f64; 3]; 3]]| -> f64 {
+        let mut far = 0.0_f64;
+        for p in &patches {
+            for &q in &p.points {
+                let near = polygon
+                    .iter()
+                    .map(|t| dist_point_tri(q, t))
+                    .fold(f64::INFINITY, f64::min);
+                far = far.max(near);
+            }
+        }
+        far
+    };
+    let triangle = || QuadBound::Triangle {
+        dist: farthest(&tris[..1]).min(farthest(&tris[1..])),
+    };
+    // The midpoints of a quadrangle's edges are the corners of a
+    // parallelogram (Varignon), so they span one plane; its diagonals are
+    // `q2 − q0` and `q1 − q3`, and its centre is the corners' mean.
+    let centre = scale3(add3(add3(v[0], v[1]), add3(v[2], v[3])), 0.25);
+    let diag_a = sub3(add3(v[2], v[3]), add3(v[0], v[1]));
+    let diag_b = sub3(add3(v[1], v[2]), add3(v[3], v[0]));
+    let Some(n) = unit(cross3(diag_a, diag_b)) else {
+        return Ok(triangle());
+    };
+    let mut d = 0.0_f64;
+    let mut w = [[0.0_f64; 3]; 4];
+    for (k, &c) in v.iter().enumerate() {
+        let h = dot3(sub3(c, centre), n);
+        d = d.max(h.abs());
+        w[k] = sub3(c, scale3(n, h));
+    }
+    // Convex: the polygon turns one way at every corner. A corner pair the
+    // parametrization collapses (a pole, an apex) turns by zero there and
+    // leaves a triangle, which is convex.
+    let mut turns = [0.0_f64; 4];
+    for (k, t) in turns.iter_mut().enumerate() {
+        let (a, b, c) = (w[k], w[(k + 1) % 4], w[(k + 2) % 4]);
+        *t = dot3(cross3(sub3(b, a), sub3(c, b)), n);
+    }
+    let convex = (turns.iter().all(|&t| t >= 0.0) || turns.iter().all(|&t| t <= 0.0))
+        && turns.iter().any(|&t| t != 0.0);
+    if !convex {
+        return Ok(triangle());
+    }
+    // A convex quadrangle is the union of the two triangles either diagonal
+    // cuts it into.
+    let quadrangle = [[w[0], w[1], w[3]], [w[1], w[2], w[3]]];
+    Ok(QuadBound::Convex {
+        omega: farthest(&quadrangle),
+        d,
+    })
+}
+
+/// §4.1.1's refinement of an untrimmed rectangle (`:316-321`, `:375-383`):
+/// starting from `base.0 × base.1` sub-patches over `rect`, every sub-patch
+/// "is subdivided into four sub-patches until the tolerance is fulfilled",
+/// uniformly — "Each iteration … increases the mesh density by 2×" — so the
+/// level is one number for the rectangle: the smallest `L <= max_level` at
+/// which every one of the `base.0·2^L × base.1·2^L` sub-patches passes
+/// [`QuadBound::within`]. `None` when none does.
+///
+/// Unwired (roadmap F5b): which base partition a face starts from is not
+/// stated by the paper for an analytic surface, and is the caller's.
+pub(crate) fn uniform_subdivision_level<S: ParamSurface + ?Sized>(
+    surface: &S,
+    rect: ParamRect,
+    base: (usize, usize),
+    d_eps: f64,
+    max_level: u32,
+) -> Result<Option<u32>, SurfaceError> {
+    if !d_eps.is_finite() || base.0 == 0 || base.1 == 0 {
+        return Err(SurfaceError::NonFiniteInput);
+    }
+    for level in 0..=max_level {
+        let (nu, nv) = (base.0 << level, base.1 << level);
+        if subdivision_cells(rect, nu, nv).try_fold(true, |ok, cell| {
+            Ok::<bool, SurfaceError>(ok && quad_bound(surface, cell)?.within(d_eps))
+        })? {
+            return Ok(Some(level));
+        }
+    }
+    Ok(None)
+}
+
+/// The `nu × nv` equal sub-rectangles of `rect`, u-major. Cell edges are
+/// computed from the rectangle's ends by index, so neighbouring cells share
+/// their edge coordinate bit for bit and the last cell ends on the
+/// rectangle's own end.
+pub(crate) fn subdivision_cells(
+    rect: ParamRect,
+    nu: usize,
+    nv: usize,
+) -> impl Iterator<Item = ParamRect> {
+    let at = |lo: f64, hi: f64, k: usize, n: usize| -> f64 {
+        if k == n {
+            hi
+        } else {
+            lo + (hi - lo) * (k as f64 / n as f64)
+        }
+    };
+    (0..nu).flat_map(move |i| {
+        (0..nv).map(move |j| ParamRect {
+            u0: at(rect.u0, rect.u1, i, nu),
+            u1: at(rect.u0, rect.u1, i + 1, nu),
+            v0: at(rect.v0, rect.v1, j, nv),
+            v1: at(rect.v0, rect.v1, j + 1, nv),
+        })
+    })
+}
+
 /// A circular cone of directions: every vector within `half_angle` of
 /// `axis` (unit). `half_angle` may reach π (every direction).
 #[derive(Copy, Clone, Debug, PartialEq)]

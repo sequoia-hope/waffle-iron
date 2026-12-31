@@ -760,3 +760,327 @@ fn affine_plane_is_the_stored_plane_of_an_affine_surface() {
         }
     }
 }
+
+// ── §4.1.1: the sub-patch check and the uniform level (roadmap F5b) ────────
+
+/// A parameter rectangle near a random point, inside the variant's domain.
+fn random_cell(s: &Surface, rng: &mut Lcg) -> ParamRect {
+    let c = random_uv(s, rng);
+    let (du, dv) = (rng.range(0.02, 1.2), rng.range(0.02, 1.2));
+    let (mut v0, mut v1) = (c.y(), c.y() + dv);
+    match s {
+        Surface::Cone { .. } => v0 = v0.max(0.0),
+        Surface::Sphere { .. } => {
+            v0 = v0.clamp(-FRAC_PI_2, FRAC_PI_2);
+            v1 = v1.clamp(-FRAC_PI_2, FRAC_PI_2);
+        }
+        _ => {}
+    }
+    ParamRect {
+        u0: c.x(),
+        u1: c.x() + du,
+        v0,
+        v1,
+    }
+}
+
+/// The largest distance from the surface over `r` (an `n × n` sample) to the
+/// two triangles through its corners.
+fn sampled_distance_to_the_two_triangles<S: ParamSurface>(s: &S, r: ParamRect, n: usize) -> f64 {
+    let at = |u: f64, v: f64| s.eval(uv(u, v)).unwrap();
+    let v = [
+        at(r.u0, r.v0),
+        at(r.u0, r.v1),
+        at(r.u1, r.v1),
+        at(r.u1, r.v0),
+    ];
+    let tris = [[v[0], v[1], v[3]], [v[1], v[2], v[3]]];
+    let mut far = 0.0_f64;
+    for i in 0..=n {
+        for j in 0..=n {
+            let (a, b) = (i as f64 / n as f64, j as f64 / n as f64);
+            let q = at(r.u0 + (r.u1 - r.u0) * a, r.v0 + (r.v1 - r.v0) * b);
+            far = far.max(dist_point_tri(q, &tris[0]).min(dist_point_tri(q, &tris[1])));
+        }
+    }
+    far
+}
+
+#[test]
+fn quad_bound_holds_the_surface_over_a_cell_to_its_two_triangles() {
+    // Theorems A.1 and A.2: the bound is an upper bound on the distance from
+    // the surface over the rectangle to the two corner triangles.
+    let mut rng = Lcg(41);
+    for s in surfaces() {
+        for _ in 0..300 {
+            let r = random_cell(&s, &mut rng);
+            let bound = quad_bound(&s, r).unwrap().bound();
+            let far = sampled_distance_to_the_two_triangles(&s, r, 16);
+            assert!(
+                far <= bound * (1.0 + 1e-12) + 1e-14,
+                "{s:?} {r:?}: a surface point is {far:e} from the triangles, bound {bound:e}"
+            );
+        }
+    }
+}
+
+#[test]
+fn quad_bound_of_a_cylinder_cell_is_the_closed_form() {
+    // A cylinder cell's corners are a planar rectangle: d = 0, and the
+    // farthest control point is the arc's middle one, at radius r·sec(h)
+    // above a chord plane at r·cos(h), h the half span.
+    let s = &surfaces()[1];
+    let Surface::Cylinder { radius: r, .. } = *s else {
+        panic!("the cylinder fixture")
+    };
+    for (du, dv) in [(0.3, 1.0), (0.05, 4.0), (1.4, 0.2)] {
+        let cell = ParamRect {
+            u0: 0.7,
+            u1: 0.7 + du,
+            v0: -0.5,
+            v1: -0.5 + dv,
+        };
+        let QuadBound::Convex { omega, d } = quad_bound(s, cell).unwrap() else {
+            panic!("a planar rectangle is convex")
+        };
+        let h: f64 = du / 2.0;
+        let want = r * (1.0 / h.cos() - h.cos());
+        assert!(d <= 1e-14 * r, "corners are coplanar, d = {d:e}");
+        assert!(
+            (omega - want).abs() <= 1e-12 * r,
+            "ω = {omega:e}, closed form {want:e}"
+        );
+        // Twice the chord's sagitta, to first order: the paper's test asks
+        // for a finer mesh than a chord bound of the same d_ε.
+        let sagitta = r * (1.0 - h.cos());
+        assert!(omega > 2.0 * sagitta && omega < 2.0 * sagitta * (1.0 + h * h));
+    }
+}
+
+#[test]
+fn quad_bound_of_a_plane_cell_is_zero() {
+    let s = &surfaces()[0];
+    let cell = ParamRect {
+        u0: -1.0,
+        u1: 2.0,
+        v0: 0.5,
+        v1: 0.75,
+    };
+    assert_eq!(
+        quad_bound(s, cell).unwrap(),
+        QuadBound::Convex { omega: 0.0, d: 0.0 }
+    );
+    assert!(quad_bound(s, cell).unwrap().within(1e-300));
+}
+
+#[test]
+fn quad_bound_at_a_pole_and_at_an_apex_is_a_bound() {
+    // Two corners are one point there; the projected quadrangle is a
+    // triangle, and the check still certifies the cell.
+    let ss = surfaces();
+    let pole = ParamRect {
+        u0: 0.4,
+        u1: 0.9,
+        v0: FRAC_PI_2 - 0.3,
+        v1: FRAC_PI_2,
+    };
+    let apex = ParamRect {
+        u0: -0.2,
+        u1: 0.5,
+        v0: 0.0,
+        v1: 0.8,
+    };
+    for (s, r) in [(&ss[3], pole), (&ss[2], apex)] {
+        let b = quad_bound(s, r).unwrap();
+        assert!(b.bound().is_finite() && b.bound() > 0.0, "{b:?}");
+        let far = sampled_distance_to_the_two_triangles(s, r, 24);
+        assert!(
+            far <= b.bound() * (1.0 + 1e-12) + 1e-14,
+            "{s:?}: {far:e} > {b:?}"
+        );
+    }
+}
+
+/// A bilinear patch whose four corners are a planar dart: `v1` lies inside
+/// the triangle of the other three.
+struct Dart;
+impl Dart {
+    const CORNERS: [[f64; 3]; 4] = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.4, 0.0],
+        [2.0, 0.0, 0.0],
+        [1.0, 2.0, 0.0],
+    ];
+}
+impl ParamSurface for Dart {
+    fn validate(&self) -> Result<(), SurfaceError> {
+        Ok(())
+    }
+    fn domain(&self) -> ParamDomain {
+        let unit = ParamAxis {
+            lo: 0.0,
+            hi: 1.0,
+            period: None,
+        };
+        ParamDomain {
+            u: unit,
+            v: unit,
+            degenerate: Vec::new(),
+        }
+    }
+    fn eval(&self, p: Uv) -> Result<[f64; 3], SurfaceError> {
+        // v0 = S(0,0), v1 = S(0,1), v2 = S(1,1), v3 = S(1,0).
+        let [a, b, c, d] = Self::CORNERS;
+        let (u, v) = (p.x(), p.y());
+        let w = [(1.0 - u) * (1.0 - v), (1.0 - u) * v, u * v, u * (1.0 - v)];
+        Ok([0, 1, 2].map(|k| w[0] * a[k] + w[1] * b[k] + w[2] * c[k] + w[3] * d[k]))
+    }
+    fn derivs(&self, _: Uv) -> Result<SurfaceDerivs, SurfaceError> {
+        Err(SurfaceError::Degenerate)
+    }
+    fn bezier_patches(&self, r: ParamRect) -> Result<Vec<RationalBezierPatch>, SurfaceError> {
+        let at = |u: f64, v: f64| self.eval(uv(u, v)).unwrap();
+        Ok(vec![RationalBezierPatch {
+            deg_u: 1,
+            deg_v: 1,
+            points: vec![
+                at(r.u0, r.v0),
+                at(r.u0, r.v1),
+                at(r.u1, r.v0),
+                at(r.u1, r.v1),
+            ],
+            weights: vec![1.0; 4],
+            separable_weights: true,
+        }])
+    }
+}
+
+#[test]
+fn a_concave_projected_quadrangle_takes_one_triangle_as_the_polygon() {
+    // Fig. 4(a), `:361-369`: Theorem A.1 with one of the two triangles. The
+    // dart's two triangles are △v0 v1 v3 and △v1 v2 v3; the corner each
+    // lacks is √(1 + 0.4²) from it (its nearest point is v1).
+    let whole = ParamRect {
+        u0: 0.0,
+        u1: 1.0,
+        v0: 0.0,
+        v1: 1.0,
+    };
+    let b = quad_bound(&Dart, whole).unwrap();
+    let QuadBound::Triangle { dist } = b else {
+        panic!("the projected quadrangle is concave: {b:?}")
+    };
+    assert!((dist - 1.16_f64.sqrt()).abs() <= 1e-14, "{dist}");
+    assert!(b.within(dist) && !b.within(dist * (1.0 - 1e-9)));
+    let far = sampled_distance_to_the_two_triangles(&Dart, whole, 32);
+    assert!(far <= dist + 1e-14);
+    // A sub-rectangle away from the reflex corner is convex again.
+    let quarter = ParamRect {
+        u0: 0.5,
+        u1: 1.0,
+        v0: 0.0,
+        v1: 0.5,
+    };
+    assert!(matches!(
+        quad_bound(&Dart, quarter).unwrap(),
+        QuadBound::Convex { .. }
+    ));
+}
+
+#[test]
+fn subdivision_cells_tile_the_rectangle_and_share_their_edges() {
+    let r = ParamRect {
+        u0: 0.1,
+        u1: 0.1 + 2.0 * PI,
+        v0: -1.0,
+        v1: 0.3,
+    };
+    let (nu, nv) = (12, 5);
+    let cells: Vec<ParamRect> = subdivision_cells(r, nu, nv).collect();
+    assert_eq!(cells.len(), nu * nv);
+    assert_eq!(cells[0].u0.to_bits(), r.u0.to_bits());
+    assert_eq!(cells[0].v0.to_bits(), r.v0.to_bits());
+    assert_eq!(cells[nu * nv - 1].u1.to_bits(), r.u1.to_bits());
+    assert_eq!(cells[nu * nv - 1].v1.to_bits(), r.v1.to_bits());
+    for i in 0..nu {
+        for j in 0..nv {
+            let c = cells[i * nv + j];
+            if i + 1 < nu {
+                assert_eq!(c.u1.to_bits(), cells[(i + 1) * nv + j].u0.to_bits());
+            }
+            if j + 1 < nv {
+                assert_eq!(c.v1.to_bits(), cells[i * nv + j + 1].v0.to_bits());
+            }
+        }
+    }
+}
+
+#[test]
+fn uniform_level_of_a_cylinder_is_the_closed_form() {
+    // One turn from four quarter patches: at level L a cell spans
+    // π / 2^(L+1), and passes when r(sec h − cos h) < d_ε, h its half span.
+    let s = &surfaces()[1];
+    let Surface::Cylinder { radius: r, .. } = *s else {
+        panic!("the cylinder fixture")
+    };
+    let turn = ParamRect {
+        u0: 0.0,
+        u1: 2.0 * PI,
+        v0: 0.0,
+        v1: 3.0,
+    };
+    for d_eps in [0.3 * r, 1e-2 * r, 1e-4 * r] {
+        let want = (0..24)
+            .find(|&l| {
+                let h: f64 = PI / f64::from(1u32 << (l + 2));
+                r * (1.0 / h.cos() - h.cos()) < d_eps
+            })
+            .unwrap();
+        let got = uniform_subdivision_level(s, turn, (4, 1), d_eps, 12).unwrap();
+        assert_eq!(got, Some(want), "d_ε = {d_eps:e}");
+        // One level coarser, some sub-patch fails.
+        if want > 0 {
+            let (nu, nv) = (4usize << (want - 1), 1usize << (want - 1));
+            assert!(
+                subdivision_cells(turn, nu, nv).any(|c| !quad_bound(s, c).unwrap().within(d_eps))
+            );
+        }
+    }
+    // A tolerance no level within the cap reaches is `None`, not a guess.
+    assert_eq!(
+        uniform_subdivision_level(s, turn, (4, 1), 1e-9 * r, 3).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn uniform_level_holds_every_surface_to_d_eps() {
+    // At the level returned, the mesh of the whole rectangle — every cell's
+    // two triangles — is within d_ε of the surface, on every instance.
+    let mut rng = Lcg(43);
+    for s in surfaces() {
+        let r = match s {
+            Surface::Sphere { .. } => ParamRect {
+                u0: 0.0,
+                u1: FRAC_PI_2,
+                v0: 0.0,
+                v1: FRAC_PI_2,
+            },
+            Surface::Cone { .. } => ParamRect {
+                u0: 0.3,
+                u1: 0.3 + PI,
+                v0: 0.0,
+                v1: 2.0,
+            },
+            _ => random_cell(&s, &mut rng),
+        };
+        let d_eps = 2e-3;
+        let level = uniform_subdivision_level(&s, r, (2, 1), d_eps, 10)
+            .unwrap()
+            .unwrap_or_else(|| panic!("{s:?} reaches {d_eps:e} within ten levels"));
+        for cell in subdivision_cells(r, 2usize << level, 1usize << level) {
+            let far = sampled_distance_to_the_two_triangles(&s, cell, 6);
+            assert!(far < d_eps, "{s:?} level {level} {cell:?}: {far:e}");
+        }
+    }
+}

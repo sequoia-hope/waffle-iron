@@ -645,6 +645,12 @@ must absorb first.
 - [ ] One CDT per face with interior sampling, replacing the per-surface
       dispatch (tube, frustum, chart, universal cover, azimuth zipper), with
       cones included (N61), built on F5a's interface.
+      *(2026-12-30: the inventory, the order of conversion and the ten
+      places the paper leaves to a reading are
+      `specs/yang_f5b_stage1_one_cdt_per_face.md`; its first step, the
+      §4.1.1 test and the uniform level — `param_surface::quad_bound`,
+      `uniform_subdivision_level` — is built and pinned, unwired. Next: the
+      census of the level every corpus face would take.)*
 - [ ] **The d(T) refusal becomes the paper's per-triangle bound (N106):**
       accept the patch CDT, carry d(T) as each boundary triangle's d_ε(T)
       (§4.1.2 `:357-378`) into the consumers that read d_ε, retire I2d / I2e.
