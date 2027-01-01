@@ -107,11 +107,11 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N4 | RESOLVED | Face provenance via centroid-proximity, not §4.2.3 barycentric implicit mapping |
 | N5 | DELEGATED (A) | Stage-1 discretization bypasses the unified §4.1 d_ε-iterate + §4.1.2 CDT framework |
 | N6 | RESOLVED | §4.5.4 illegal self-intersection — detection SHIPPED 2026-07-17 (#173, two-layer); closed as detection-shipped by user ratification 2026-07-17; removal tracked under N2/#169 |
-| N7 | PERMANENT | Stage 3 uses closed-form algebraic SSI instead of §4.3 Newton/geometric optimization |
+| N7 | PERMANENT | Stage 3 uses closed-form algebraic SSI instead of §4.3 Newton/geometric optimization (2026-12-31: the closed form names the curve; WHICH curve an edge is on is read after §4.3's optimization of its points, `stage3_ssi::type_after_convergence`) |
 | N8 | RESOLVED | Stage 0 (§4.5.5 coplanar) verified NATIVE-need, not sidecar-delegated |
 | N9 | DELEGATED (A) | Planar non-convex / holed Stage-1 tessellation uses no-Steiner CDT (spade) |
 | N10 | DELEGATED (A) | Stage-5 intersection-edge classification gated by on-both-surfaces predicate (PR-YR18) |
-| N11 | DELEGATED (A) | sphere section `Circle` membership uses a projection-scaled radial band (PR-YR19) |
+| N11 | DELEGATED (A); 2026-12-31: the Stage-3 site is deleted (an edge is typed after its points converge) — the Stage-4 circle relocation guard stands | sphere section `Circle` membership uses a projection-scaled radial band (PR-YR19) |
 | N12 | DELEGATED (A) | Stage-6 face resolution ranks ties by exact-vs-band tier (PR-YR20) |
 | N13 | **RESOLVED** (2026-10-27, literature check `docs/audits/cherchi2020_lit_check.md`, independently reviewed: every AR1 deferral is now built — `create_tpi` `enforce.rs:525`, `check_single_no_coplanar_edge_intersection` `intersection_points.rs:773`, `classify_coplanar_pair` `:353-383`) | PR-CR-AR1 builds explicit+LPI points only; TPI deferred to AR2 (scope correction) |
 | N14 | DELEGATED (A) | PR-CR-AR2a point/edge insertion: readable `splitSingleTriangle` with a uniform on-edge check; structural LP… |
@@ -139,14 +139,14 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | N36 | DELEGATED (B) | Tolerance-vocabulary consolidation (TAU_EVAL) + named surviving divergences |
 | N37 | DELEGATED (B) | Sphere×cylinder and sphere×cone general position → procedural SurfacePair |
 | N38 | **RESOLVED 2026-12-30** (with N85: the cone arm reads the owner's one model-AABB `d_ε`; the per-band bound is read by no production path) | Stage-3 cone-owning-edge selection tol bound to the EDGE's OWN cone band |
-| N39 | DELEGATED (B) | Cone∩plane conic curve-distance amplification (the N38 follow-up) |
+| N39 | **RESOLVED 2026-12-31** (Stage 3 types an edge after its points converge, `specs/yang_f4_type_after_convergence.md`; the factor has no reader — `surface_pair_point_amplification` is a test-only oracle) | Cone∩plane conic curve-distance amplification (the N38 follow-up) |
 | N40 | DELEGATED (B) | Backtrack-spike normalization of chained-boolean-drift operand loops |
 | N41 | **RESOLVED 2026-11-06** (cancellation RETIRED, roadmap F2: subsumed by the N106 inc-2 separation; a residual membrane is a loud `s4-doubled-membrane` gate failure + §4.5 T4 site) | Doubled-membrane removal at the Stage-4 shell gate (the χ=3 sub-layer of the #146 non-2-manifold class) |
 | N42 | DELEGATED (B) | Stage-6 planar-face GROSS-non-planarity self-check (producer-contract enforcement for the #146 off-plane em… |
 | N43 | DELEGATED (B) | Stage-6 geometric attribution measures a `Plane` face by its triangle's WORST vertex, not the centroid (the… |
 | N44 | DELEGATED (B) | Mixed-orientation side-A faces in an n-ary coplanar plane group (M8 slice h, task #147) |
-| N45 | DELEGATED (B) | Stage-3 SSI position tie-break for CROSSING cone-apex generator lines (R0008, task #163) |
-| N46 | DELEGATED (B) | Exact cylinder∩plane generator-line membership band (R0026, task #164) |
+| N45 | **RESOLVED 2026-12-31** (Stage 3 types an edge, and the Stage-4 line relocation reads its line, from the edge's converged points — `specs/yang_f4_type_after_convergence.md`; `select_disjoint_line_by_distance` is a test-only oracle) | Stage-3 SSI position tie-break for CROSSING cone-apex generator lines (R0008, task #163) |
+| N46 | DELEGATED (B); 2026-12-31: no edge's line is chosen by the band at either stage (an edge is typed after its points converge) — the band stands as the Stage-4 line relocation's TRAVEL budget only | Exact cylinder∩plane generator-line membership band (R0026, task #164) |
 | N47 | **RESOLVED 2026-11-28** (the weld DELETED, roadmap F2: its call ahead of the §4.5.3 sweep went with its same-point pairs to N55's classes, and its call after the sweep had no result of its own — with it off every corpus result and every rotation-sweep line is the same, the Stage-5 sub-resolution collapse (N56) taking the segment between its band pairs) | Coincident relocated-vertex weld before topology emission (defensive producer invariant; render-collapse tw… |
 | N48 | HISTORICAL | Render-collapse twins (R0012/R0098) are GENUINE, sidecar-certified: root-caused to Stage-0 overlay near-coi… |
 | N49 | HISTORICAL | Refutation of N48's scoped fix: input-column snap breaks boundary-shared seams; the event-column merge must… |
@@ -228,7 +228,7 @@ Presented 2026-07-16; the user's answer (2026-07-17) was **"i have no opinion on
 | #137 diag | HISTORICAL | #137 (2026-07-15): C0065/R0074 — the torus∩plane solver EXISTS and RUNS; the blocker is mesh RESOLUTION nea… |
 | #137 diag 2 | HISTORICAL | #137 (2026-07-15, follow-up): resolution ALONE is not the fix — it flips the loud STOP into a silent-wrong … |
 
-**OPEN count (2026-12-22 — N124 added: the pre-scan exactness freeze, unledgered until now; N80 RESOLVED 2026-12-10 is counted): 37 standing + 36 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. 2026-12-05 — N111 RESOLVED: the cylinder arm of the patch merge deleted; N123 added: its plane arm, unledgered until now, with F6 as its remediation): 37 standing + 36 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt (N56 counts as standing since the owner signed its band on 2026-11-30). 2026-11-28, later still (N112 RESOLVED: the beyond-corner collapse deleted, F2): 36 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 75 items. Earlier 2026-11-28 (N47 RESOLVED: the coincident relocated-vertex weld deleted, F2): 37 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 76 items of paper-compliance debt. Earlier 2026-11-28 (N121 RESOLVED: the PR-KV9 junction-twin collapse deleted, F2): 37 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 77 items of paper-compliance debt. Earlier 2026-11-21 (N113 RESOLVED: run absorption, group absorption and corner re-homing deleted, F2): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-18 (N122 ledgered: the §4.4.1 domain chart's seams, degenerate edges and Delaunay metric, F2 increment 2): 39 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 79 items of paper-compliance debt. Earlier 2026-11-17, later (N119–N121 ledgered: the I6.6 pleat cancellation, the KV10/KV15 post-Stage-2 near-welds, the PR-KV9 junction-twin collapse; N113, N116, N117 and N25 amended): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-17 (N110–N118 ledgered: nine live mechanisms the matrix re-audit found with no entry — the Stage-6 envelope prepass, the cylinder patch merge, two Stage-4/5 fold repairs, the I6.5 wedge dedup, four Stage-0 reconciliation passes): 35 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. Earlier 2026-11-17 (N109 ledgered: vertex parameter coordinates from a closed-form inverse, F5a increment 3): 26 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 66 items of paper-compliance debt. Earlier 2026-11-15 (N108 ledgered: a crossing disc pair has no §4.5.5 overlay): 25 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-11-14 (N107 ledgered with the T9 curve-domain certificate): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-11-13 (N87 RESOLVED, both transits deleted): 23 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-11-06 (F2 — N41 RESOLVED, its cancellation retired): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-31 (F2 Step 2 rework — N106 ledgered): 24 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-10-30 (F2 Step 1 review fixes — N58 reopened, N105 ledgered): 23 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-30 (N104 ledgered — the Stage-3 typing gap behind N100 item 3's three measured cases): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (F4 Step 3 — N92 RESOLVED; after user sign-offs N24 PERMANENT, N103 PROPOSED → OPEN): 20 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 61 items of paper-compliance debt. Earlier 2026-10-27 (after the user's sign-offs: N24 PERMANENT, N103 PROPOSED → OPEN): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (after N98 RESOLVED): 20 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after N103 ledgered): 21 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 64 items of paper-compliance debt (N103 is the coincident-cylinder Stage 0 — an existing extension of §4.5.5, newly ledgered, not new code). Earlier 2026-10-27 (after N99 RESOLVED): 21 standing (the 19 below + N98, N100) + 40 DELEGATED (N13, N15, N17, N99 RESOLVED) + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after the literature check): 22 standing (the 19 below + N98, N99, N100) + 40 DELEGATED (N13, N15, N17 RESOLVED) + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-27 (D14 reopened by the user): 19 standing (the 18 below + D14) + 43 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt (unchanged total; D14 moved DELEGATED → OPEN). At 2026-10-17: 18 standing (N2, N74; N62 and N68 reopened; N80–N93 from the compliance matrix) + 44 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Before the matrix catch-up:** 2 standing + 44 DELEGATED + 1 PROPOSED = 47 items of paper-compliance debt (re-graded 2026-10-14 under A15.7; the DELEGATED set is N5, N9–N47, N55–N57 and D14 — N62 RESOLVED 2026-10-14 by the one §4.5.2 loop; the PROPOSED one is N64).** Pre-2026-10-14 text of this line: **OPEN count: 2** (N78 RESOLVED 2026-10-03 night; N77 is TAKEN and RESOLVED-but-GATED 2026-10-03 night — P0019 component-wise seam anchoring, flip owes a corpus run; **N78 is TAKEN, added 2026-10-03 night-later** — the edge-pinch arm runs at a SECOND site where the pinch is Stage 4's own, not the arrangement's; remediation BUILT and GATED OFF (`YANG_EDGE_PINCH_ENTRY_ONLY=1`), P0020 and its lineage both convert, flip owes a corpus run; the next free number is **N79**. N77 reserved elsewhere. N76 is TAKEN and RESOLVED 2026-10-03 night; N69 RESOLVED-pending-corpus; N74, added 2026-10-03 night — the Stage-6 pinch-sheet emission gap, netted loud at the consumer; N68 RESOLVED 2026-10-03 late night; N2 — its remit includes the §4.5.4 removal half transferred from N6 at the 2026-07-17 user-ratified closure; N60 RESOLVED 2026-08-26 — and N67, added 2026-10-03 with its remediation tracked in `specs/yang_p0013_tip_land_under_the_chord.md` §4 P3). **N69 moved OPEN → RESOLVED-pending-corpus 2026-10-03 late** — the §5 ray-graze remediation is landed always-on; what is outstanding is its `full_corpus_categorized` proof, not the capability. Capability gaps that are roadmap milestones, not deviations: M8 coplanar residue (task #130), M5 degree-4 SSI, KV6 revolve tail, #137 grazing-corner epic.
+**OPEN count (2026-12-31 — N39 and N45 RESOLVED: an intersection edge is typed after its points converge, at Stage 3 and at the Stage-4 line relocation, so the cone∩plane band factor and the line position tie-break have no reader; `scripts/faithfulness_score.sh` counts 37 OPEN + 33 DELEGATED + 2 PROPOSED = 72 items of paper-compliance debt. 2026-12-22 — N124 added: the pre-scan exactness freeze, unledgered until now; N80 RESOLVED 2026-12-10 is counted): 37 standing + 36 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. 2026-12-05 — N111 RESOLVED: the cylinder arm of the patch merge deleted; N123 added: its plane arm, unledgered until now, with F6 as its remediation): 37 standing + 36 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt (N56 counts as standing since the owner signed its band on 2026-11-30). 2026-11-28, later still (N112 RESOLVED: the beyond-corner collapse deleted, F2): 36 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 75 items. Earlier 2026-11-28 (N47 RESOLVED: the coincident relocated-vertex weld deleted, F2): 37 standing + 37 DELEGATED + 2 PROPOSED (N64, N94) = 76 items of paper-compliance debt. Earlier 2026-11-28 (N121 RESOLVED: the PR-KV9 junction-twin collapse deleted, F2): 37 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 77 items of paper-compliance debt. Earlier 2026-11-21 (N113 RESOLVED: run absorption, group absorption and corner re-homing deleted, F2): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-18 (N122 ledgered: the §4.4.1 domain chart's seams, degenerate edges and Delaunay metric, F2 increment 2): 39 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 79 items of paper-compliance debt. Earlier 2026-11-17, later (N119–N121 ledgered: the I6.6 pleat cancellation, the KV10/KV15 post-Stage-2 near-welds, the PR-KV9 junction-twin collapse; N113, N116, N117 and N25 amended): 38 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 78 items of paper-compliance debt. Earlier 2026-11-17 (N110–N118 ledgered: nine live mechanisms the matrix re-audit found with no entry — the Stage-6 envelope prepass, the cylinder patch merge, two Stage-4/5 fold repairs, the I6.5 wedge dedup, four Stage-0 reconciliation passes): 35 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 75 items of paper-compliance debt. Earlier 2026-11-17 (N109 ledgered: vertex parameter coordinates from a closed-form inverse, F5a increment 3): 26 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 66 items of paper-compliance debt. Earlier 2026-11-15 (N108 ledgered: a crossing disc pair has no §4.5.5 overlay): 25 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-11-14 (N107 ledgered with the T9 curve-domain certificate): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-11-13 (N87 RESOLVED, both transits deleted): 23 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-11-06 (F2 — N41 RESOLVED, its cancellation retired): 24 standing + 38 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-31 (F2 Step 2 rework — N106 ledgered): 24 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 65 items of paper-compliance debt. Earlier 2026-10-30 (F2 Step 1 review fixes — N58 reopened, N105 ledgered): 23 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-30 (N104 ledgered — the Stage-3 typing gap behind N100 item 3's three measured cases): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (F4 Step 3 — N92 RESOLVED; after user sign-offs N24 PERMANENT, N103 PROPOSED → OPEN): 20 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 61 items of paper-compliance debt. Earlier 2026-10-27 (after the user's sign-offs: N24 PERMANENT, N103 PROPOSED → OPEN): 21 standing + 39 DELEGATED + 2 PROPOSED (N64, N94) = 62 items of paper-compliance debt. Earlier 2026-10-27 (after N98 RESOLVED): 20 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after N103 ledgered): 21 standing + 40 DELEGATED + 3 PROPOSED (N64, N94, N103) = 64 items of paper-compliance debt (N103 is the coincident-cylinder Stage 0 — an existing extension of §4.5.5, newly ledgered, not new code). Earlier 2026-10-27 (after N99 RESOLVED): 21 standing (the 19 below + N98, N100) + 40 DELEGATED (N13, N15, N17, N99 RESOLVED) + 2 PROPOSED (N64, N94) = 63 items of paper-compliance debt. Earlier 2026-10-27 (after the literature check): 22 standing (the 19 below + N98, N99, N100) + 40 DELEGATED (N13, N15, N17 RESOLVED) + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Earlier 2026-10-27 (D14 reopened by the user): 19 standing (the 18 below + D14) + 43 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt (unchanged total; D14 moved DELEGATED → OPEN). At 2026-10-17: 18 standing (N2, N74; N62 and N68 reopened; N80–N93 from the compliance matrix) + 44 DELEGATED + 2 PROPOSED (N64, N94) = 64 items of paper-compliance debt. Before the matrix catch-up:** 2 standing + 44 DELEGATED + 1 PROPOSED = 47 items of paper-compliance debt (re-graded 2026-10-14 under A15.7; the DELEGATED set is N5, N9–N47, N55–N57 and D14 — N62 RESOLVED 2026-10-14 by the one §4.5.2 loop; the PROPOSED one is N64).** Pre-2026-10-14 text of this line: **OPEN count: 2** (N78 RESOLVED 2026-10-03 night; N77 is TAKEN and RESOLVED-but-GATED 2026-10-03 night — P0019 component-wise seam anchoring, flip owes a corpus run; **N78 is TAKEN, added 2026-10-03 night-later** — the edge-pinch arm runs at a SECOND site where the pinch is Stage 4's own, not the arrangement's; remediation BUILT and GATED OFF (`YANG_EDGE_PINCH_ENTRY_ONLY=1`), P0020 and its lineage both convert, flip owes a corpus run; the next free number is **N79**. N77 reserved elsewhere. N76 is TAKEN and RESOLVED 2026-10-03 night; N69 RESOLVED-pending-corpus; N74, added 2026-10-03 night — the Stage-6 pinch-sheet emission gap, netted loud at the consumer; N68 RESOLVED 2026-10-03 late night; N2 — its remit includes the §4.5.4 removal half transferred from N6 at the 2026-07-17 user-ratified closure; N60 RESOLVED 2026-08-26 — and N67, added 2026-10-03 with its remediation tracked in `specs/yang_p0013_tip_land_under_the_chord.md` §4 P3). **N69 moved OPEN → RESOLVED-pending-corpus 2026-10-03 late** — the §5 ray-graze remediation is landed always-on; what is outstanding is its `full_corpus_categorized` proof, not the capability. Capability gaps that are roadmap milestones, not deviations: M8 coplanar residue (task #130), M5 degree-4 SSI, KV6 revolve tail, #137 grazing-corner epic.
 
 ---
 
@@ -1711,6 +1711,41 @@ Documented in the PR-YR9 spec; recorded here for ledger completeness.
 **Sign-off:** *signed off* — sound in-scope substitution, mirroring the N1
 rationale.
 
+**Amendment (2026-12-31, roadmap F4 — an intersection edge is typed after
+its points converge; `specs/yang_f4_type_after_convergence.md`).** The entry's
+"the relevant arc is selected by endpoint containment" is no longer how the
+curve is chosen. `stage3_ssi::type_after_convergence` runs §4.3's
+optimization on each of the edge's points first (`converge_onto_pair`: the
+geometric method of §4.3.2, and App. C's Newton where the tangent planes
+are parallel), and the edge's curve is the one closed-form candidate that
+holds every converged point within `d_p` (`:535-537`). No mesh position is
+tested against a band, no edge direction against a tangent, and no rule
+names a curve kind. No solution, or converged points that name no one
+curve (one on each of two branches, or both where two branches cross), is
+the paper's solving failure (`:528-532`) and goes to the §4.5.2 loop as the
+`AmbiguousCurve` T1 failure it was. Measured before it was built, print-only
+beside the band reading on all 23,182,163 intersection edges of the corpus:
+23,181,919 named the same curve (29,185 of them along a line of tangency,
+by the Newton), 218 are named where the band reading stopped, 16 have a
+point on each of two branches (`F0059`), 4 have no solution (`P0026`), 6
+stop both ways, and none is named differently (spec §4). What stays this
+entry's signed substitution is that a closed form NAMES the curve at all:
+the paper's intersection is the polyline of converged points. Three
+readings are UNSIGNED (spec §6): `d_p` is taken at the point's magnitude;
+the closed form is read after convergence; a curve is an edge's when it
+holds both converged endpoints. The Stage-4 line relocation reads its line
+the same way (`stage4_correct.rs`, the `Curve::LineSegment` arm): with
+Stage 3 converted and that site still choosing by a band on the mesh
+positions, two parallel cylinders touching along a line stopped there under
+three rigid motions the corpus does not hold (`C0043` motions 1 and 2,
+`C0056` motion 3 — a chord point beside the line of tangency is 5.5e-2
+from it). Stage 4 re-derives the line from the same points with the same
+function; it does not yet carry Stage 3's answer. What Stage 4 still reads
+from bands is how far a relocation may TRAVEL (the line loop's budget, N46;
+the cylinder×cylinder ellipse gate; the sphere circle guard, N11).
+Pins: `tests_unit/s43_type_after_convergence.rs` (seven);
+`test-harness` `rigid_motion_sweep::a_line_of_tangency_moved_rigidly_is_the_unmoved_body`.
+
 **Amendment (2026-10-17, compliance matrix M-8 / M-3).** Two corrections.
 (1) "§4.3.4 curvature-based polyline refinement … not implemented" is
 stale: §4.3.4 (`:576-592`) is PARTIAL — `stage4_construct.rs:2777`
@@ -1893,6 +1928,17 @@ fallback (sidecar parity byte-identical). Yang §4.2.3 is the paper anchor.
 ### N11 — sphere section `Circle` membership uses a projection-scaled radial band (PR-YR19)
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); recommended default applied (batch A). N5 reopens if NURBS/Bézier support is ever scheduled.
+
+**Amendment (2026-12-31, roadmap F4 — an intersection edge is typed after
+its points converge; `specs/yang_f4_type_after_convergence.md`).** The Stage-3
+site is deleted: `build_intersection_curves` no longer tests a mesh point
+against the section circle, so it carries no sphere radius and no radial
+factor; a sphere section's edge is typed from its converged points like
+any other (pin `a_small_circle_near_a_pole_holds_its_converged_points`:
+the flat band refuses the point, the converged point is on the circle).
+`curve_contains_point` is a test-only oracle. What stands is the Stage-4
+`vert_circle` relocation guard and its per-component bands, which this
+entry now names alone.
 
 **Code location:** `crates/yang-rs/src/stage3_ssi.rs` — `curve_contains_point` (`:296`; the
 `Circle` arm, plus its caller `build_intersection_curves` `:768` threading
@@ -3529,6 +3575,16 @@ R0003 probe + mutation-killable units.
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
 
+**State (2026-12-31): RESOLVED.** (roadmap F4 — an intersection edge is typed after
+its points converge; `specs/yang_f4_type_after_convergence.md`.) The
+factor's one reader was the Stage-3 `point_tol` closure, deleted with the
+band it scaled: an edge of a cone∩plane conic is typed from its converged
+points, and on the corpus every such edge's converged points name the
+curve the band reading chose (spec §4). `surface_pair_point_amplification` is kept
+as a test-only oracle (`tests_unit/m5_case_iv.rs`). The owner's sign-off is
+not needed for a reading that is no longer taken; the text below is kept as
+the record of it.
+
 **Date:** 2026-07-14 (task #161). **Class:** correctness/faithfulness fix —
 the Stage-3 conic membership metric omitted the surface-gradient-angle
 amplification, so the flat chord band under-admitted grazing cone∩plane
@@ -4035,6 +4091,21 @@ entry per P2 Yang-increment clarification.
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
 
+**Amendment (2026-12-31, roadmap F4 — an intersection edge is typed after
+its points converge; `specs/yang_f4_type_after_convergence.md`).** The Stage-3
+block is deleted with the direction rule and the parallel-line rule beside
+it: two generators through an apex are told apart by the edge's converged
+points, each of which is on one generator (pin
+`two_generators_through_an_apex_are_told_apart_by_the_converged_points`:
+a band the size of the rival's distance admits both; the converged points
+name one). `select_disjoint_parallel_line` is a test-only oracle.
+The Stage-4 line relocation (`stage4_correct.rs`, the `Curve::LineSegment`
+arm) called `select_disjoint_line_by_distance` for the same choice; it now
+reads its line from the edge's converged endpoints with the function Stage
+3 uses, and the rule has no reader outside the tests. **State (2026-12-31):
+RESOLVED.** The owner's sign-off is not needed for a reading that is no
+longer taken; the text below is kept as the record of it.
+
 **Where:** `crates/yang-rs/src/stage3_ssi.rs` — `build_intersection_curves`:
 a new `matched > 1` block after the R0072 parallel-line block. Supported by a
 refactor of `crates/yang-rs/src/stage4_relocate.rs`: the disjoint
@@ -4101,6 +4172,17 @@ advancing past Stage-3. Deviation entry per P2 Yang-increment clarification.
 ### N46 — Exact cylinder∩plane generator-line membership band (R0026, task #164)
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
+
+**Amendment (2026-12-31, roadmap F4 — an intersection edge is typed after
+its points converge; `specs/yang_f4_type_after_convergence.md`).** The Stage-3
+site is deleted: a cylinder's generator is the edge's curve when it holds
+the edge's converged points (pin
+`two_near_generators_of_a_grazing_plane_are_told_apart`). The Stage-4 line
+relocation (`stage4_correct.rs`, the `Curve::LineSegment` arm) reads its
+line the same way. `cyl_plane_generator_band` is still computed there, as
+`LineReloc::band_budget`: how far the line loop lets a vertex travel before
+it records a §4.5.1 stop. That travel budget is what this entry now names;
+no edge is typed by it.
 
 **Where:** `crates/yang-rs/src/stage4_relocate.rs` — new
 `cyl_plane_generator_band(surf0, surf1, tol)`; wired into BOTH line-selection

@@ -313,10 +313,47 @@ a grid mesh, not the rule. Stage 4 does split the lines: read with
 with the `2 × A cap + 2 × B lateral` signature, the six among them, and
 no edge of either line is over-2 at any checkpoint after the entry split
 (the landed build carries each line as one over-2 edge to the end of the
-stage and passes). The six edges are each the first edge of a line from
-the rim, to the first grid row (0.225 = three quarters of the radius), so
-what joins them again is after Stage 4 and is unread. The band family
-does not wire while it stands.
+stage and passes).
+
+Read in the render mesh (a print of every render edge on the two lines,
+with its uses and faces): the kernel does emit one copy of each line per
+piece, four solids, and the verdict is the oracle's reading of them. The
+oracle reads a line pinch from render edges used four times, by four
+faces that pair as the B-Rep backs (`line_pinch_sheets`). Under the
+switch the lateral faces are sampled every 0.0375 along the line and the
+caps every 0.075, so in the middle of each line the two pieces' lateral
+faces pair with each other bit for bit, and the two caps with each other
+— two-use edges across the two pieces, between faces that share no
+B-Rep edge — and only the first edge from each rim, where all four
+samplings agree, is used four times. The six are accepted as backed; the
+sheets then joined across the middle are not the pieces, and each fails
+alone. The landed build has the same T-junctions along the line (render
+edges used once, which the quantized pairing closes) and no two-use edge
+across the pieces. So this is an oracle rule to extend, in the harness,
+with the wiring: a two-use edge whose two faces share no B-Rep edge is
+two sheets' edges at one place, not a pairing, and the edges the exact
+pairing leaves join only triangles of one face or of two faces that
+share a B-Rep edge. Confirmed on a scratch build of the harness with
+that rule: each of the four pieces reads closed and `F0060` is CORRECT
+under the switch with every check passing, as it is on the landed
+Stage 1. The rule can only split sheets, and every sheet must still
+close alone.
+
+**Run 5** is run 4 over the typing F4 landed
+(`specs/yang_f4_type_after_convergence.md`: Stage 3 and the Stage-4 line
+relocation read an edge's curve from its converged points), with the
+edge of no length left untyped and the harness joining pinch sheets only
+across edges the B-Rep backs: **355C / 0W / 11E / 5EE / 3T**. `C0058`,
+`F0059` and `F0060` are CORRECT, and `R0044` with them. Five cases are
+left:
+
+| case | what stops | whose |
+|---|---|---|
+| `C0056` → TIMEOUT | twelve chord points beside the tangent generator are typed, then refused by the line loop's travel budget (`OffCurveBeyondChordBand` × 13); the loop climbs on one `DegenerateTriangle` a rung | this increment (the tangency mint on the grid) |
+| `C0063` → ERROR | `Stage1SelfContact`, one operand's own mesh | N88, increment 5 |
+| `R0019` → ERROR | kernel-v2 render: `patch triangle below render resolution` | kernel-v2 render tessellation |
+| `R0003` → TIMEOUT | not cleared inside the budget | cost of a rung on the grid (below) |
+| `P0026` ERROR → TIMEOUT | an adjudicated ERROR row either way | F4 |
 
 **Position against direction (measured, not in the tree).** Of the
 189,179 intersection edges of the landed corpus that more than one

@@ -294,6 +294,11 @@ pub(crate) fn ssi_curve_to_curve(c: ssi_rs::SsiCurve) -> Result<Curve, SsiRefine
 /// path: cylinder / cone / plane) is BYTE-IDENTICAL to the old flat-`tol`
 /// behavior. A near-tangent section (`r_circle ≤ MIN_FEATURE_SIZE`) fails closed
 /// (keeps the unscaled band) so the factor cannot blow up.
+///
+/// Test-only: Stage 3 types an edge after its points converge
+/// ([`crate::stage3_ssi::type_after_convergence`]), and this is the band
+/// reading that typing is compared against in the unit tests.
+#[cfg(test)]
 pub(crate) fn curve_contains_point(
     c: &ssi_rs::SsiCurve,
     p: Point3,
@@ -624,18 +629,96 @@ pub(crate) fn cone_chord_tol_for_owner(
     chord_tol_for_curved_owner(input, a, b, candidates, edge)
 }
 
+/// Yang §4.3.2 / §4.3.3 (`refs/text/yang2025_hybrid_boolean.txt:493-505`,
+/// `:518-534`): an intersection point of the two meshes optimized onto the
+/// two SURFACES — the geometric method (each surface linearized as its
+/// tangent plane, the point projected onto the planes' line), and Newton's
+/// method on `D(u, v, s, t) = S_A(u, v) − S_B(s, t)` where the tangent planes
+/// are parallel and the geometric step is not defined. `None` is the
+/// paper's solving failure: the optimization has no solution from `p`.
+///
+/// It reads the two surfaces and nothing else: no curve, no band, no face.
+/// Whether the converged point is inside its faces is not read here (matrix
+/// `4.3-14`; T2 and T9 read it after Stage 4).
+pub(crate) fn converge_onto_pair(p: Point3, s0: Surface, s1: Surface) -> Option<Point3> {
+    crate::stage4_relocate::relocate_onto_implicit_pair(p, s0, s1).or_else(|| {
+        crate::stage4_tangency::solve_parametric_pair_newton(p, p, s0, s1).map(|sol| sol.point)
+    })
+}
+
+/// What the converged points of an intersection edge say of its curve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ConvergedTyping {
+    /// One returned curve, by index, holds every converged point.
+    Curve(usize),
+    /// The optimization has no solution from one of the points.
+    NoSolution,
+    /// The points converged and this many returned curves hold them all:
+    /// none, or more than one (the points lie where two branches cross).
+    HeldBy(usize),
+}
+
+/// The curve of an intersection edge, read after its points converge (Yang
+/// §4.3, `:521-534`). The paper optimizes each intersection point of the
+/// meshes onto the two surfaces and takes what it converges to as "an
+/// accurate intersection point … that lies on both S_A and S_B"; it tests
+/// no mesh position against any band. Here each of `pts` is converged by
+/// [`converge_onto_pair`] and the edge's curve is the one of `returned` —
+/// the closed-form intersection of the two surfaces (N7) — that holds every
+/// converged point within the paper's `d_p` (`:535-537`, `10⁻⁷`, at the
+/// point's own magnitude).
+///
+/// A point where two branches cross is held by both, and the edge's other
+/// point says which branch the edge is on; an edge with one point on each
+/// branch is held by neither.
+pub(crate) fn type_after_convergence(
+    returned: &[ssi_rs::SsiCurve],
+    s0: Surface,
+    s1: Surface,
+    pts: &[Point3],
+) -> ConvergedTyping {
+    let mut converged: Vec<Point3> = Vec::with_capacity(pts.len());
+    for &p in pts {
+        match converge_onto_pair(p, s0, s1) {
+            Some(q) => converged.push(q),
+            None => return ConvergedTyping::NoSolution,
+        }
+    }
+    let holds = |curve: &ssi_rs::SsiCurve| {
+        converged.iter().all(|&q| {
+            let scale = q.x().abs().max(q.y().abs()).max(q.z().abs());
+            crate::geom::ssi_curve_point_distance(curve, q)
+                .is_some_and(|d| d <= cad_primitives::TAU_MODEL * (1.0 + scale))
+        })
+    };
+    let mut held = 0usize;
+    let mut which = 0usize;
+    for (i, curve) in returned.iter().enumerate() {
+        if holds(curve) {
+            held += 1;
+            which = i;
+        }
+    }
+    if held == 1 {
+        ConvergedTyping::Curve(which)
+    } else {
+        ConvergedTyping::HeldBy(held)
+    }
+}
+
 /// PR-YR9: build the EXACT analytical `Curve` for each output intersection edge
 /// (spec §5.5). An intersection edge is an undirected mesh boundary edge whose
 /// incidence list has EXACTLY TWO entries with DIFFERENT `InputId` — it lies on
 /// one surface of input A and one of input B.
 ///
 /// For each such edge: convert both surfaces to `QuadricSurface`, call
-/// `ssi_rs::intersect`, derive the selection tolerance `tol` from the
-/// CURVED-owning input's Stage-1 chord bound (cylinder via `curved_chord_bound`,
-/// sphere via `sphere_chord_bound` — PR-YR15, cone via `cone_chord_tol_for_owner`
-/// — PR-YR17), and select the UNIQUE returned curve passing through BOTH mesh
-/// endpoints within `tol`. `matched != 1` is a
-/// P9/P10 LOUD stop (`AmbiguousCurve`) — never a silent polyline fallback.
+/// `ssi_rs::intersect`, and hold both endpoints to both surfaces within the
+/// CURVED-owning input's Stage-1 chord bound `tol` (the on-both-surfaces
+/// gate). The edge's curve is then read AFTER its points converge
+/// ([`type_after_convergence`], Yang §4.3): the one returned curve that
+/// holds every converged point. No solution, or points that name no one
+/// curve, is a P9/P10 LOUD stop (`AmbiguousCurve`) — never a silent polyline
+/// fallback.
 ///
 /// Plane∩Plane edges yield a `Line` → `LineSegment` (equal to the caller's
 /// fallback, so the planar corpus is unchanged); their `tol` is `TAU_WORK`
@@ -711,12 +794,7 @@ pub(crate) fn build_intersection_curves(
         // The producer-fault helpers' `candidates` argument is diagnostic-only
         // (untested); in this pre-intersect position we have no `returned.len()`
         // yet, so we pass `0`.
-        // PR-YR19: alongside `tol`, derive `source_radius` — `Some(R)` ONLY for
-        // a sphere-owning edge, so `curve_contains_point` scales the section
-        // `Circle`'s in-plane radial band by the propagated factor `(R/r_c)`
-        // (spec §2). Cylinder / cone / plane arms keep `None` (byte-identical to
-        // the pre-YR19 flat-band membership test).
-        let (tol, source_radius): (f64, Option<f64>) = if matches!(surf0, Surface::Cylinder { .. })
+        let tol: f64 = if matches!(surf0, Surface::Cylinder { .. })
             && matches!(surf1, Surface::Cylinder { .. })
         {
             // PR-KV9: cylinder × cylinder edge — the arrangement vertex sits
@@ -725,39 +803,24 @@ pub(crate) fn build_intersection_curves(
             // bounds (each endpoint is within its owner's band of its
             // surface; the crossing inherits both). The sum is the derived
             // combined bound, not widening.
-            (
-                chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?
-                    + chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?,
-                None,
-            )
+            chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?
+                + chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?
         } else if matches!(surf0, Surface::Cylinder { .. }) {
-            (chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?, None)
+            chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?
         } else if matches!(surf1, Surface::Cylinder { .. }) {
-            (chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?, None)
-        } else if let Surface::Sphere { radius, .. } = surf0 {
+            chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?
+        } else if matches!(surf0, Surface::Sphere { .. }) {
             // N85: the sphere owner's one model-AABB `d_ε` (`1e-2·2r√3` for
             // a lone sphere).
-            (
-                chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?,
-                Some(radius),
-            )
-        } else if let Surface::Sphere { radius, .. } = surf1 {
-            (
-                chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?,
-                Some(radius),
-            )
+            chord_tol_for_curved_owner(input0, a, b, 0, (s, e))?
+        } else if matches!(surf1, Surface::Sphere { .. }) {
+            chord_tol_for_curved_owner(input1, a, b, 0, (s, e))?
         } else if matches!(surf0, Surface::Cone { .. }) {
-            (
-                cone_chord_tol_for_owner(surf0, input0, a, b, 0, (s, e))?,
-                None,
-            )
+            cone_chord_tol_for_owner(surf0, input0, a, b, 0, (s, e))?
         } else if matches!(surf1, Surface::Cone { .. }) {
-            (
-                cone_chord_tol_for_owner(surf1, input1, a, b, 0, (s, e))?,
-                None,
-            )
+            cone_chord_tol_for_owner(surf1, input1, a, b, 0, (s, e))?
         } else {
-            (cad_primitives::TAU_WORK, None)
+            cad_primitives::TAU_WORK
         };
         // M5 torus arm increment 3b (spec `m5_surface_pair_curve.md` "Torus ×
         // plane" 3b, R0077): a TORUS-bearing edge folds in the torus owner's
@@ -980,74 +1043,6 @@ pub(crate) fn build_intersection_curves(
                 reason: SsiRefinementError::IntersectFailed(err),
             })?;
 
-        // PR-F3b: a `Line` candidate's membership band carries the propagated
-        // factor `r/√(r² − d²)` (the radial chord deficit measured in the
-        // cutting plane's in-plane metric) — same derivation as the PR-YR19
-        // sphere section circle's `(R/r_c)` scaling. Conic candidates keep
-        // the unscaled `tol` byte-for-byte.
-        let line_amp = line_band_amplification(surf0, surf1);
-        // N46 (task #164): a `cylinder ∩ plane` generator LINE uses the EXACT
-        // worst-case band `√(B_in² + tol²)` (the concave radial→perpendicular
-        // metric), superseding `line_amp`'s first-order tangent estimate which
-        // UNDER-admits near tangency (R0026's spurious `AmbiguousCurve{2,0}`).
-        // `None` (non-cyl/plane, plane-misses, or merged-generator tangency)
-        // falls back to the `line_amp` path unchanged. Scoped here so the
-        // cyl∩cyl Steinmetz and cone-apex line paths keep their current band.
-        let cyl_plane_gen_band = cyl_plane_generator_band(surf0, surf1, tol);
-        // PR-KV9: cylinder×cylinder pairs carry the per-point gradient
-        // amplification (membership measured against the band intersection
-        // of BOTH surfaces; diverges at surface tangency — the Steinmetz
-        // crossing points — where the tangent-direction discriminator below
-        // takes over).
-        let cyl_pair: Option<((Point3, Vector3), (Point3, Vector3))> = match (surf0, surf1) {
-            (
-                Surface::Cylinder {
-                    axis_point: p1,
-                    axis_dir: d1,
-                    ..
-                },
-                Surface::Cylinder {
-                    axis_point: p2,
-                    axis_dir: d2,
-                    ..
-                },
-            ) => Some(((p1, d1), (p2, d2))),
-            _ => None,
-        };
-        // N39 (task #161): a CONE∩PLANE conic (ellipse ⊥/oblique section,
-        // hyperbola for a plane ∥ axis, parabola for a plane ∥ generator)
-        // carries the per-point gradient-angle amplification `1/sin α` between
-        // the cone normal and the plane normal — the conic analog of the
-        // `cyl_cyl` factor. A grazing (small-α) cut places the mesh chord point
-        // legitimately further from the exact curve than the raw cone chord
-        // sagitta; without this factor the flat band under-admits and Stage-3
-        // raises a spurious `AmbiguousCurve`. `None` (apex singularity /
-        // tangency) keeps the flat band + tangent discriminator.
-        let cone_plane: Option<(Surface, Surface)> = match (surf0, surf1) {
-            (c @ Surface::Cone { .. }, p @ Surface::Plane { .. })
-            | (p @ Surface::Plane { .. }, c @ Surface::Cone { .. }) => Some((c, p)),
-            _ => None,
-        };
-        let point_tol = |x: Point3, curve: &ssi_rs::SsiCurve| -> f64 {
-            match curve {
-                ssi_rs::SsiCurve::Line { .. } => {
-                    cyl_plane_gen_band.unwrap_or_else(|| line_amp.map_or(tol, |a| a * tol))
-                }
-                ssi_rs::SsiCurve::Ellipse { .. }
-                | ssi_rs::SsiCurve::Hyperbola { .. }
-                | ssi_rs::SsiCurve::Parabola { .. } => {
-                    if let Some((c1, c2)) = cyl_pair {
-                        // Steinmetz ellipse: two-cylinder radial amplification.
-                        cyl_cyl_point_amplification(x, c1, c2).map_or(f64::INFINITY, |a| a * tol)
-                    } else if let Some((cone, plane)) = cone_plane {
-                        surface_pair_point_amplification(x, cone, plane).map_or(tol, |a| a * tol)
-                    } else {
-                        tol
-                    }
-                }
-                _ => tol,
-            }
-        };
         // Witness-aware selection points (spec §3c): in provenance-override
         // mode only the endpoint(s) verified on both surfaces vouch for the
         // curve — the drifted endpoint cannot (its position is the defect) —
@@ -1067,141 +1062,20 @@ pub(crate) fn build_intersection_curves(
         } else {
             &sel_both
         };
-        let mut matched_idx: Option<usize> = None;
-        let mut matched = 0usize;
-        for (i, curve) in returned.iter().enumerate() {
-            if sel_pts
-                .iter()
-                .all(|&p| curve_contains_point(curve, p, point_tol(p, curve), source_radius))
-            {
-                matched += 1;
-                matched_idx = Some(i);
-            }
-        }
-
-        // PR-KV9: tangent-direction discrimination for multi-matches. Two
-        // curves through one region (the Steinmetz ellipses near their
-        // crossing) CROSS transversally, so the mesh edge's direction
-        // aligns with exactly one curve's tangent. Selected only with a
-        // clear margin; otherwise the loud ambiguity stands (P9 — a
-        // tie-break, never a band widening).
-        // All three tie-break blocks below are BOTH-endpoint machinery
-        // (their re-tests and their geometric premises assume two on-curve
-        // endpoints), so a provenance-overridden edge never enters them —
-        // a witness multi-match stays a loud `AmbiguousCurve` (P9).
-        if matched > 1 && !overridden {
-            let edge_dir = {
-                let d = [p_e.x() - p_s.x(), p_e.y() - p_s.y(), p_e.z() - p_s.z()];
-                normalize3(d)
-            };
-            let mid = Point3::new(
-                (p_s.x() + p_e.x()) / 2.0,
-                (p_s.y() + p_e.y()) / 2.0,
-                (p_s.z() + p_e.z()) / 2.0,
-            );
-            let mut scored: Vec<(f64, usize)> = Vec::new();
-            for (i, curve) in returned.iter().enumerate() {
-                if !(curve_contains_point(curve, p_s, point_tol(p_s, curve), source_radius)
-                    && curve_contains_point(curve, p_e, point_tol(p_e, curve), source_radius))
-                {
-                    continue;
-                }
-                if let Some(t) = curve_tangent_at(curve, mid) {
-                    let c = (t[0] * edge_dir[0] + t[1] * edge_dir[1] + t[2] * edge_dir[2]).abs();
-                    scored.push((c, i));
-                }
-            }
-            scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-            if scored.len() >= 2 && scored[0].0 > scored[1].0 + 0.1 {
-                matched = 1;
-                matched_idx = Some(scored[0].1);
-            }
-        }
-
-        // R0072: POSITION tie-break for near-coincident PARALLEL-line matches.
-        // A near-tangent `plane ∩ cylinder` secant returns two near-coincident
-        // parallel generators; both pass `curve_contains_point` (the `line_amp`
-        // near-tangency band inflation admits both), and the tangent pass above
-        // cannot separate them — parallel lines share a direction, so the
-        // cosine margin never fires. But the mesh edge lies on exactly ONE
-        // generator, which is nearer to BOTH endpoints. Select the candidate
-        // whose endpoint-distance interval lies strictly below every other
-        // matched candidate's (`hi_w < lo_j ∀ j≠w`): the winner's WORST endpoint
-        // still beats every rival's BEST, so the endpoints unambiguously lie on
-        // it. Margin-free and scale-free. If the intervals overlap (generators
-        // merged below mesh resolution — true-tangency territory), no candidate
-        // qualifies and the loud `AmbiguousCurve` stands (P9 — a proximity
-        // tie-break on geometry the on-both gate already verified, never a band
-        // widening). Spec: `specs/yr_r0072_parallel_line_position_tiebreak.md`.
-        if matched > 1 && !overridden {
-            // Collect the matched candidates that are lines, paired with their
-            // `returned` index; bail if any matched candidate is NOT a line (a
-            // mixed line/conic multi-match is not the parallel-generator case).
-            let mut cands: Vec<(Point3, Vector3)> = Vec::new();
-            let mut cand_idx: Vec<usize> = Vec::new();
-            let mut all_matched_are_lines = true;
-            for (i, curve) in returned.iter().enumerate() {
-                if !(curve_contains_point(curve, p_s, point_tol(p_s, curve), source_radius)
-                    && curve_contains_point(curve, p_e, point_tol(p_e, curve), source_radius))
-                {
-                    continue;
-                }
-                if let ssi_rs::SsiCurve::Line { point, dir } = curve {
-                    cands.push((*point, *dir));
-                    cand_idx.push(i);
-                } else {
-                    all_matched_are_lines = false;
-                    break;
-                }
-            }
-            if all_matched_are_lines && cands.len() == matched {
-                if let Some(wk) = select_disjoint_parallel_line(&cands, p_s, p_e) {
-                    matched = 1;
-                    matched_idx = Some(cand_idx[wk]);
-                }
-            }
-        }
-
-        // R0008: POSITION tie-break for CROSSING generator lines. A cutting
-        // plane through a cone's APEX sections it into TWO generator lines that
-        // CROSS at the apex — NOT parallel (so the R0072 block above bails), and
-        // when the mesh edge lies near the apex-plane, both generators are
-        // nearly aligned with the edge (so the tangent discriminator's 0.1
-        // cosine margin never fires). The edge lies on exactly ONE generator;
-        // the other is admitted only by the large cone chord band `tol`
-        // (R0008: a near-flat 88.95° cone, tol ≈ 2.81). The same disjoint
-        // perpendicular-distance interval criterion as R0072 selects it — sound
-        // for crossing lines because the endpoints lie on the true generator to
-        // chord accuracy (perp dist ~0) while the false one is a full band away
-        // (~2.6). Overlapping intervals (edge sitting AT the apex crossing) →
-        // the loud `AmbiguousCurve` stands (P9 — a proximity tie-break on
-        // geometry the on-both gate already verified, never a band widening).
-        // Spec `specs/yr_r0008_cone_apex_generators.md`.
-        if matched > 1 && !overridden {
-            let mut cands: Vec<(Point3, Vector3)> = Vec::new();
-            let mut cand_idx: Vec<usize> = Vec::new();
-            let mut all_matched_are_lines = true;
-            for (i, curve) in returned.iter().enumerate() {
-                if !(curve_contains_point(curve, p_s, point_tol(p_s, curve), source_radius)
-                    && curve_contains_point(curve, p_e, point_tol(p_e, curve), source_radius))
-                {
-                    continue;
-                }
-                if let ssi_rs::SsiCurve::Line { point, dir } = curve {
-                    cands.push((*point, *dir));
-                    cand_idx.push(i);
-                } else {
-                    all_matched_are_lines = false;
-                    break;
-                }
-            }
-            if all_matched_are_lines && cands.len() == matched {
-                if let Some(wk) = select_disjoint_line_by_distance(&cands, p_s, p_e) {
-                    matched = 1;
-                    matched_idx = Some(cand_idx[wk]);
-                }
-            }
-        }
+        // Yang §4.3 (`:521-534`): an intersection point of the meshes is
+        // optimized onto the two surfaces before anything is said of it —
+        // "if the distance between the two points converges to zero during
+        // the optimization process, an accurate intersection point is found
+        // that lies on both S_A and S_B". The curve the edge is on is the
+        // one that holds its converged points; where the optimization has
+        // no solution, or its points name no one curve, that is the
+        // paper's solving failure (`:528-532`) and stops loudly below.
+        let typing = type_after_convergence(&returned, surf0, surf1, sel_pts);
+        let (matched, matched_idx) = match typing {
+            ConvergedTyping::Curve(i) => (1, Some(i)),
+            ConvergedTyping::NoSolution => (0, None),
+            ConvergedTyping::HeldBy(n) => (n, None),
+        };
 
         let idx = match (matched, matched_idx) {
             (1, Some(idx)) => idx,
@@ -1238,14 +1112,15 @@ pub(crate) fn build_intersection_curves(
                         p_e.y(),
                         p_e.z()
                     );
-                    for (i, curve) in returned.iter().enumerate() {
-                        eprintln!(
-                            "  cand {i}: contains(s)={} contains(e)={} tol_s={:.3e} tol_e={:.3e} {curve:?}",
-                            curve_contains_point(curve, p_s, point_tol(p_s, curve), source_radius),
-                            curve_contains_point(curve, p_e, point_tol(p_e, curve), source_radius),
-                            point_tol(p_s, curve),
-                            point_tol(p_e, curve)
-                        );
+                    for (label, p) in [("s", p_s), ("e", p_e)] {
+                        let q = converge_onto_pair(p, surf0, surf1);
+                        eprintln!("  converged({label}) = {:?}", q.map(|q| q.as_array()));
+                        for (i, curve) in returned.iter().enumerate() {
+                            eprintln!(
+                                "    cand {i}: distance {:?} {curve:?}",
+                                q.and_then(|q| crate::geom::ssi_curve_point_distance(curve, q)),
+                            );
+                        }
                     }
                 }
                 return Err(YangError::SsiRefinementFailed {

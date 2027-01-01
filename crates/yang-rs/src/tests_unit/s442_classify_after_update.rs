@@ -373,8 +373,13 @@ fn a_curve_left_running_out_and_back_loses_its_point_on_the_whole_arrangement() 
     let _order = ClassifyAfterUpdate::on();
     let out = crate::boolean(&a, &b, BoolOp::Union, &backend)
         .unwrap_or_else(|e| panic!("C0058 pair, union, classify after update: {e:?}"));
-    // Corpus meta volume of C0058; the mesh under-fills by its chords.
-    let (vol, expect) = (signed_volume(out.as_mesh()), 2.0819348684923513);
+    // The exact union: πr²(2 + 3.5) less the common part, 0.6358139 by
+    // quadrature. The lens of the two infinite cylinders (16r³ / 3 sin 30°
+    // = 0.6826667, the figure the corpus meta's 2.0819349 was built from)
+    // reaches r / tan 15° = 1.49 along A's axis either way from the
+    // crossing at z = 1 and A's caps at z = 0 and z = 2 cut its two tips
+    // off. The mesh under-fills by its chords.
+    let (vol, expect) = (signed_volume(out.as_mesh()), 2.128787640385263);
     assert!(
         vol <= expect * 1.005 && vol >= 0.90 * expect,
         "union volume {vol} against {expect}"

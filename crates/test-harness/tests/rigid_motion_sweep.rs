@@ -507,6 +507,43 @@ fn p0027_moved_rigidly_is_the_unmoved_body() {
     }
 }
 
+/// Two parallel cylinders that touch along a line, moved rigidly, are the
+/// unmoved body: the customer, which the corpus does not hold, of the line
+/// relocation reading its line the way Stage 3 typed the edge (`yang-rs`
+/// `stage3_ssi::type_after_convergence`; ledger N7, N45, N46).
+///
+/// Beside a line of tangency a chord point of the arrangement is farther
+/// from the line than any chord band (5.5e-2 here), and its optimization
+/// onto the two surfaces lands on the line. With Stage 3 typing the edge
+/// from the converged points and the Stage-4 line relocation still choosing
+/// its line by a band on the mesh positions, these three builds stopped at
+/// the relocation with `AmbiguousCurve { candidates: 1, matched: 0 }`
+/// (measured 2026-12-31 on the rotation sweep; the corpus, seed 6 and every
+/// tier passed). The other motions of the two cases stop for reasons of
+/// their own and are not read here.
+#[test]
+fn a_line_of_tangency_moved_rigidly_is_the_unmoved_body() {
+    for (id, motions) in [("C0043", &[1u64, 2][..]), ("C0056", &[3][..])] {
+        let doc = load_case(id);
+        let reference = with_explicit_x_axes(&doc).expect("explicit axes");
+        let m0 = measure(&reference);
+        assert!(m0.errs.is_empty(), "{id} unmoved: {:?}", m0.errs);
+        for &k in motions {
+            let motion = motion(id, &doc, k);
+            let moved = rigid_motion(&reference, &motion).expect("rigid motion");
+            let m = measure(&moved);
+            let geo = surface_distance(&m0.tris, &m.tris, &motion).map(|d| d / extent(&m0.tris));
+            assert_eq!(
+                verdict(&m0, &m, geo),
+                "OK",
+                "{id} motion {k}: {} geo={geo:?} errs={:?}",
+                show(&m),
+                m.errs
+            );
+        }
+    }
+}
+
 /// F0076's first three operations with the circle's sketch spun about its
 /// own normal: the geometry is unchanged, only where the cylinder's rim
 /// samples fall. The union's exact volume must be the document's at every

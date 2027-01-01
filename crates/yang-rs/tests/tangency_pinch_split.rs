@@ -364,7 +364,9 @@ fn coplanar_30deg_symmetric_union_mints_its_tangent_points() {
 // =========================================================================
 // 2. The C0058 corpus geometry (app/tests/cases/assay/C0058): r=0.4, axis A
 //    +ẑ (depth 2 from origin), axis B (0.5,0,0.866) origin (-0.875,0,-0.5155)
-//    depth 3.5 — the authored asymmetric pair. Meta expected_volume 2.08193.
+//    depth 3.5 — the authored asymmetric pair. Meta expected_volume 2.08193
+//    takes the whole lens of the two INFINITE cylinders off; A's caps cut the
+//    lens's tips, and the exact union is 2.12879.
 // =========================================================================
 
 #[test]
@@ -383,11 +385,18 @@ fn c0058_authored_geometry_union_mints_its_tangent_points() {
     );
     let vol = assert_tangency_union(&a, &b, &sb, "C0058 authored");
 
-    // Corpus meta volume (chord-under-fill band; meta's own tol is 5%).
-    let expect = 2.0819348684923513;
+    // The exact union: πr²(2 + 3.5) less the common part, 0.6358139 by
+    // quadrature. The corpus meta's 2.0819349 subtracts the whole lens of
+    // the two infinite cylinders (16r³ / 3 sin 30° = 0.6826667), which
+    // reaches r / tan 15° = 1.49 along A's axis either way from the
+    // crossing at z = 1: A's caps at z = 0 and z = 2 cut its tips off. A
+    // mesh under-fills by its chords — 4.7 % at the natural density, 1.1 %
+    // one rung up — so a bound on the meta's figure held only while the
+    // mesh was coarse.
+    let expect = 2.128787640385263;
     assert!(
         vol <= expect * 1.005 && vol >= 0.90 * expect,
-        "pinch-split: C0058 union volume {vol} vs meta {expect}"
+        "pinch-split: C0058 union volume {vol} vs exact {expect}"
     );
 }
 

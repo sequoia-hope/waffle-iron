@@ -512,6 +512,30 @@ fix to a red main and for mechanism-free changes, and every use is logged.
 - **`tar x` restores old modification times and cargo then rebuilds
   nothing.** After swapping a crate's sources back from an archive, `touch`
   them, or the next binary is the previous sources'.
+- **A corpus meta's `expected_volume` is the authoring tool's figure, not
+  an exact one.** `C0058`'s takes the whole lens of two infinite cylinders
+  off; A's caps cut the lens's tips and the exact union is 2.12879, not
+  2.08193. A coarse mesh under-fills past the difference, so a bound on the
+  meta's figure fails only when the mesh gets finer. Derive the exact volume
+  before reading a "volume too large" as a wrong body.
+- **A probe's `eprintln!` does not reach the full-corpus log.** Each case
+  runs in a child process whose stderr the runner keeps. Write a census to a
+  file, one `write_all` per line, with `ASSAY_CASE` as its first field.
+- **An endpoint at a crossing of two branches is on both curves.** A rule
+  that wants one candidate strictly nearer than every rival at both ends
+  decides nothing for the edges that end at the crossing (a trial of one
+  turned six Steinmetz cases into errors). Ask which candidate holds every
+  point.
+- **Stage 3 and the Stage-4 line relocation read an edge's curve with one
+  function** (`stage3_ssi::type_after_convergence`). Change how one of them
+  chooses and the other refuses what the first typed: three moved builds of
+  two tangent cylinders stopped that way, and only the rotation sweep saw
+  them — the corpus, seed 6 and every tier passed. Run the sweep before
+  calling a Stage-3 or Stage-4 selection change held.
+- **The band family on the §4.1 grid is not wired** (2026-12-31). A scratch
+  switch gives 352C / 0W / 12E / 5EE / 5T, and `F0060` is WRONG under it
+  once Stage 3 lets it through. Read
+  `specs/yang_f5b_stage1_one_cdt_per_face.md` §5c before touching it.
 
 ## 5. Machine rules
 

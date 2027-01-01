@@ -1185,6 +1185,11 @@ pub(crate) fn cyl_cyl_point_amplification(
 /// tangency (`sin α → 0`, the band diverges), where the caller keeps the flat
 /// band and the tangent-direction discriminator decides — the SAFE fallback,
 /// never a silent everything-matches.
+///
+/// Test-only: Stage 3 types an edge after its points converge
+/// ([`crate::stage3_ssi::type_after_convergence`]), and this is the band
+/// reading that typing is compared against in the unit tests.
+#[cfg(test)]
 pub(crate) fn surface_pair_point_amplification(
     x: Point3,
     surf0: Surface,
@@ -1207,6 +1212,11 @@ pub(crate) fn surface_pair_point_amplification(
 /// PR-KV9: unit tangent of an ssi candidate curve at (the projection of)
 /// `x` — the tangent-direction discriminator for multi-matched candidates.
 /// `None` for curve types without a closed-form tangent here.
+///
+/// Test-only: Stage 3 types an edge after its points converge
+/// ([`crate::stage3_ssi::type_after_convergence`]), and this is the band
+/// reading that typing is compared against in the unit tests.
+#[cfg(test)]
 pub(crate) fn curve_tangent_at(curve: &ssi_rs::SsiCurve, x: Point3) -> Option<[f64; 3]> {
     match curve {
         ssi_rs::SsiCurve::Line { dir, .. } => Some(normalize3(dir.as_array())),
@@ -1358,6 +1368,11 @@ pub(crate) fn line_perp_distance(p: Point3, point: Point3, dir: Vector3) -> f64 
 /// proximity tie-break on geometry already gate-verified on both surfaces, never
 /// a band widening; genuine ambiguity is preserved. Spec
 /// `specs/yr_r0072_parallel_line_position_tiebreak.md`.
+///
+/// Test-only: Stage 3 types an edge after its points converge
+/// ([`crate::stage3_ssi::type_after_convergence`]), and this is the band
+/// reading that typing is compared against in the unit tests.
+#[cfg(test)]
 pub(crate) fn select_disjoint_parallel_line(
     cands: &[(Point3, Vector3)],
     p_s: Point3,
@@ -1400,6 +1415,7 @@ pub(crate) fn select_disjoint_parallel_line(
 /// sectioned through its apex, R0008) as well as parallel ones. P9: a proximity
 /// tie-break on geometry already gate-verified on both surfaces, never a band
 /// widening. Spec `specs/yr_r0008_cone_apex_generators.md`.
+#[cfg(test)]
 pub(crate) fn select_disjoint_line_by_distance(
     cands: &[(Point3, Vector3)],
     p_s: Point3,

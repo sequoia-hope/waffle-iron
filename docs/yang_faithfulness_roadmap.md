@@ -636,20 +636,30 @@ re-run. Specs: `specs/yang_452_cp_region.md` (L2, L3),
       such edges.*
 - [ ] T6 detection floor from the paper's d_ε (N89 item 2).
 - [ ] **An intersection edge is typed after its points converge**
-      (§4.3.2 `:497-520`, §4.3.3, Fig. 11(b); N11, N39, N45, N46 and the
-      direction rule). Stage 3 picks each edge's curve from the
-      arrangement's positions, inside a band of d_ε / sin α that has no
-      bound at a tangency, and by the edge's direction where two
-      branches are both inside it. The paper optimizes each point to the
-      intersection nearest it and merges what lands together; nothing is
-      typed against a band. Customers, measured with the band family on
-      the §4.1 grid (`specs/yang_f5b_stage1_one_cdt_per_face.md` §5c):
-      `C0058`, `F0059`, `F0060` (an edge 1e-15 long where two grids'
-      rulings cross within roundoff: no direction, both branches in the
-      band) and `C0056` (an edge 0.073 beside a tangent ruling, band
-      0.049). No case of the landed corpus stops there: the structured
-      Stage-1 arms keep rulings shared and rings paired, which is what
-      F5b's increment 3 removes.
+      (§4.3 `:521-534`; N7 with N11, N39, N45, N46;
+      `specs/yang_f4_type_after_convergence.md`). Stage 3 picked each
+      edge's curve from the arrangement's positions, inside a band of
+      d_ε / sin α that has no bound at a tangency, and by the edge's
+      direction where two branches were both inside it. The paper
+      optimizes each point onto the two surfaces and tests no mesh
+      position against a band.
+      *(Stage 3 converted 2026-12-31: `type_after_convergence` runs the
+      geometric method, and Newton where the tangent planes are parallel,
+      on the edge's points and takes the one closed-form curve that holds
+      them within d_p. Bands, direction rule and the two line-only
+      position rules are deleted from Stage 3, and the Stage-4 line
+      relocation reads its line the same way; N39 and N45 RESOLVED.
+      Measured first on 23,182,163 corpus edges: none named differently.
+      Left: Stage 4 re-derives the line instead of carrying Stage 3's
+      answer, and its bands still say how far a relocation may travel
+      (N11, N46, the cylinder×cylinder ellipse gate); the converged point
+      is not held to its faces' domains (matrix `4.3-14`); and F5b
+      increment 3's two
+      customers the conversion does not answer by itself — an edge of no
+      length at a crossing of two branches (`F0059` on the grid: Fig.
+      11(b)'s one point, lands with the increment) and a chain of chord
+      points beside a line of tangency, typed and then refused by the
+      line loop's travel budget (`C0056` on the grid).)*
 - **Re-adjudicate on touch:** N11, N38, N39, N45, N46 (Stage-3 membership
   bands), N29 (exact conic parameters versus the tangent-angle proxy).
 
@@ -900,3 +910,4 @@ the first known item.
 | 2026-12-30 | **F5b item 1: d_ε from the model's bounding box** (N85 RESOLVED, N38 with it; matrix `4.1-18` DEVIATES → FAITHFUL; `specs/yang_41_deps_from_bbox.md` §6). One operand-level `d_ε = 10⁻² · d` of the B-Rep model's AABB (`:391-395`) sizes every Stage-1 chain, chart, grid and patch, and every Stage 3 / 4 / 6 readback is that value; no per-kind scale is read. **Scoreboard: debt 73 (75 → 73), not-faithful rows 152 (153 → 152).** Corpus **359C / 0W / 10E / 5EE / 0T**: `F0064` → ERROR (`RefinementExhausted`, `MissedIntersection` ×3 at ×64 — its last site closes two thirds of a rung past the ceiling on a bound 2.56 × coarser), a named dip against F3's §4.5.2 loop. Rotation sweep 1,384 OK for 1,389: three builds lost loudly (`F0067` m1 on the coplanar wall, N25 / F6; `P0045` m3 on an operand's own chart face, F5b item 3; `R0059` m3 on kernel-v2 `VertexOffSurface`, N82 / N86, F6), one gained (`R0059` m0). Seed 6: 185C / 12E / 3T for 189C / 9E / 2T, no WRONG — a torus face with no bound of its own (F5b item 3), a relocation stop the loop takes no rung after (F3 L2b), a cone patch kernel-v2's render tessellation refuses (gate 3), and one build at the 600 s budget's edge that completes alone in 529 s. In the same commit, unwired: a face charted from its loops alone (`stage4_patch_chart::face_chart`, the §4.4.1 chart split into what it reads from triangles and what it reads from loops; spec `yang_f5b_stage1_one_cdt_per_face.md` §5b). On the corpus (21,720 curved-face rows, `YANG_S1_FACE_LOOP_CENSUS`) the loops' chart is the triangles' chart on all 21,641 disc, azimuth-band and cap rows, every hole on the period copy its outer loop encloses; torus tube bands (70) and loop-less spheres and tori (9) are refused by name. Nothing meshes a face from it yet. |
 | 2026-12-31 | **F5b item 3, increment 2: a cylinder or cone chart face is the §4.1.1 grid and one constrained triangulation** (`stage1_tessellate::face_mesh::mesh_face_on_chart`; N61 RESOLVED, N125 opened for the six readings §4.1.1–§4.1.2 leave to us, UNSIGNED; matrix `4.1-10`, `4.1-16` DEVIATES → PARTIAL; spec `yang_f5b_stage1_one_cdt_per_face.md` §6 item 2). The face is charted from its loops, the rectangle it covers is split four ways to Theorem A.2's bound at the face's d_ε, and the nodes inside go into one triangulation with the boundary. Deleted: the seed step and its halving ladder, `Stage1ChartChordBound`, the universal cover, the ribbon, the cone development (1,150 lines). A grid node beyond a chord as the surface sees it is left out as trimmed area; a triangle that faces against the surface between loop vertices re-samples its rim. **Scoreboard: debt 74 (73 → 74, N125), not-faithful rows 152 (PARTIAL 106 → 108, DEVIATES 35 → 33).** Corpus **359C / 0W / 10E / 5EE / 0T**, no case changes category; 3,718 face meshes in 66 cases. Rotation sweep 1,383 OK / 99 ERR / 10 DIFF for 1,384 / 98 / 10; seed 6 190C / 7E / 3T for 185C / 12E / 3T, 0 WRONG — six candidates gained, three of them on the deleted chart's own walls. Found by seed 6 and fixed in the same commit, kernel-v2, no Yang mechanism: a render triangle above its face's f32 floor and below its body's was a silent wrong mesh (candidate 176 on the new sampling; `P0007` motion 3 on the old one too); `body_subresolution_gate` refuses it typed at the face (`specs/kv2_patch_render_degeneracy_gate.md` §6c). Both are loud losses named against kernel-v2's render tessellation. |
 | 2026-12-31 | **F5b item 3, increment 3, first pieces: loops, seams and held points** (`stage1_tessellate::face_boundary_loops`, `stage4_patch_chart::orient_undirected_loops`, `FaceInside`; N125 items 7 and 8 added, UNSIGNED; matrix `4.1-22` reworded; spec `yang_f5b_stage1_one_cdt_per_face.md` §6 item 3, §5c). A face's edge lists are read as its loops and the seams it is cut at, a loop of one closed edge takes the direction its face needs, a point the face holds is a vertex of its one triangulation, and a band is cut at the seam its face has. Only the faces the mesher already takes reach them: the band family is not wired. **Scoreboard unchanged: debt 74, not-faithful rows 152.** Corpus **359C / 0W / 10E / 5EE / 0T**, `results.json` identical but one digit of `R0098` (kernel-v2's flip rule, `a4e69fa9`: the render flip pass never mints a triangle under the f32 height floor at the body's scale); rotation sweep 1,383 OK / 99 ERR / 10 DIFF with four lines differing by mesh hash alone; seed 6 190C / 7E / 3T, every candidate the same. **Measured, scratch switch, the band family on the grid: 352C / 0W / 12E / 5EE / 5T.** `R0044`'s WRONG of the earlier trial is the flip rule's and is gone; of the eight movers five (`C0056`, `C0058`, `F0059`, `F0060`, `P0026`) stop in Stage 3, which types an edge from the arrangement's positions against a band — F4's new item — and three are named elsewhere (`C0063` N88, `R0019` the render refusal, `R0003` 77 failures at 6.5 times the triangles). `F0060` under the switch is WRONG once Stage 3 lets it through (the line pinch's first edge from each rim), so nothing wires until it is read. |
+| 2026-12-31 | **F4: an intersection edge is typed after its points converge** (§4.3 `:521-534`; `stage3_ssi::type_after_convergence`, `converge_onto_pair`; spec `yang_f4_type_after_convergence.md`; N7 amended, N39 and N45 RESOLVED, N11 and N46 restated as Stage-4 travel budgets; matrix `4.3-02`, `-13`, `-14`, `-16` reworded, statuses unchanged). Stage 3 optimizes each point of an edge onto the two surfaces — the geometric method, Newton where the tangent planes are parallel — and the edge's curve is the one closed-form candidate that holds the converged points within d_p; no solution, or points that name no one curve, is the solving failure §4.5.2 already takes. The Stage-4 line relocation reads its line with the same function. Deleted from Stage 3: the d_ε / sin α membership bands, the 0.1-cosine direction rule, the two line-only position rules. Measured first, print-only, on all 23,182,163 intersection edges of the corpus: none named differently, 218 named where the band reading stopped. **Scoreboard: debt 72 (74 → 72), not-faithful rows 152.** Corpus 359C / 0W / 10E / 5EE / 0T, no mover; rotation sweep 1,383 OK / 99 ERR / 10 DIFF, no category mover (Stage 3 converted alone lost three moved builds of two tangent cylinders at the Stage-4 line arm; now pinned); seed 6 190C / 7E / 3T, every candidate the same. Left under the item: Stage 4 re-derives the line instead of carrying Stage 3's answer; the converged point is not held to its faces' domains. |

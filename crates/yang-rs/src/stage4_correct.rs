@@ -2363,83 +2363,48 @@ fn stage4_relocate_and_correct_inner(
                     })?;
                 let p_s = mesh.verts[s as usize];
                 let p_e = mesh.verts[e as usize];
-                // PR-F3b: the SAME propagated band as Stage-3 matching (the
-                // metric is shared, so every gate carries the factor).
-                // N46 (task #164): a `cylinder ∩ plane` generator uses the EXACT
-                // worst-case band `√(B_in² + tol²)` (superseding the first-order
-                // `line_band_amplification`, which under-admits near tangency —
-                // R0026's `AmbiguousCurve{2,0}` reaches THIS Stage-4 relocation
-                // once Stage-3 selection passes). Non-cyl/plane pairs keep the
-                // linear factor (cyl∩cyl Steinmetz, cone-apex lines).
+                // The edge's line is read the way Stage 3 typed the edge
+                // (`stage3_ssi::type_after_convergence`, §4.3 `:521-534`):
+                // its endpoints are optimized onto the two surfaces and the
+                // one candidate that holds both converged points is the
+                // line. No mesh position is tested against a band here, so
+                // this reading cannot refuse an edge Stage 3 typed (C0043
+                // and C0056 moved rigidly: a chord point beside a line of
+                // tangency is farther from the line than any chord band).
                 //
-                // CONE-APEX GENERATORS take the flat band, and that is the
-                // DERIVED value rather than a fallback default. Both helpers
-                // return `None` for a cone pair, so the amplification is 1.0 —
-                // which is exactly right here: the general membership factor is
-                // `1/‖ĝ_plane × ĝ_cone‖` (the form the cyl×plane `r/√(r²−d²)`
-                // specializes), and along a generator d̂ = â·cosα + û·sinα the
-                // cone's unit normal is `n̂_c = û·cosα − â·sinα`. A plane that
-                // meets the cone in TWO crossed generators contains the axis
-                // (`k = n̂·â = 0` — the AP-lines branch), so û = ±(n̂ × â) ⊥ n̂
-                // and â ⊥ n̂ give `n̂ · n̂_c = 0`: the gradients are exactly
-                // orthogonal, sin = 1, amplification = 1. The TANGENT-generator
-                // case (AP-line, one candidate) has n̂ ∥ n̂_c and a diverging
-                // factor; the flat band UNDER-admits there, so such an edge
-                // fails `matched_n == 1` and STOPs loud — the P9-correct
-                // posture, never a silent match. This matches Stage 3's Line
-                // band for the same pair byte-for-byte, so selection here
-                // cannot disagree with the selection that produced the edge.
+                // `line_tol` is the relocation's TRAVEL budget only (the
+                // gate of the line loop below): the owner chord band(s)
+                // carried into the line-distance metric — the exact
+                // worst case `√(B_in² + tol²)` for a cylinder ∩ plane
+                // generator (N46), the first-order factor for the other
+                // pairs, 1 for a cone's generators through its apex (the
+                // gradients are orthogonal there).
                 let line_tol = cyl_plane_generator_band(surf_a, surf_b, tol).unwrap_or_else(|| {
                     line_band_amplification(surf_a, surf_b).unwrap_or(1.0) * tol
                 });
-                let mut matched: Option<LineReloc> = None;
-                let mut matched_n = 0usize;
-                let mut matched_lines: Vec<(Point3, Vector3)> = Vec::new();
-                for c in &returned {
-                    if let ssi_rs::SsiCurve::Line { point, dir } = *c {
-                        if line_perp_distance(p_s, point, dir) <= line_tol
-                            && line_perp_distance(p_e, point, dir) <= line_tol
-                        {
-                            matched_n += 1;
-                            matched_lines.push((point, dir));
-                            matched = Some(LineReloc {
+                let typing = crate::stage3_ssi::type_after_convergence(
+                    &returned,
+                    surf_a,
+                    surf_b,
+                    &[p_s, p_e],
+                );
+                let (matched_n, matched) = match typing {
+                    crate::stage3_ssi::ConvergedTyping::Curve(i) => match returned[i] {
+                        ssi_rs::SsiCurve::Line { point, dir } => (
+                            1usize,
+                            Some(LineReloc {
                                 point,
                                 dir,
                                 band_budget: line_tol,
-                            });
-                        }
-                    }
-                }
-                // R0072: near-tangent plane∩cylinder yields two near-coincident
-                // parallel generators that both pass the band; the edge lies on
-                // exactly one. Break the tie by position (the disjoint-lowest
-                // endpoint-distance interval) — the SAME rule Stage 3 uses. If no
-                // unambiguous winner (overlapping intervals), the loud
-                // `AmbiguousCurve` below stands.
-                //
-                // R0008: this site used the R0072-only
-                // `select_disjoint_parallel_line` wrapper, whose mutual-parallelism
-                // precheck rejects the two CROSSING generators of a cone sectioned
-                // through its apex. Stage 3 was generalized to the
-                // parallelism-free core by N45 (#163, commit 9fca8393) and this
-                // site was not, so the two stages have been running DIFFERENT
-                // tie-breaks — a latent violation of the "selection here cannot
-                // disagree with Stage 3" contract this arm rests on. It was
-                // unobservable while every cone-apex edge STOPped earlier, in the
-                // pair match above. Calling the core restores the invariant; the
-                // criterion is identical for parallel candidates (the wrapper
-                // delegates to it), so the R0072 path is unchanged.
-                if matched_n > 1 {
-                    if let Some(wk) = select_disjoint_line_by_distance(&matched_lines, p_s, p_e) {
-                        let (point, dir) = matched_lines[wk];
-                        matched_n = 1;
-                        matched = Some(LineReloc {
-                            point,
-                            dir,
-                            band_budget: line_tol,
-                        });
-                    }
-                }
+                            }),
+                        ),
+                        // The edge is typed a line; a converged pair on a
+                        // curve of another kind is not this arm's to move.
+                        _ => (0, None),
+                    },
+                    crate::stage3_ssi::ConvergedTyping::NoSolution => (0, None),
+                    crate::stage3_ssi::ConvergedTyping::HeldBy(n) => (n, None),
+                };
                 let Some(lr) = (if matched_n == 1 { matched } else { None }) else {
                     // Stage-4 diagnosis probe (read-only, env-gated): this
                     // site reports the SAME `AmbiguousCurve` text as Stage 3's
