@@ -287,7 +287,10 @@ fn decide_run(
             stats.declined_nonmonotone += 1;
             return RunDecision::Decline;
         }
-    } else if total >= two_pi {
+    } else if total > two_pi + 1e-6 {
+        // An open run may sweep one whole turn: a circle pinched at one
+        // point starts at one copy of the pinch vertex and ends at the
+        // other. Past a turn the run laps itself.
         stats.declined_nonmonotone += 1;
         return RunDecision::Decline;
     }
@@ -1279,6 +1282,95 @@ mod tests {
         );
         // Loops stay stored-direction continuous.
         for f in &faces {
+            for (i, &ei) in f.outer_loop.iter().enumerate() {
+                let nxt = f.outer_loop[(i + 1) % f.outer_loop.len()];
+                assert_eq!(edges[ei as usize].end, edges[nxt as usize].start);
+            }
+        }
+    }
+
+    /// A circle pinched at one point (C0056 moved rigidly: the rim of a
+    /// blind hole that touches the rim of the cylinder it is cut in). The
+    /// run leaves one copy of the pinch vertex and arrives at the other a
+    /// whole turn later, so it is an OPEN run whose sweep is 2π. It is one
+    /// circle and is restored as arcs; left as per-segment edges, its
+    /// thousands of render chords cross the ring they touch.
+    #[test]
+    fn open_run_of_one_whole_turn_between_two_copies_of_a_pinch_vertex_merges() {
+        let c = circle([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 1.0);
+        let n = 24usize;
+        // 0..n around the circle; vertex n is the second copy of vertex 0;
+        // vertex n + 1 is off the circle.
+        let mut verts: Vec<Point3> = (0..n)
+            .map(|i| {
+                let t = 2.0 * std::f64::consts::PI * (i as f64) / (n as f64);
+                Point3::new(t.cos(), t.sin(), 0.0)
+            })
+            .collect();
+        verts.push(verts[0]);
+        verts.push(Point3::new(2.0, 0.0, 0.0));
+        let (twin, off) = (n as u32, (n + 1) as u32);
+        let mut edges = Vec::new();
+        let mut push = |s: u32, e: u32, curve: Curve| -> u32 {
+            edges.push(BRepEdge {
+                start: s,
+                end: e,
+                curve,
+            });
+            (edges.len() - 1) as u32
+        };
+        // Face A: the turn 0 → 1 → … → n, then n → off → 0 on lines.
+        let mut a_loop: Vec<u32> = (0..n).map(|i| push(i as u32, (i + 1) as u32, c)).collect();
+        a_loop.push(push(twin, off, Curve::LineSegment));
+        a_loop.push(push(off, 0, Curve::LineSegment));
+        // Face B: the reversed twin.
+        let mut b_loop = vec![
+            push(0, off, Curve::LineSegment),
+            push(off, twin, Curve::LineSegment),
+        ];
+        b_loop.extend((0..n).map(|i| push((n - i) as u32, (n - i - 1) as u32, c)));
+        let plane = crate::geom::Surface::Plane {
+            normal: Vector3::new(0.0, 0.0, 1.0),
+            d: 0.0,
+        };
+        let mut faces = vec![
+            BRepFace {
+                surface: plane,
+                outer_loop: a_loop,
+                inner_loops: Vec::new(),
+                reversed: false,
+            },
+            BRepFace {
+                surface: plane,
+                outer_loop: b_loop,
+                inner_loops: Vec::new(),
+                reversed: false,
+            },
+        ];
+        let mut sources: Vec<TessellationSource> = (0..verts.len() as u32)
+            .map(TessellationSource::BRepVertex)
+            .collect();
+        let stats = merge_conic_seam_runs(&verts, &mut edges, &mut faces, &mut sources);
+        assert_eq!(stats.runs_merged, 1, "{stats:?}");
+        assert_eq!(stats.declined_nonmonotone, 0, "{stats:?}");
+        for (fi, f) in faces.iter().enumerate() {
+            let arcs: Vec<&BRepEdge> = f
+                .outer_loop
+                .iter()
+                .map(|&ei| &edges[ei as usize])
+                .filter(|e| !matches!(e.curve, Curve::LineSegment))
+                .collect();
+            assert!(
+                (3..n).contains(&arcs.len()),
+                "face {fi}: {} arcs of {n} segments: {stats:?}",
+                arcs.len()
+            );
+            // Both copies of the pinch vertex are still ends of the run.
+            let ends: BTreeSet<u32> = arcs.iter().flat_map(|e| [e.start, e.end]).collect();
+            assert!(
+                ends.contains(&0) && ends.contains(&twin),
+                "face {fi}: {ends:?}"
+            );
             for (i, &ei) in f.outer_loop.iter().enumerate() {
                 let nxt = f.outer_loop[(i + 1) % f.outer_loop.len()];
                 assert_eq!(edges[ei as usize].end, edges[nxt as usize].start);

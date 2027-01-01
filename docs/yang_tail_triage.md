@@ -13,6 +13,65 @@ When a probe confirms a diagnosis, replace PROBE with CONFIRMED + source.
 Re-generate the baseline column only from a committed `results.json`.
 
 
+## 2026-12-31 (`C0056` moved rigidly: three stops between the emitted B-Rep and its render, and the oracle's reading of a line pinch inside one shell)
+
+A blind hole that touches the wall of the cylinder it is cut in. The B-Rep
+of the cut is exact at every rigid motion; the unmoved document has the
+line of tangency on an azimuth of the render's sampling grid, and a moved
+one does not. Rotation sweep motions 0, 1 and 2 stopped; all four are OK
+now (pin `rigid_motion_sweep::a_hole_tangent_to_its_cylinder_moved_rigidly_is_the_unmoved_body`).
+
+- **Motion 0 — the rim of the hole stayed 7,852 one-segment arcs**
+  (`TessellationFailed { "ring rejected by CDT" }` on the cap). The rim
+  is a circle pinched at the point where it touches the cylinder's rim: an
+  OPEN run that leaves one copy of the pinch vertex and arrives at the
+  other a whole turn later. `stage5_seam_merge::decide_run` declined an
+  open run whose sweep reached 2π; it declines past a turn only. §4.4.2
+  restores every boundary curve (`:593-595`). Ledger N81 item 5; matrix
+  `4.4-23`. `F0055` motion 3 was the same refusal and now builds, to the
+  volume motions 0 and 1 build to (the unmoved `F0055` is an ERROR, so the
+  sweep still reads the line as DIFF).
+- **Motion 2 — two rims of one face sharing a chord** (the same refusal).
+  Two circles that touch at a shared vertex, sampled on one azimuth grid,
+  are images of each other about that vertex: the smaller's first vertex
+  lies on the larger's first chord. Each circle's grid samples now go into
+  the conforming pool of a circle that is not coaxial with it
+  (`kernel-v2` `tessellate::sampling::other_circle_grid_samples`); the
+  pool's window decides which insert a sample, as it does for vertices.
+- **Motion 1 — the wall's first facet off the tangent line deeper than
+  the hole's** (`SelfIntersectingBooleanOutput`, one pair). The wall is
+  slit along the line and took half a facet width off it, on the reading
+  that the hole's wall takes a whole one; off the grid the hole's first
+  sample was a fifth of a facet away. The step the tangent sheet takes is
+  measured from the first render sample of each edge that ends at the
+  slit's ends (`tessellate::developable::tangent_sheet_step`).
+- **The oracle.** With the rim inserts the wall's copy of the line is no
+  longer subdivided, and the unmoved case's render mesh holds the line as
+  ONE edge used four times — the image of the ruling that a line pinch is
+  one copy of the line per sheet. `oracle::line_pinch_sheets` read a
+  four-use edge as two sheets only for four different faces in two
+  components (`F0060`). Here each sheet is one face on both sides of its
+  copy (the wall's slit, the hole wall's seam), backed by the B-Rep edge
+  that has that face twice, and both sheets are one component: the second
+  copy is told apart by a midpoint vertex of its own. `C0056` was CORRECT
+  before only because its two copies were subdivided differently. The
+  reading needs the owner's sign-off with the other pinch readings.
+
+- **Corpus:** 359C / 0W / 10E / 5EE / 0T, no mover, `C0056` differs in
+  detail.
+- **Rotation sweep:** 1,386 OK / 95 ERR / 11 DIFF for 1,383 / 99 / 10 over
+  1,865 lines: the four movers above and no other; 41 lines of 17 cases
+  with another mesh hash.
+- **Seed 6:** 190C / 7E / 3T, every candidate the same.
+- **Tiers:** rewrite tier passed; CI's always-on harness 759 passed, 0
+  failed over 107 binaries.
+
+The same three pieces are what `C0056` on the §4.1 grid reached after its
+line loop (F5b spec §5c). What stops it there now is the line loop's
+travel budget alone; measured in scratch, a step that leaves its face in
+place of the budget holds the corpus and the sweep (no mover; `P0013` and
+`P0055` differ in mesh hash) and builds `C0056` on the grid in 10 s.
+
 ## 2026-12-31 (F5b item 3 increment 2: cylinder and cone chart faces as the §4.1.1 grid and one triangulation — N61 RESOLVED; a render refusal at the body's scale)
 
 A cylinder or cone face outside the structured families is charted from

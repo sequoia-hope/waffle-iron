@@ -427,14 +427,18 @@ fn tessellate_developable_patch(
     /// which makes the two first chords coincide to second order and cross
     /// on higher-order terms (measured: `SelfIntersectingBooleanOutput`,
     /// four penetrations, ~1e-4 deep — real crossings of the render, not of
-    /// the B-Rep, whose tangency is exact). Halving the facet width at the
-    /// spur puts this face's first chord strictly above the neighbour's
-    /// (`φ/2 < ψ`); the second chord and beyond are already far outside the
-    /// tangent sheet (its gap at azimuth θ is `R θ² (R−r)/(2r)` against a
-    /// sag of `R φ²/32`). The neighbour carries the line as an ordinary
-    /// boundary (a seam, not a spur) and keeps its regular step, which is
-    /// what makes the rule ASYMMETRIC and hence effective. Not a band: an
-    /// unresolved crossing still trips the loud self-intersection gate.
+    /// the B-Rep, whose tangency is exact). Taking this fraction of the
+    /// neighbour's step at the spur puts this face's first chord strictly
+    /// above the neighbour's (`φ/2 < ψ`); the second chord and beyond are
+    /// already far outside the tangent sheet (its gap at azimuth θ is
+    /// `R θ² (R−r)/(2r)` against a sag of `R φ²/32`). The neighbour carries
+    /// the line as an ordinary boundary (a seam, not a spur) and keeps its
+    /// own step, which is what makes the rule ASYMMETRIC and hence
+    /// effective. Its step is the facet width only where the line lies on
+    /// an azimuth of the sampling grid; elsewhere its first sample off the
+    /// line is wherever the grid puts it, and the step is measured
+    /// ([`tangent_sheet_step`]). Not a band: an unresolved crossing still
+    /// trips the loud self-intersection gate.
     const SPUR_FACET_FRACTION: f64 = 0.5;
     // §4.3.4 inc-0 census (spec `yang_434_output_chord_refinement.md` §3,
     // env-gated `KV2_CHORD_DEPTH_CENSUS`, print-only): per face, the depth of
@@ -1626,6 +1630,19 @@ fn tessellate_developable_patch(
     // this face along a line. See `SPUR_FACET_FRACTION` below.
     let spur_w: std::collections::BTreeSet<usize> =
         slits.iter().flatten().map(|&pi| pi as usize).collect();
+    // The angular step the tangent sheet takes off each spur, the least
+    // over the spurs' ends.
+    let mut spur_step = f64::INFINITY;
+    for &[sa, sb] in &slits {
+        let step = tangent_sheet_step(
+            arena,
+            fid,
+            n_seg,
+            pool_p3[sa as usize],
+            pool_p3[sb as usize],
+        )?;
+        spur_step = spur_step.min(step);
+    }
 
     // ---- pass 4: conforming chord-bound refinement -------------------------
     // Triangles in "work" coordinates: each corner = (p2 in the CUT frame,
@@ -1919,7 +1936,7 @@ fn tessellate_developable_patch(
         // the ring reaches by a zero-width slit — the tangent line another
         // sheet shares with this face).
         let limit = if wtris[seed].iter().any(|w| spur_w.contains(w)) {
-            w_limit * SPUR_FACET_FRACTION
+            w_limit.min(r_unroll * spur_step) * SPUR_FACET_FRACTION
         } else {
             w_limit
         };
@@ -2636,6 +2653,109 @@ const COLLAR_MAX_RING_SAMPLES: usize = 2048;
 const COLLAR_ODD_RING_PHASE: f64 = 0.5;
 /// Clearance from a collar ring to its own hole boundary (`0.5 * offset`, Voronoi bisector).
 const COLLAR_OWN_HOLE_CLEAR_OFFSET_FRAC: f64 = 0.5;
+/// The angular step a render sample `q` takes off a line of tangency: the
+/// line runs along `t` through `v`, and `n` is the normal there of the face
+/// the line lies in. A chord from the line to `q` lies `s·step/2` below the
+/// tangent plane at tangent distance `s`, on any radius, so two renders
+/// tangent along the line are ordered by this one number. Returns
+/// `(s, step)`.
+///
+/// `None` for a sample on the line (no step), and for one that leaves the
+/// tangent plane faster than it leaves the line — an edge of a sheet that
+/// crosses the face there, not one tangent to it.
+fn step_off_tangent_line(n: [f64; 3], t: [f64; 3], v: [f64; 3], q: [f64; 3]) -> Option<(f64, f64)> {
+    let w = [
+        n[1] * t[2] - n[2] * t[1],
+        n[2] * t[0] - n[0] * t[2],
+        n[0] * t[1] - n[1] * t[0],
+    ];
+    let dq = [q[0] - v[0], q[1] - v[1], q[2] - v[2]];
+    let s = (dq[0] * w[0] + dq[1] * w[1] + dq[2] * w[2]).abs();
+    let d = (dq[0] * n[0] + dq[1] * n[1] + dq[2] * n[2]).abs();
+    (s > 0.0 && d < s).then(|| (s, 2.0 * d / s))
+}
+
+/// The least angular step the sheets tangent to face `fid` along the spur
+/// `va → vb` take off it, read from the first render sample of every
+/// boundary edge of another face that ends at either end of the spur
+/// ([`step_off_tangent_line`]). `INFINITY` where no such edge leaves the
+/// line tangentially.
+///
+/// An edge this face shares is on the face itself, not on a sheet tangent
+/// to it. A sample so near the line that the render cannot hold the
+/// crossing it could make is left out: at this face's regular spur step the
+/// crossing lies at most `s·δ/4` under the tangent plane, and once that is
+/// under the f32 render quantum the step it would ask of this face is one
+/// no facet count reaches.
+fn tangent_sheet_step(
+    arena: &BrepArena,
+    fid: FaceId,
+    n_seg: u32,
+    va: [f64; 3],
+    vb: [f64; 3],
+) -> Result<f64, KernelV2Error> {
+    let face = arena.face(fid)?;
+    let Some(surf) = &face.surface else {
+        return Ok(f64::INFINITY);
+    };
+    let t = [vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]];
+    let tl = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+    if !(tl.is_finite() && tl > 0.0) {
+        return Ok(f64::INFINITY);
+    }
+    let t = [t[0] / tl, t[1] / tl, t[2] / tl];
+    let delta = 2.0 * std::f64::consts::PI / f64::from(n_seg);
+    let solid = arena.shell(face.shell)?.solid;
+    let mut step = f64::INFINITY;
+    for v in [va, vb] {
+        let Some(n) = crate::signature::outward_normal_at(surf, Point3::new(v[0], v[1], v[2]))
+        else {
+            continue;
+        };
+        let scale = v[0].abs().max(v[1].abs()).max(v[2].abs()).max(1.0);
+        let lin = 8.0 * f64::from(f32::EPSILON) * scale;
+        for &sh in &arena.solid(solid)?.shells {
+            for &f2 in &arena.shell(sh)?.faces {
+                if f2 == fid {
+                    continue;
+                }
+                let face2 = arena.face(f2)?;
+                for lid in
+                    std::iter::once(face2.outer_loop).chain(face2.inner_loops.iter().copied())
+                {
+                    for h2 in arena.loop_half_edges(lid)? {
+                        let he2 = arena.half_edge(h2)?;
+                        if arena.loop_(arena.half_edge(he2.twin)?.loop_id)?.face == fid {
+                            continue;
+                        }
+                        let o = arena.vertex(he2.origin)?.point.as_array();
+                        let e = arena
+                            .vertex(arena.half_edge(he2.next)?.origin)?
+                            .point
+                            .as_array();
+                        let (at_o, at_e) = (dist3(o, v) <= lin, dist3(e, v) <= lin);
+                        if at_o == at_e {
+                            continue;
+                        }
+                        let pts = boundary_half_edge_samples(arena, h2, n_seg)?;
+                        let q = if at_o {
+                            pts.first().map_or(e, |p| p.as_array())
+                        } else {
+                            pts.last().map_or(o, |p| p.as_array())
+                        };
+                        if let Some((s, b)) = step_off_tangent_line(n, t, v, q) {
+                            if s * delta / 4.0 > lin {
+                                step = step.min(b);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(step)
+}
+
 /// Clearance from collar/grid Steiner points to fixed outer/slit/peer-hole boundaries
 /// (`0.5 * step`, keeping incident boundary triangle altitudes `>= 0.5 * step`).
 const COLLAR_BOUNDARY_CLEAR_STEP_FRAC: f64 = 0.5;
@@ -3511,6 +3631,39 @@ mod tests {
         assert!(!iso.active);
         let (a, b) = (Point2::new(1.0, 2.0), Point2::new(4.0, 6.0));
         assert_eq!(iso.dist2(a, b), 25.0);
+    }
+
+    /// A sample of a circle of radius `r` tangent to the plane z = 0 along
+    /// the x axis, at angle β round it, steps `2·tan(β/2)` off the line —
+    /// β itself to second order, whatever the radius.
+    #[test]
+    fn a_tangent_circles_sample_steps_its_own_angle_off_the_line() {
+        let (n, t, v) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.3, 0.0, 0.0]);
+        for r in [0.5_f64, 1.0, 40.0] {
+            for beta in [0.019_f64, 0.0694, 0.0885] {
+                let q = [0.3, r * beta.sin(), -r * (1.0 - beta.cos())];
+                let (s, step) = step_off_tangent_line(n, t, v, q).unwrap();
+                assert!(
+                    (s - r * beta.sin()).abs() < 1e-12,
+                    "r={r} beta={beta}: s={s}"
+                );
+                assert!(
+                    (step - 2.0 * (beta / 2.0).tan()).abs() < 1e-12,
+                    "r={r} beta={beta}: step={step}"
+                );
+            }
+        }
+    }
+
+    /// A point along the line has no step, and an edge that leaves the
+    /// tangent plane faster than it leaves the line is not tangent to it.
+    #[test]
+    fn a_sample_on_the_line_or_leaving_it_steeply_has_no_step() {
+        let (n, t, v) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]);
+        assert!(step_off_tangent_line(n, t, v, [0.7, 0.0, 0.0]).is_none());
+        assert!(step_off_tangent_line(n, t, v, [0.0, 0.1, -0.2]).is_none());
+        assert!(step_off_tangent_line(n, t, v, [0.0, 0.0, -0.2]).is_none());
+        assert!(step_off_tangent_line(n, t, v, [0.4, 0.1, -0.01]).is_some());
     }
 
     #[test]

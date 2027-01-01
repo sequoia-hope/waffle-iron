@@ -536,6 +536,24 @@ fix to a red main and for mechanism-free changes, and every use is logged.
   switch gives 352C / 0W / 12E / 5EE / 5T, and `F0060` is WRONG under it
   once Stage 3 lets it through. Read
   `specs/yang_f5b_stage1_one_cdt_per_face.md` §5c before touching it.
+- **A render change is judged by the corpus AND the sweep.** The rotation
+  sweep reads bodies, Euler numbers and volumes; only the corpus reads the
+  render mesh's edges. A change to `kernel-v2`'s arc sampling passed every
+  moved build and turned unmoved `C0056`'s mesh into an edge used four
+  times, which the corpus oracle then called WRONG.
+- **kernel-v2 samples every arc on one azimuth grid, so a vertex off the
+  grid has a first step of any size.** A render rule that assumes the step
+  beside a vertex is the facet width holds for the unmoved document only
+  (the tangent line of `C0056` is on the grid there). Measure the step
+  (`tessellate::developable::tangent_sheet_step`) or put the other curve's
+  samples in the pool (`tessellate::sampling::other_circle_grid_samples`).
+- **A line pinch inside ONE shell is one mesh edge used four times.** The
+  harness reads it as two sheets where the B-Rep has an edge for each
+  (`oracle::line_pinch_sheets`; a face is paired with itself by an edge
+  that has it on both sides). `C0056` passed before that reading only
+  because its two copies of the line were subdivided differently.
+- **Run clippy after the last edit.** A gate chain prints `clippy exit 101`
+  and goes on to hours of runs that the fix then voids.
 
 ## 5. Machine rules
 

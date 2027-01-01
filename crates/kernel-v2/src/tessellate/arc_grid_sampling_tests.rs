@@ -657,3 +657,96 @@ fn ellipse_at_the_apex_scale_fails_loud() {
         "expected the typed depth-cap failure, got: {msg}"
     );
 }
+
+// ------------------------------------------------ circles tangent at a vertex
+
+/// The ring of a full circle that starts at `start`: `start`, then the
+/// samples the arc sampler gives it with the pool `conform`.
+fn ring_from(
+    center: Point3,
+    radius: f64,
+    start: Point3,
+    n_seg: u32,
+    conform: &[Point3],
+) -> Vec<Point3> {
+    let mut ring = vec![start];
+    ring.extend(
+        arc_grid_samples(center, UP, radius, start, 2.0 * PI, n_seg, conform)
+            .into_iter()
+            .map(|(_, p)| p),
+    );
+    ring
+}
+
+/// How far inside the convex ring `outer` (counter-clockwise) the nearest
+/// vertex of `inner` lies, the vertex they share left out. Zero or less is
+/// a vertex on or beyond a chord of `outer`.
+fn least_depth_inside(outer: &[Point3], inner: &[Point3]) -> f64 {
+    let mut least = f64::INFINITY;
+    for b in &inner[1..] {
+        for i in 0..outer.len() {
+            let (p, q) = (outer[i], outer[(i + 1) % outer.len()]);
+            let (ex, ey) = (q.x() - p.x(), q.y() - p.y());
+            let cross = ex * (b.y() - p.y()) - ey * (b.x() - p.x());
+            least = least.min(cross / (ex * ex + ey * ey).sqrt());
+        }
+    }
+    least
+}
+
+/// Two circles of one face that touch at a vertex they share, the vertex
+/// off the azimuth grid (C0056 moved rigidly: the rim of a blind hole
+/// against the rim of the cylinder it is cut in). Sampled on the grid
+/// alone, the smaller circle's first vertex lies on the larger's first
+/// chord and the two rings overlap; with each circle's samples in the
+/// other's pool, the smaller ring is inside the larger one by a margin the
+/// render can hold.
+#[test]
+fn circles_tangent_at_a_shared_vertex_do_not_share_a_chord() {
+    use super::sampling::other_circle_grid_samples;
+    let n_seg = 71u32;
+    let delta = 2.0 * PI / f64::from(n_seg);
+    for phase in [0.215, 0.5, 0.785] {
+        // The tangent point, a fraction of a step past a grid azimuth.
+        let a = (7.0 + phase) * delta;
+        let touch = Point3::new(a.cos(), a.sin(), 0.0);
+        let (c_out, r_out) = (Point3::new(0.0, 0.0, 0.0), 1.0);
+        let (c_in, r_in) = (Point3::new(0.5 * a.cos(), 0.5 * a.sin(), 0.0), 0.5);
+
+        let bare_out = ring_from(c_out, r_out, touch, n_seg, &[]);
+        let bare_in = ring_from(c_in, r_in, touch, n_seg, &[]);
+        let bare = least_depth_inside(&bare_out, &bare_in);
+        assert!(
+            bare < 1e-7,
+            "phase {phase}: on the grid alone the rings share a chord (depth {bare:e})"
+        );
+
+        let pool_out = other_circle_grid_samples((c_out, UP, r_out), &[(c_in, UP, r_in)], n_seg);
+        let pool_in = other_circle_grid_samples((c_in, UP, r_in), &[(c_out, UP, r_out)], n_seg);
+        let ring_out = ring_from(c_out, r_out, touch, n_seg, &pool_out);
+        let ring_in = ring_from(c_in, r_in, touch, n_seg, &pool_in);
+        let depth = least_depth_inside(&ring_out, &ring_in);
+        assert!(
+            depth > 1e-5,
+            "phase {phase}: the inner ring clears every chord of the outer (depth {depth:e})"
+        );
+    }
+}
+
+/// A coaxial circle is on the same azimuths and adds nothing to the pool;
+/// neither does a circle too far away to come inside the window.
+#[test]
+fn coaxial_and_distant_circles_add_no_pool_points() {
+    use super::sampling::other_circle_grid_samples;
+    let this = (Point3::new(0.0, 0.0, 0.0), UP, 1.0);
+    let coaxial = (Point3::new(0.0, 0.0, 0.3), DOWN, 0.999);
+    let distant = (Point3::new(5.0, 0.0, 0.0), UP, 1.0);
+    let nested = (Point3::new(0.1, 0.0, 0.0), UP, 0.5);
+    assert!(other_circle_grid_samples(this, &[coaxial, distant, nested], 71).is_empty());
+    // One circle listed twice is sampled once.
+    let touching = (Point3::new(0.5, 0.0, 0.0), UP, 0.5);
+    assert_eq!(
+        other_circle_grid_samples(this, &[touching, touching], 71).len(),
+        71
+    );
+}

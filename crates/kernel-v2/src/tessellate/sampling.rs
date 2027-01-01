@@ -171,6 +171,76 @@ pub(crate) fn arc_grid_samples(
     kept
 }
 
+/// The grid samples of the circles in `others` that can come within the
+/// conforming window of the circle `this`, each distinct circle once.
+///
+/// Two circles of one face that touch at a shared vertex, sampled on the
+/// one azimuth grid, are images of each other about the point they touch
+/// at: the first chord of the smaller lies ALONG the first chord of the
+/// larger, and the two rings of the face overlap beside the vertex (C0056
+/// moved rigidly: the rim of a blind hole against the rim of the cylinder
+/// it is cut in, `ring rejected by CDT`). With the other circle's first
+/// sample in its pool, each arc takes a sample under it and its chord
+/// turns away.
+///
+/// A coaxial circle is left out: it is already on this circle's azimuths.
+/// So is a circle whose sphere stays farther from this circle's sphere
+/// than the window, which no point of it can be inside.
+pub(crate) fn other_circle_grid_samples(
+    this: (Point3, crate::arena::UnitVector3, f64),
+    others: &[(Point3, crate::arena::UnitVector3, f64)],
+    n_seg: u32,
+) -> Vec<Point3> {
+    let (center, normal, radius) = this;
+    let delta = 2.0 * std::f64::consts::PI / f64::from(n_seg);
+    // The window [`arc_grid_samples`] inserts inside.
+    let window = 4.0 * radius * (1.0 - (delta / 2.0).cos());
+    let mut out = Vec::new();
+    let mut seen: std::collections::BTreeSet<[u64; 7]> = std::collections::BTreeSet::new();
+    for &(c2, n2, r2) in others {
+        let (g1, g2, _) = axis_grid_frame(n2);
+        let key = [
+            c2.x().to_bits(),
+            c2.y().to_bits(),
+            c2.z().to_bits(),
+            r2.to_bits(),
+            g1[0].to_bits(),
+            g1[1].to_bits(),
+            g1[2].to_bits(),
+        ];
+        if !seen.insert(key) {
+            continue;
+        }
+        let d = [
+            c2.x() - center.x(),
+            c2.y() - center.y(),
+            c2.z() - center.z(),
+        ];
+        let dc = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        if dc > radius + r2 + window || dc < (radius - r2).abs() - window {
+            continue;
+        }
+        let along = d[0] * normal.x + d[1] * normal.y + d[2] * normal.z;
+        let off = ((d[0] - along * normal.x).powi(2)
+            + (d[1] - along * normal.y).powi(2)
+            + (d[2] - along * normal.z).powi(2))
+        .sqrt();
+        let dot = normal.x * n2.x + normal.y * n2.y + normal.z * n2.z;
+        if dot.abs() > 1.0 - 1e-12 && off <= 1e-9 * radius.max(r2).max(1.0) {
+            continue;
+        }
+        for j in 0..n_seg {
+            let (sb, cb) = (f64::from(j) * delta).sin_cos();
+            out.push(Point3::new(
+                c2.x() + r2 * (cb * g1[0] + sb * g2[0]),
+                c2.y() + r2 * (cb * g1[1] + sb * g2[1]),
+                c2.z() + r2 * (cb * g1[2] + sb * g2[2]),
+            ));
+        }
+    }
+    out
+}
+
 /// Interior sample points of an arc half-edge on the global azimuth grid
 /// (endpoints excluded), as `(walk-fraction, point)` pairs IN THE
 /// HALF-EDGE'S WALK DIRECTION.
@@ -211,11 +281,10 @@ pub(crate) fn arc_interior_samples_frac(
         });
     };
     // Conforming pool: every boundary vertex of the two incident faces
-    // except this arc's own endpoints, PLUS (inc-8, the R0003 face-577
-    // family) every boundary CURVE'S own interior sample points — a
-    // non-coaxial curve grazing this arc realizes its closeness in its
-    // samples, not its vertices, and without conforming inserts the arc's
-    // chord sag swallows the strip between them (inverted-lift fold).
+    // except this arc's own endpoints, plus the grid samples of every other
+    // circle their loops carry ([`other_circle_grid_samples`]) — a circle
+    // that is not coaxial with this arc comes close to it in its samples,
+    // not its vertices.
     // Resolved from the CANONICAL half-edge, so both faces sharing the arc
     // gather the identical pool (twin symmetry of the inserted samples).
     // Which pool points actually insert a sample is decided geometrically
@@ -228,6 +297,7 @@ pub(crate) fn arc_interior_samples_frac(
         pool_faces.push(fid_twin);
     }
     let mut n_vert_pool = 0usize;
+    let mut other_circles: Vec<(Point3, crate::arena::UnitVector3, f64)> = Vec::new();
     for pf in pool_faces {
         let face = arena.face(pf)?;
         let mut lids = vec![face.outer_loop];
@@ -240,9 +310,22 @@ pub(crate) fn arc_interior_samples_frac(
                     conform.push(arena.vertex(o)?.point);
                     n_vert_pool += 1;
                 }
+                if let Curve::Arc {
+                    center: c2,
+                    normal: n2,
+                    radius: r2,
+                } = he2.curve
+                {
+                    other_circles.push((c2, n2, r2));
+                }
             }
         }
     }
+    conform.extend(other_circle_grid_samples(
+        (center, normal, radius),
+        &other_circles,
+        n_seg,
+    ));
     let mut samples = arc_grid_samples(center, normal, radius, start, sweep, n_seg, &conform);
     // Dev-only conforming-pool probe (inc-8): per-arc pool composition +
     // window decisions, filtered to one incident face id.

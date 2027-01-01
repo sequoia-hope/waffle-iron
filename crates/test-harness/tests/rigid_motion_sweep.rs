@@ -544,6 +544,46 @@ fn a_line_of_tangency_moved_rigidly_is_the_unmoved_body() {
     }
 }
 
+/// A blind hole that touches the wall of the cylinder it is cut in (C0056),
+/// moved rigidly, is the unmoved body. The B-Rep is exact at every motion;
+/// what moves is where the render's samples fall, and the tangent line is
+/// on an azimuth of the sampling grid only in the unmoved document.
+///
+/// Measured 2026-12-31 on the rotation sweep, three stops in a row:
+/// - motion 0: the hole's rim is a circle pinched at the point where it
+///   touches the cylinder's rim — an open run of one whole turn between the
+///   two copies of that point — and was left as 7,852 one-segment arcs whose
+///   chords crossed the outer ring (`ring rejected by CDT`; `yang-rs`
+///   `stage5_seam_merge`, an open run may sweep a whole turn);
+/// - motion 2: the two rims, sampled on one grid, are images of each other
+///   about the point they touch at, so the hole's first chord lay along the
+///   cylinder's (the same refusal; `tessellate::sampling`, each circle's
+///   samples in the other's pool);
+/// - motion 1: the wall took half a facet off the tangent line where the
+///   hole's wall took a fifth of one (`SelfIntersectingBooleanOutput`;
+///   `tessellate::developable`, the tangent sheet's step is measured).
+#[test]
+fn a_hole_tangent_to_its_cylinder_moved_rigidly_is_the_unmoved_body() {
+    let id = "C0056";
+    let doc = load_case(id);
+    let reference = with_explicit_x_axes(&doc).expect("explicit axes");
+    let m0 = measure(&reference);
+    assert!(m0.errs.is_empty(), "{id} unmoved: {:?}", m0.errs);
+    for k in 0u64..3 {
+        let motion = motion(id, &doc, k);
+        let moved = rigid_motion(&reference, &motion).expect("rigid motion");
+        let m = measure(&moved);
+        let geo = surface_distance(&m0.tris, &m.tris, &motion).map(|d| d / extent(&m0.tris));
+        assert_eq!(
+            verdict(&m0, &m, geo),
+            "OK",
+            "{id} motion {k}: {} geo={geo:?} errs={:?}",
+            show(&m),
+            m.errs
+        );
+    }
+}
+
 /// F0076's first three operations with the circle's sketch spun about its
 /// own normal: the geometry is unchanged, only where the cylinder's rim
 /// samples fall. The union's exact volume must be the document's at every

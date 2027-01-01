@@ -349,7 +349,7 @@ left:
 
 | case | what stops | whose |
 |---|---|---|
-| `C0056` → TIMEOUT | twelve chord points beside the tangent generator are typed, then refused by the line loop's travel budget (`OffCurveBeyondChordBand` × 13); the loop climbs on one `DegenerateTriangle` a rung | this increment (the tangency mint on the grid) |
+| `C0056` → TIMEOUT | twelve chord points beside the tangent generator are typed, then refused by the line loop's travel budget (`OffCurveBeyondChordBand` × 13); the loop climbs on one `DegenerateTriangle` a rung. Past the budget the build reached the render stops `C0056` moved rigidly reached, which are answered (2026-12-31, `docs/yang_tail_triage.md`); with a leaves-its-face test in place of the budget it builds in 10 s (scratch) | F4's travel budgets (the line loop's, N46) |
 | `C0063` → ERROR | `Stage1SelfContact`, one operand's own mesh | N88, increment 5 |
 | `R0019` → ERROR | kernel-v2 render: `patch triangle below render resolution` | kernel-v2 render tessellation |
 | `R0003` → TIMEOUT | not cleared inside the budget | cost of a rung on the grid (below) |
