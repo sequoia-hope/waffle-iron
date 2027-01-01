@@ -127,3 +127,32 @@ fn refining_an_out_of_range_face_is_loud() {
     let a = cyl();
     assert!(a.refined_by(&[7u32].into_iter().collect(), 2).is_err());
 }
+
+/// A rebuild that composes no override keeps the refinement in force. The
+/// §4.5.2 loop rebuilds BOTH operands whenever either has junction
+/// overrides, so the operand with none came back at natural density while
+/// its `face_refine` said otherwise (design review 2027-01-01, D2).
+#[test]
+fn a_rebuild_with_no_overrides_keeps_the_refinement() {
+    use std::collections::BTreeMap;
+    let a = cyl();
+    let n = face_tris(&a, 1);
+    let lateral: BTreeSet<u32> = [0u32].into_iter().collect();
+    let b = a.refined_by(&lateral, 2).expect("×2");
+    let none = BTreeMap::new();
+    let c = b
+        .rebuilt_with_all_overrides(&none, &none, &none)
+        .expect("a rebuild with nothing to compose");
+    assert_eq!(c.face_refine().get(&0), Some(&2));
+    assert_eq!(face_tris(&c, 0), 4 * n, "the tube stays at 2N per rim");
+    assert_eq!(vert_bits(&b), vert_bits(&c));
+    assert_eq!(b.mesh.tris, c.mesh.tris);
+
+    // With no refinement in force it is still the plain rebuild.
+    let d = a
+        .rebuilt_with_all_overrides(&none, &none, &none)
+        .expect("a rebuild with nothing to compose");
+    assert!(d.face_refine().is_empty());
+    assert_eq!(vert_bits(&a), vert_bits(&d));
+    assert_eq!(a.mesh.tris, d.mesh.tris);
+}

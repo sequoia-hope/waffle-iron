@@ -113,7 +113,10 @@ pub(crate) fn off_surface_vertex_sites(out: &BRep) -> Vec<FailureSite> {
                 };
                 let d = r.abs();
                 let band = OUTPUT_ON_SURFACE_BAND_REL * (1.0 + size.max(mag3(p.as_array())));
-                if d > band && worst.is_none_or(|(wd, _, _)| d > wd) {
+                // A NaN distance is off the surface: `d > band` is false for
+                // it, and the vertex would pass the postcondition unread.
+                let off = d.is_nan() || d > band;
+                if off && worst.is_none_or(|(wd, _, _)| d.is_nan() || d > wd) {
                     worst = Some((d, band, v));
                 }
             }

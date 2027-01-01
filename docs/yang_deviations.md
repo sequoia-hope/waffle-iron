@@ -3301,6 +3301,20 @@ per-case output byte-identical (baseline 237C/0W/49E/9U/0T at ship).
 a logged design decision (must dominate the weld band). No user sign-off
 outstanding.
 
+**Amendment 2027-01-01 (design review 2027-01-01 D1): the kernel-v2 shell
+merge copies its operands.** The arena-level disjoint union built its
+result from the operands' own shells — re-parenting them, so the operand
+solids no longer owned their faces — and journalled every face as its own
+ancestor `(pid, pid, Same)`, the self-edge the ordinary recorder refuses
+(`face_lineage` walks it for the length of the journal). It now goes
+through `copied_shells_as_boolean_output`, the one routine the
+clear-operand set algebra already used: shells are copied into the output
+solid, output faces get output pids, and each is journalled against the
+operand face it copies. A disjoint union's faces are therefore named the
+way an overlapping union's carried faces are. Pin:
+`disjoint_body_split::a_disjoint_union_copies_its_operands_and_journals_no_self_edge`
+(red without the fix). Scope unchanged: outside the paper.
+
 ### N34 — KV6a-tilted: full-turn revolve alternation gate narrowed to consecutive-annuli only
 
 **State:** DELEGATED (re-graded 2026-10-14 from PERMANENT-by-delegation; A15.7) — disposition delegated by user 2026-07-17 ("no opinion on A/B/C"); P5 solo-operator convention ratified by delegation (batch B).
@@ -6360,6 +6374,19 @@ follows for the record.
 **State (2026-10-14):** RESOLVED 2026-10-14 (faithful cleanup Phase 1c, `specs/yang_452_refinement_loop.md` §6): the whole-op ladders are DELETED; `boolean::refine_loop` refines the FACES every failure names plus one ring (`failures::region`) by the paper's step (density ×2 per face, `BRep::refined_by`; the under-resolution certificate names the first rung, `density_for_demand`) and re-runs until the failure set is empty, stopping when the set comes back identical twice (the paper's convergence argument, negated). The apex-centred lens of P0031 (the local form landed 2026-10-10) is subsumed: its faces are the region's faces, refined uniformly. Corpus: triage §"2026-10-14 (Phase 1c)". Pre-2026-10-14 State line follows for the record. **State:** DELEGATED (re-graded 2026-10-14; A15.7 — never signed; the paper's LOCAL form landed 2026-10-10 for P0031, spec `yang_45_boundary_point_domain_certificate.md` §8) — formerly PERMANENT (deliberate; the local splice is an efficiency
 increment with no correctness customer). Live successor of the HISTORICAL D4.
 
+**Amendment 2027-01-01 (design review 2027-01-01 D2): the refinement unit
+survives a rebuild that has nothing to override.**
+`BRep::rebuilt_with_all_overrides_and_constraints` returned
+`from_topology(..)` when the composed overrides were empty, which reset
+`face_refine`; the driver rebuilds BOTH operands whenever either has
+overrides, so a §4.5.2 rung could run one operand at its natural density
+while the loop believed it refined. Loud, not wrong: the rung's failure set
+did not shrink and the loop went on to its ceiling. The empty case now
+carries `face_refine` like the other. Pin:
+`s452_face_refine::a_rebuild_with_no_overrides_keeps_the_refinement` (red
+without the fix). Corpus 359C / 0W / 10E / 5EE / 0T, no case changing
+category.
+
 ### N64 — §4.5.5 applied one dimension down: edge-in-plane identification + conformity (2026-09-27, P0001)
 
 **Paper:** §4.5.5 (`refs/text/yang2025_hybrid_boolean.txt:717-731`) — "our
@@ -7888,6 +7915,22 @@ six cases spanning sizes (full table in
 **Progress (2026-12-10) — wired.** `boolean::CLASSIFY_AFTER_UPDATE` = `true`: every boolean sends the whole welded arrangement through Stage 4 (§4.3 optimization and the §4.4.1 update of both meshes) and keeps the op's triangles after it (`stage5_topology::keep_op_triangles_after_update`), the paper's order (`:574-578`). Three pins restated with it: the constant's own (`classify_after_update_agrees_with_classify_first_on_plain_crossings`, classify-first now behind the test-only `ClassifyFirst` guard), F0060's pin's classify-first half, and `m8_disc_coplanar`'s subtract, renamed `disc_disc_crossing_subtract_leaves_b_unchanged` (B returned: three faces, outward, side vertices on the cylinder). Measured on the flip commit's tree: rewrite tier pass; corpus **359C / 0W / 10E / 5EE / 0T** — the held 360C / 0W / 9E / 5EE less F0055, the named dip the owner took with the flip (2026-12-09; its cause, the boundary read before the §4.3.4 refinement, is gate 3.7's, spec `yang_f2_fig11b_cdt_input_merge.md` §8.29); always-on harness 689 / 0; rigid-motion sweep 1,385 OK / 102 ERR / 9 DIFF against 1,386 / 104 / 6, five cases move: P0055 motion 2 and R0046 motion 3 ERR → OK; F0055 the dip (its unmoved reference now loud, so motions 0–1 read DIFF against it); C0043 motion 0 OK → ERR (loud: B's discs, dropped by the union, are now updated before the keep and the §4.5.2 loop exhausts on a relocation region where the coplanar caps meet the tangent wall, `LocalRefinementRequired` on faces A0, B0, B2 — motion 3 was already loud on today's order; F3's locality); F0060 motion 2 ERR → DIFF (3 bodies for 4, total exact volume equal to 1e-9, `geo` 2.8e-4: the line split after the keep pairs each operand's two sheets, so two pieces that touch along the tangent line are one body whose operand surfaces run across the line; the unmoved build pairs them per piece — one solid, two readings of the same line contact; recorded under N74, not a WRONG). Spec `yang_442_classify_after_update.md` §6.7.
 
 **State: RESOLVED (2026-12-10, the flip).** Found 2026-10-16; I1, the cost measurement and I3a primitives 2026-10-27; I3b built 2026-12-09; F0060's line pinch on the owner's option 1 and wired 2026-12-10. Left with other milestones: F0055 (gate 3.7), C0043 motion 0 (F3), F0060 motion 2's body count (N74), the F0060 pin's zero-area subtract triangles (F6), and two contact-matrix runs the flip turned from CORRECT to loud errors — `cm_05_cylinder_cylinder_edgeinface_through_intersect` and `cm_10_cone_sphere_edgeinface_through_intersect`, an edge of one operand lying in a face of the other, F0055's class under gate 3.7 (bisected 2026-12-30, `docs/yang_tail_triage.md`).
+
+**Recorded 2027-01-01 (design review 2027-01-01 D3): the keep step passes a
+coincident kept pair the I6 guard would stop.** `keep_op_triangles_after_update`
+calls `cancel_subresolution_pleats` and drops its `Err` — the pair its own
+contract says "must stay loud" (`boolean.rs`, the I6 guard, which the
+arrangement-side call site turns into `NonManifoldInput`). Measured by making
+it loud for one corpus run: exactly one case moves, **P0036** CORRECT →
+ERROR. Its pair is kept triangle `[40, 43, 8]` (on A's face 2, outside B)
+against `[8, 43, 40]` (on B's face 2, inside A): one vertex triple, opposite
+windings, a needle about 2.1e-4 long and 1e-6 high — six orders above the
+pleat band `TAU_WORK·(1 + scale)`, so not a rounding image. The case reads
+CORRECT under every oracle with the pair kept, so something after the keep
+absorbs it; what does was not traced. The stop was NOT landed: it is a
+named dip that is the owner's to take, and the pair may be a contact the
+classification should resolve rather than an input fault. **State: OPEN
+question under N80** (no debt-count change until it is adjudicated).
 
 ### N81 — Within Stage 4 the §4.3 point removals and the Case-IV rule-out run after §4.5.3 and §4.4.1, and §4.4.1 runs in three places (matrix O-2)
 
@@ -10298,6 +10341,20 @@ kernel-v2 suites; print-only — corpus byte-identical, 360C / 0W / 9E / 5EE /
   result changes.
 **State: OPEN** (2026-10-27; item 9 added and fixed 2026-10-28; item 5
 resolved 2026-10-28; items 1–4, 6–8 open).
+
+**Amendment 2027-01-01 (item 9, T8; design review 2027-01-01 D4).** A loop
+vertex whose distance to its face's surface is not a number is a §4.5 site
+on every face it bounds: `off_surface_vertex_sites` read `d > band`, which
+is false for NaN, so a non-finite vertex was no site and the body could be
+adopted with it. Pin: `t8_off_surface::t8_a_nan_vertex_is_a_site_on_every_face_it_bounds`.
+The same review item closes Stage 2's door: `cherchi_rs::mesh_arrangement`
+refuses a coordinate array that is not whole triples, a non-finite
+coordinate and a triangle index past the vertex array with typed
+`ArrangementError`s before any exact conversion, where a non-finite
+coordinate was converted to exact zero or panicked depending on which
+converter met it first (pin `soup::tests::malformed_input_is_refused_at_the_door`).
+No paper mechanism changes: §4.2 takes valid meshes. Corpus 359C / 0W /
+10E / 5EE / 0T, no case changing category.
 
 ### N101 — cherchi-rs ray perturbation exhausted by symmetric 45° vertex fans (UL-02)
 

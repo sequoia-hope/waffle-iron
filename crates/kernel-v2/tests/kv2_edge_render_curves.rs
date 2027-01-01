@@ -119,3 +119,42 @@ fn box_edges_stay_two_point_segments_without_descriptors() {
         assert_eq!(range.end_vertex - range.start_vertex, 2);
     }
 }
+
+/// A shape the kernel cannot represent is a typed `NotSupported` at the
+/// extrude door, as it is at revolve and sweep; a bad input stays a plain
+/// error (design review 2027-01-01, D6 — extrude mapped every failure to
+/// `Other`).
+#[test]
+fn an_oblique_circle_extrude_is_not_supported_and_a_bad_direction_is_an_error() {
+    use waffle_types::kernel::KernelError;
+    let stage = |k: &mut KernelV2Adapter| {
+        k.make_faces_from_profiles(
+            &[circle_profile(0.01)],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            &HashMap::new(),
+        )
+        .expect("circle profile face")[0]
+    };
+
+    let mut k = KernelV2Adapter::new();
+    let face = stage(&mut k);
+    let err = k
+        .extrude_face(face, [1.0, 0.0, 1.0], 0.02)
+        .expect_err("an oblique circle sweeps an elliptic cylinder");
+    assert!(
+        matches!(err, KernelError::NotSupported { .. }),
+        "a capability wall is NotSupported, got {err:?}"
+    );
+
+    let mut k = KernelV2Adapter::new();
+    let face = stage(&mut k);
+    let err = k
+        .extrude_face(face, [1.0, 0.0, 0.0], 0.02)
+        .expect_err("a direction in the profile plane");
+    assert!(
+        matches!(err, KernelError::Other { .. }),
+        "a bad direction is invalid input, got {err:?}"
+    );
+}

@@ -182,6 +182,13 @@ pub enum ArrangementError {
     Input(FastTrimeshError),
     /// `labels.len()` != input triangle count.
     LabelCountMismatch { tris: usize, labels: usize },
+    /// `coords.len()` is not a multiple of three.
+    CoordinateCountNotTriples { len: usize },
+    /// Input vertex `vert` has a NaN or infinite coordinate on `axis`
+    /// (0 = x). Exact arithmetic is total on finite `f64` only: past this
+    /// door a non-finite value is either read as exact zero or panics,
+    /// depending on which converter meets it first.
+    NonFiniteCoordinate { vert: u32, axis: u8 },
 }
 
 // =========================================================================
@@ -720,6 +727,33 @@ pub fn mesh_arrangement(
             tris: tris.len(),
             labels: in_labels.len(),
         });
+    }
+    // The door: every later step indexes `coords` by triangle slot and
+    // converts each coordinate to an exact number, so both are checked once
+    // here, before anything reads them.
+    if !coords.len().is_multiple_of(3) {
+        return Err(ArrangementError::CoordinateCountNotTriples { len: coords.len() });
+    }
+    if let Some(i) = coords.iter().position(|c| !c.is_finite()) {
+        return Err(ArrangementError::NonFiniteCoordinate {
+            vert: (i / 3) as u32,
+            axis: (i % 3) as u8,
+        });
+    }
+    let n_verts = coords.len() / 3;
+    for (ti, tri) in tris.iter().enumerate() {
+        for (slot, &vid) in tri.iter().enumerate() {
+            if vid as usize >= n_verts {
+                return Err(ArrangementError::Input(
+                    FastTrimeshError::VertexIndexOutOfRange {
+                        tri: ti as u32,
+                        slot: slot as u8,
+                        vid,
+                        n_verts: n_verts as u32,
+                    },
+                ));
+            }
+        }
     }
 
     // Phase laps (print-only, env-gated `CHERCHI_TIME_PROBE`): each step's
@@ -2334,6 +2368,47 @@ mod tests {
     // ════════════════════════════════════════════════════════════════
     // Error path — label/triangle count mismatch is loud.
     // ════════════════════════════════════════════════════════════════
+
+    /// A mesh is checked at the door: a non-finite coordinate, a triangle
+    /// index past the vertices and a ragged coordinate array are typed
+    /// errors before any step reads them (design review 2027-01-01, D4 —
+    /// a NaN was read as exact zero, a bad index was a slice panic).
+    #[test]
+    fn malformed_input_is_refused_at_the_door() {
+        let coords = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let labels = vec![vec![InputId(0)]];
+
+        for (i, bad) in [
+            (4usize, f64::NAN),
+            (8, f64::INFINITY),
+            (0, f64::NEG_INFINITY),
+        ] {
+            let mut c = coords;
+            c[i] = bad;
+            assert_eq!(
+                mesh_arrangement(&c, &[[0, 1, 2]], &labels).err(),
+                Some(ArrangementError::NonFiniteCoordinate {
+                    vert: (i / 3) as u32,
+                    axis: (i % 3) as u8,
+                })
+            );
+        }
+        assert_eq!(
+            mesh_arrangement(&coords, &[[0, 1, 3]], &labels).err(),
+            Some(ArrangementError::Input(
+                crate::arrangements::FastTrimeshError::VertexIndexOutOfRange {
+                    tri: 0,
+                    slot: 2,
+                    vid: 3,
+                    n_verts: 3,
+                }
+            ))
+        );
+        assert_eq!(
+            mesh_arrangement(&coords[..8], &[[0, 1, 2]], &labels).err(),
+            Some(ArrangementError::CoordinateCountNotTriples { len: 8 })
+        );
+    }
 
     /// `in_labels` not 1:1 with `tris` → `LabelCountMismatch`, never a silent
     /// truncation.

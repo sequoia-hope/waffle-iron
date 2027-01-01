@@ -710,13 +710,18 @@ pub fn cdt_polygon_with_holes_keep_interior(
 }
 
 /// Like [`cdt_polygon_with_holes`] but with INTERIOR STEINER REFINEMENT: spade's
-/// Delaunay refinement inserts interior points until every emitted triangle has
-/// area ≤ `max_area` — the size budget a curved-surface caller derives from its
-/// chord-error tolerance (a torus / cylinder UV patch maps `max_area` from the
-/// surface curvature so the 3D sagitta of each triangle stays bounded). This is
-/// the primitive `cdt_polygon_with_holes` could not provide ("no interior
-/// Steiner points"), the gateway to curved-patch tessellation (KV6d torus
-/// booleans, non-convex CDT profiles).
+/// Delaunay refinement inserts interior points toward triangles of area
+/// ≤ `max_area` — the size budget a curved-surface caller derives from its
+/// chord-error tolerance. This is the primitive `cdt_polygon_with_holes` could
+/// not provide ("no interior Steiner points"), the gateway to curved-patch
+/// tessellation (KV6d torus booleans, non-convex CDT profiles).
+///
+/// `max_area` is a TARGET, not a guarantee. Because the constraint edges are
+/// kept, a triangle whose circumcentre falls on or encroaches a boundary edge
+/// is left as it is, and a polygon with no interior vertex can come back with
+/// no Steiner point at all. A caller that needs a bound on chord length gets
+/// it from the grid of [`cdt_polygon_with_holes_refined_seeded`], and reads
+/// the result against its own tolerance.
 ///
 /// Boundary CONSTRAINT edges are kept (`keep_constraint_edges`): the boundary
 /// vertex set is preserved bit-for-bit, so a patch stays conformal with its
@@ -925,6 +930,12 @@ fn cdt_refined_impl(
     // With only the area bound, refinement is well-behaved and the centroid
     // emit is reliable.
     if max_area.is_finite() && max_area > 0.0 {
+        // Best effort, not a bound: with the constraint edges kept, a
+        // triangle whose circumcentre falls on or encroaches one is left as
+        // it is, and the backend still reports the refinement complete (a
+        // unit square asked for 1e-6 comes back as four triangles of 0.25).
+        // The seed grid above is what bounds edge length; see the doc
+        // comment on `cdt_polygon_with_holes_refined_seeded`.
         cdt.refine(
             RefinementParameters::<f64>::new()
                 .keep_constraint_edges()
@@ -966,12 +977,16 @@ fn cdt_refined_impl(
             vs[2].index() as u32,
         ];
         if !hole_pts.is_empty() {
+            // The exact centroid test, as the sibling triangulations use: a
+            // sliver along a hole's boundary chord is decided wrongly in
+            // f64, and the flood fill cannot help inside a hole.
             let a = out_verts[idx[0] as usize];
             let b = out_verts[idx[1] as usize];
             let c = out_verts[idx[2] as usize];
-            let centroid =
-                CadPoint2::new((a.x() + b.x() + c.x()) / 3.0, (a.y() + b.y() + c.y()) / 3.0);
-            if hole_pts.iter().any(|h| point_in_polygon(centroid, h)) {
+            if hole_pts
+                .iter()
+                .any(|h| centroid_in_polygon_exact(a, b, c, h))
+            {
                 continue;
             }
         }

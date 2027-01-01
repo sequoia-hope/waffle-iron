@@ -34,3 +34,17 @@ fn t8_vertex_off_its_planes_is_a_site_on_every_face_it_bounds() {
         .iter()
         .all(|s| s.trigger == FailureTrigger::OffSurfaceVertex));
 }
+
+/// A vertex with no position is off every face it bounds: `d > band` is
+/// false for a NaN distance, so the postcondition read it as on-surface
+/// (design review 2027-01-01, D4).
+#[test]
+fn t8_a_nan_vertex_is_a_site_on_every_face_it_bounds() {
+    let mut b = box_brep([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    b.vertices[0].point = Point3::new(f64::NAN, 0.0, 0.0);
+    let sites = off_surface_vertex_sites(&b);
+    assert_eq!(sites.len(), 3, "{sites:?}");
+    assert!(sites
+        .iter()
+        .all(|s| s.trigger == FailureTrigger::OffSurfaceVertex));
+}

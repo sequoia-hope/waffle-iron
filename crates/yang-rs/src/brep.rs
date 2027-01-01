@@ -1382,11 +1382,19 @@ impl BRep {
             && face_overrides.is_empty()
             && face_constraints.is_empty()
         {
-            return Self::from_topology(
+            // Nothing to compose: the plain rebuild, at the density the
+            // §4.5.2 loop has already put on each face. `from_topology`
+            // would drop `face_refine` here and hand the loop an operand at
+            // natural density that it believes is refined.
+            return Self::from_topology_with_rim_overrides(
                 self.vertices.clone(),
                 self.edges.clone(),
                 self.faces.clone(),
                 self.forced_rim_n,
+                &rim_overrides,
+                &face_overrides,
+                &face_constraints,
+                &self.face_refine,
             );
         }
         let tess = stage1_tessellate_inner_overrides(

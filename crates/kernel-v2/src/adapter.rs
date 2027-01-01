@@ -561,8 +561,25 @@ impl Kernel for KernelV2Adapter {
             Vector3::new(w[0], w[1], w[2]),
             dist,
         )
-        .map_err(|e| KernelError::Other {
-            message: format!("kernel-v2 extrude failed: {e}"),
+        .map_err(|e| match e {
+            // Capability walls: typed NotSupported, as revolve and sweep
+            // report theirs. An oblique sweep of a circle or an arc is an
+            // elliptic cylinder, which the kernel does not represent.
+            KernelV2Error::ExtrudeObliqueCircleUnsupported => Self::not_supported(
+                "extrude_face: a circle profile extruded obliquely to its plane sweeps an \
+                 elliptic cylinder (kernel-v2)",
+            ),
+            KernelV2Error::ExtrudeObliqueArcUnsupported => Self::not_supported(
+                "extrude_face: a profile with arc edges extruded obliquely to its plane \
+                 sweeps elliptic-cylinder patches (kernel-v2)",
+            ),
+            KernelV2Error::ExtrudeArcHolesUnsupported => Self::not_supported(
+                "extrude_face: a profile with arc edges and hole loops (kernel-v2 KV12 E4)",
+            ),
+            // Invalid input: plain errors, never the NotSupported marker.
+            other => KernelError::Other {
+                message: format!("kernel-v2 extrude failed: {other}"),
+            },
         })?;
         self.subfloor_twin_probe(result.solid, "extrude OUTPUT");
         Ok(self.alloc_handle(result.solid))
@@ -612,6 +629,11 @@ impl Kernel for KernelV2Adapter {
                      crosses the revolve axis"
                 ),
             },
+            // A shape the revolve does not build yet, by name: the same
+            // wall sweep reports for its own `NotImplemented`.
+            KernelV2Error::NotImplemented(what) => {
+                Self::not_supported(&format!("revolve_face: {what} (kernel-v2)"))
+            }
             other => KernelError::Other {
                 message: format!("kernel-v2 revolve failed: {other}"),
             },

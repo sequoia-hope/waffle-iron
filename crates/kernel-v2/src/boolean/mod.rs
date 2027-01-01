@@ -214,35 +214,26 @@ pub fn boolean_op(
     // so the merge happens here instead). Lineage: every operand face is
     // `Same` (identity — the faces ARE the output faces).
     if op == BoolOp::Union && yang_rs::union_operands_strictly_disjoint(&ya, &yb) {
-        let mut shells = arena.solid(a)?.shells.clone();
-        shells.extend(arena.solid(b)?.shells.iter().copied());
-        let new_id = SolidId(arena.solids.len() as u32);
-        // Provenance joins (spec `si5_geometry_provenance_tier.md` §3.3) —
-        // here most plainly of all: the operands' faces ARE the output faces,
-        // so an ingested operand's file roundings are the output's.
-        arena.solids.push(Some(Solid {
-            shells: shells.clone(),
-            provenance: operand_provenance,
-        }));
-        for sh in shells {
-            arena.shell_mut(sh)?.solid = new_id;
-        }
-        {
-            use crate::journal::{EvoKind, Evolution, OpTag};
-            let modified: Vec<_> = a_faces
-                .iter()
-                .chain(b_faces.iter())
-                .filter_map(|&fid| arena.face_pid(fid))
-                .map(|pid| (pid, pid, EvoKind::Same))
-                .collect();
-            arena.journal.push(Evolution {
-                op: OpTag::Boolean(op),
-                generated: Vec::new(),
-                modified,
-                deleted: Vec::new(),
-            });
-        }
-        return Ok(new_id);
+        // The shells are COPIED, as the clear-shell path below copies them:
+        // the operands stay whole solids that own their shells (the engine
+        // runs this union to ask whether two bodies touch, and keeps the
+        // operands when they do not), and each output face is named and
+        // journaled as any other boolean's carried-through face is.
+        let picks: Vec<(ShellId, bool)> = arena
+            .solid(a)?
+            .shells
+            .iter()
+            .chain(arena.solid(b)?.shells.iter())
+            .map(|&sh| (sh, false))
+            .collect();
+        return copied_shells_as_boolean_output(
+            arena,
+            &picks,
+            op,
+            operand_provenance,
+            &a_faces,
+            &b_faces,
+        );
     }
     // Spec `untouched_shell_passthrough.md` inc-1: when NO shell of either
     // operand is reachable by the other's exact surface (yang's §4.3.1
@@ -717,7 +708,26 @@ fn clear_operands_set_algebra(
     if picks.is_empty() {
         return Err(KernelV2Error::EmptyBooleanResult);
     }
-    let (out, copied) = crate::transform::copy_shells(arena, &picks, provenance)?;
+    copied_shells_as_boolean_output(arena, &picks, op, provenance, a_faces, b_faces).map(Some)
+}
+
+/// A boolean whose answer is whole operand shells: copy `picks` into one new
+/// solid ([`crate::transform::copy_shells`] — fresh entities, the operands
+/// untouched) and name and journal its faces as a boolean output. Shared by
+/// the strictly-disjoint union and the clear-shell set algebra.
+///
+/// The journal edge of a carried-through face is `(operand pid → output
+/// pid)`; where the two are equal no edge is recorded
+/// ([`record_boolean_evolution`], "A carry-through under D0 item 1b").
+fn copied_shells_as_boolean_output(
+    arena: &mut BrepArena,
+    picks: &[(ShellId, bool)],
+    op: BoolOp,
+    provenance: crate::arena::GeometryProvenance,
+    a_faces: &[FaceId],
+    b_faces: &[FaceId],
+) -> Result<SolidId, KernelV2Error> {
+    let (out, copied) = crate::transform::copy_shells(arena, picks, provenance)?;
     let sources: Vec<(FaceId, Option<crate::arena::Pid>)> = copied
         .iter()
         .map(|&(src, dst)| (dst, arena.face_pid(src)))
@@ -727,7 +737,7 @@ fn clear_operands_set_algebra(
     arena.assign_face_pids(out)?;
     reseed_output_pids_from_sources(arena, sources.clone())?;
     record_evolution_from_sources(arena, op, sources, a_faces, b_faces);
-    Ok(Some(out))
+    Ok(out)
 }
 
 fn reseed_boolean_output_pids(

@@ -297,3 +297,83 @@ fn a_cavity_of_a_lump_inside_a_cavity_goes_to_the_inner_lump() {
         "hollow box 784 and inner box 7, got {volumes:?}"
     );
 }
+
+/// A strictly disjoint union leaves its operands whole: each still owns its
+/// shells, the output's faces are fresh, and the journal holds no face that
+/// is its own ancestor (design review 2027-01-01, D1 — the shortcut handed
+/// the operands' shells to the new solid and journaled `(pid, pid, Same)`,
+/// on which `face_lineage` spins for the length of the journal).
+#[test]
+fn a_disjoint_union_copies_its_operands_and_journals_no_self_edge() {
+    let mut arena = BrepArena::new();
+    let a = make_box(&mut arena, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    let b = make_box(&mut arena, [5.0, 5.0, 0.0], [6.0, 6.0, 1.0]);
+    let operand_faces = |arena: &BrepArena, s: SolidId| -> Vec<FaceId> {
+        arena
+            .solid(s)
+            .unwrap()
+            .shells
+            .iter()
+            .flat_map(|&sh| arena.shell(sh).unwrap().faces.clone())
+            .collect()
+    };
+    let before: Vec<(Vec<ShellId>, Vec<FaceId>)> = [a, b]
+        .iter()
+        .map(|&s| {
+            (
+                arena.solid(s).unwrap().shells.clone(),
+                operand_faces(&arena, s),
+            )
+        })
+        .collect();
+    let operand_pids: Vec<Pid> = before
+        .iter()
+        .flat_map(|(_, faces)| faces.iter().map(|&f| arena.face_pid(f).unwrap()))
+        .collect();
+
+    let u = boolean_op(&mut arena, a, b, BoolOp::Union).unwrap();
+
+    // The operands are what they were, and own their shells.
+    for (&s, (shells, faces)) in [a, b].iter().zip(&before) {
+        assert_eq!(&arena.solid(s).unwrap().shells, shells);
+        assert_eq!(&operand_faces(&arena, s), faces);
+        for &sh in shells {
+            assert_eq!(
+                arena.shell(sh).unwrap().solid,
+                s,
+                "operand shell re-parented"
+            );
+        }
+        validate_solid(&arena, s).expect("operand still valid");
+        let v = geom::signed_volume(&arena, s).unwrap();
+        assert!((v - 1.0).abs() < 1e-9, "operand volume {v}");
+    }
+
+    // The union is its own two shells, on fresh faces.
+    let out_shells = arena.solid(u).unwrap().shells.clone();
+    assert_eq!(out_shells.len(), 2);
+    let out_faces = operand_faces(&arena, u);
+    assert_eq!(out_faces.len(), 12);
+    for &sh in &out_shells {
+        assert_eq!(arena.shell(sh).unwrap().solid, u);
+        assert!(before.iter().all(|(shells, _)| !shells.contains(&sh)));
+    }
+    for f in &out_faces {
+        assert!(before.iter().all(|(_, faces)| !faces.contains(f)));
+    }
+    validate_solid(&arena, u).expect("union valid");
+
+    // No face is its own ancestor, and every output face walks back to the
+    // operand face it is a copy of in at most one step.
+    for ev in &arena.journal {
+        for &(from, to, _) in &ev.modified {
+            assert_ne!(from, to, "self-edge in the journal");
+        }
+    }
+    for &f in &out_faces {
+        let pid = arena.face_pid(f).expect("output face has a pid");
+        let lineage = face_lineage(&arena.journal, pid);
+        assert!(operand_pids.contains(&lineage.root), "{lineage:?}");
+        assert!(lineage.through.len() <= 1, "{lineage:?}");
+    }
+}
