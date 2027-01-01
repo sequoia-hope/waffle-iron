@@ -657,6 +657,8 @@ fn t_split_chain(a: QKey, b: QKey, verts: &[QKey]) -> Vec<QEdge> {
 }
 
 /// The pairs of faces that share a B-Rep edge, as the kernel reports them.
+/// A face is paired with itself where an edge has it on both sides: a seam,
+/// or a line the face is slit along.
 ///
 /// It is the kernel's own statement of which faces meet along an edge, and
 /// the only thing the line-pinch reading below takes from the B-Rep.
@@ -670,16 +672,21 @@ impl FaceAdjacency {
         (a.0.min(b.0), a.0.max(b.0))
     }
 
-    /// One pair per B-Rep edge of `solids` that bounds two different faces.
+    /// One pair per B-Rep edge of `solids`: its two faces, or its one face
+    /// twice where it has the same face on both sides (the kernel then
+    /// reports that face once).
     pub fn from_solids(introspect: &dyn KernelIntrospect, solids: &[KernelSolidHandle]) -> Self {
         let mut out = Self::default();
         for solid in solids {
             for edge in introspect.list_edges(solid) {
-                let faces = introspect.edge_faces(edge);
-                if let [a, b] = faces.as_slice() {
-                    if a != b {
+                match introspect.edge_faces(edge).as_slice() {
+                    [a, b] => {
                         out.pairs.insert(Self::key(*a, *b));
                     }
+                    [a] => {
+                        out.pairs.insert(Self::key(*a, *a));
+                    }
+                    _ => {}
                 }
             }
         }
@@ -694,15 +701,17 @@ impl FaceAdjacency {
     }
 
     fn share_an_edge(&self, a: KernelId, b: KernelId) -> bool {
-        a != b && self.pairs.contains(&Self::key(a, b))
+        self.pairs.contains(&Self::key(a, b))
     }
 }
 
 /// The sheets of a mesh whose solid is pinched along a line.
 struct LinePinchSheets {
-    /// One mesh per sheet: the triangles joined across two-use edges and
-    /// across each accepted pair of a four-use edge. All share the input's
-    /// vertex array, so every sheet is quantized on the same grid.
+    /// One mesh per component: the triangles joined across two-use edges
+    /// and across each accepted pair of a four-use edge. All share one
+    /// vertex array, so every part is quantized on the same grid. Two
+    /// sheets that are one component are one part, the second's copy of
+    /// the line told apart by a midpoint vertex of its own.
     parts: Vec<RenderMesh>,
     /// Mesh edges used four times and read as two sheets.
     shared_edges: usize,
@@ -716,11 +725,14 @@ struct LinePinchSheets {
 /// times.
 ///
 /// A four-use edge is read as two sheets only where the B-Rep backs it: its
-/// four triangles lie in four different faces and fall, in exactly one way,
-/// into two pairs that each cross the edge in opposite directions and whose
-/// two faces share a B-Rep edge ([`FaceAdjacency`]). That is two B-Rep edges
-/// at one place, each bounding two of the four faces. A four-use edge
-/// without that backing — one face range, two faces that share no edge, an
+/// four triangles fall, in exactly one way, into two pairs that each cross
+/// the edge in opposite directions and whose two faces share a B-Rep edge
+/// ([`FaceAdjacency`]). That is two B-Rep edges at one place, each bounding
+/// two of the four triangles. A sheet may be one face on both sides of its
+/// copy of the line — the wall a tangent hole touches is slit along it, and
+/// the hole's own wall has it as a seam (C0056) — and is backed by the edge
+/// that has that face on both sides. A four-use edge without that backing —
+/// a face range with no such edge, two faces that share no edge, an
 /// ambiguous pairing — is not a line pinch, and `None` leaves the mesh to
 /// the plain reading, which fails it.
 ///
@@ -785,6 +797,9 @@ fn line_pinch_sheets(mesh: &RenderMesh, adjacency: &FaceAdjacency) -> Option<Lin
             )
     };
     let mut shared_edges = 0usize;
+    // Each accepted four-use edge: a triangle of its first pair, and the
+    // two triangles of its second.
+    let mut accepted: Vec<(ExactEdge, usize, [usize; 2])> = Vec::new();
     // The residue (every edge that is not two-use and not an accepted
     // four-use edge) joins its triangles through the same quantized,
     // T-subdivided keys the pairing uses, so a one-sided chord split does
@@ -794,21 +809,35 @@ fn line_pinch_sheets(mesh: &RenderMesh, adjacency: &FaceAdjacency) -> Option<Lin
         match u.len() {
             2 => union(&mut parent, u[0].0, u[1].0),
             4 => {
-                let faces: std::collections::HashSet<u64> = u
-                    .iter()
-                    .filter_map(|&(t, _)| tri_face[t].map(|f| f.0))
-                    .collect();
                 let matchings = [[(0, 1), (2, 3)], [(0, 2), (1, 3)], [(0, 3), (1, 2)]];
                 let valid: Vec<&[(usize, usize); 2]> = matchings
                     .iter()
                     .filter(|m| m.iter().all(|&(i, j)| backed(u[i], u[j])))
                     .collect();
-                if faces.len() != 4 || valid.len() != 1 {
+                if valid.len() != 1 {
+                    // `ASSAY_WATERTIGHT_PROBE`: the four uses and which of
+                    // their pairs the B-Rep backs.
+                    if std::env::var_os("ASSAY_WATERTIGHT_PROBE").is_some() {
+                        let show: Vec<(Option<u64>, bool)> = u
+                            .iter()
+                            .map(|&(t, f)| (tri_face[t].map(|k| k.0), f))
+                            .collect();
+                        let pairs: Vec<(usize, usize, bool)> = (0..4)
+                            .flat_map(|i| ((i + 1)..4).map(move |j| (i, j)))
+                            .map(|(i, j)| (i, j, backed(u[i], u[j])))
+                            .collect();
+                        eprintln!(
+                            "[line-pinch-probe] {} pairing(s): uses (face, forward) {show:?}, backed {pairs:?}",
+                            valid.len()
+                        );
+                    }
                     return None;
                 }
                 for &(i, j) in valid[0] {
                     union(&mut parent, u[i].0, u[j].0);
                 }
+                let (first, second) = (valid[0][0], valid[0][1]);
+                accepted.push((*e, u[first.0].0, [u[second.0].0, u[second.1].0]));
                 shared_edges += 1;
             }
             _ => residue.push((*e, u.iter().map(|&(t, _)| t).collect())),
@@ -843,6 +872,42 @@ fn line_pinch_sheets(mesh: &RenderMesh, adjacency: &FaceAdjacency) -> Option<Lin
         }
     }
 
+    // Two sheets of ONE component (C0056: the wall a tangent hole touches
+    // and the hole's wall are joined round the cap). Each has its own copy
+    // of the line, and a count keyed by position cannot tell two edges at
+    // one place apart: the second pair's copy is given a vertex of its own
+    // at the edge's midpoint, its two triangles split there. The split adds
+    // a vertex, four edges and two faces — one less in V − E + F, which is
+    // the second copy counted as an edge — and leaves the two copies as two
+    // edges, each used twice. An end of the line where the sheets are two
+    // fans is then two vertices, counted as at a point pinch.
+    let mut vertices = mesh.vertices.clone();
+    let mut normals = mesh.normals.clone();
+    let carries_normals = normals.len() == vertices.len();
+    let mut split: HashMap<usize, (ExactEdge, u32)> = HashMap::new();
+    accepted.sort_unstable();
+    for (e, first, second) in &accepted {
+        if find(&mut parent, *first) != find(&mut parent, second[0]) {
+            continue;
+        }
+        let mid = (vertices.len() / 3) as u32;
+        let coordinate = |a: u32, b: u32| (f32::from_bits(a) + f32::from_bits(b)) / 2.0;
+        vertices.extend([
+            coordinate(e.0 .0, e.1 .0),
+            coordinate(e.0 .1, e.1 .1),
+            coordinate(e.0 .2, e.1 .2),
+        ]);
+        if carries_normals {
+            normals.extend([0.0, 0.0, 0.0]);
+        }
+        for &t in second {
+            if split.insert(t, (*e, mid)).is_some() {
+                // One triangle on two lines: not a reading this makes.
+                return None;
+            }
+        }
+    }
+
     // One mesh per component, triangles in their original order.
     let mut part_of_root: HashMap<usize, usize> = HashMap::new();
     let mut parts: Vec<RenderMesh> = Vec::new();
@@ -850,8 +915,8 @@ fn line_pinch_sheets(mesh: &RenderMesh, adjacency: &FaceAdjacency) -> Option<Lin
         let root = find(&mut parent, t);
         let pi = *part_of_root.entry(root).or_insert_with(|| {
             parts.push(RenderMesh {
-                vertices: mesh.vertices.clone(),
-                normals: mesh.normals.clone(),
+                vertices: vertices.clone(),
+                normals: normals.clone(),
                 indices: Vec::new(),
                 face_ranges: Vec::new(),
             });
@@ -859,14 +924,27 @@ fn line_pinch_sheets(mesh: &RenderMesh, adjacency: &FaceAdjacency) -> Option<Lin
         });
         let part = &mut parts[pi];
         let start = part.indices.len() as u32;
-        part.indices.extend_from_slice(tri);
+        match split.get(&t) {
+            Some(&(e, mid)) => {
+                // The corner opposite the line, and the line's two ends in
+                // the triangle's own order.
+                let s = (0..3).find(|&s| {
+                    let (ka, kb) = (key(tri[s]), key(tri[(s + 1) % 3]));
+                    (ka, kb) == e || (kb, ka) == e
+                })?;
+                let (a, b, c) = (tri[s], tri[(s + 1) % 3], tri[(s + 2) % 3]);
+                part.indices.extend_from_slice(&[a, mid, c, mid, b, c]);
+            }
+            None => part.indices.extend_from_slice(tri),
+        }
+        let end = part.indices.len() as u32;
         if let Some(face_id) = tri_face[t] {
             match part.face_ranges.last_mut() {
-                Some(r) if r.face_id == face_id && r.end_index == start => r.end_index = start + 3,
+                Some(r) if r.face_id == face_id && r.end_index == start => r.end_index = end,
                 _ => part.face_ranges.push(FaceRange {
                     face_id,
                     start_index: start,
-                    end_index: start + 3,
+                    end_index: end,
                 }),
             }
         }
@@ -3675,6 +3753,164 @@ mod tests {
         finish_single_range(&mut one);
         let all = FaceAdjacency::from_pairs(cube_adjacency(0).into_iter().chain(cube_adjacency(6)));
         assert!(!check_watertight_mesh_with_sheets(&one, &all).passed);
+    }
+
+    /// A unit cube at `o` that is ONE face range, id `face`.
+    fn push_cube_of_one_face(mesh: &mut RenderMesh, o: [f32; 3], face: u64) {
+        let start = mesh.indices.len() as u32;
+        push_plain_cube(mesh, o);
+        mesh.face_ranges.push(FaceRange {
+            face_id: KernelId(face),
+            start_index: start,
+            end_index: mesh.indices.len() as u32,
+        });
+    }
+
+    #[test]
+    fn a_sheet_that_is_one_face_on_both_sides_is_backed_by_that_faces_own_edge() {
+        // C0056: the wall a tangent hole touches is slit along the line of
+        // tangency, and the hole's wall has the line as a seam — each sheet
+        // is one face on both sides of its copy of the line, and the B-Rep
+        // edge that backs it has that face twice.
+        let mut mesh = empty_mesh();
+        push_cube_of_one_face(&mut mesh, [0.0, 0.0, 0.0], 0);
+        push_cube_of_one_face(&mut mesh, [1.0, 1.0, 0.0], 1);
+        let own = |f: u64| (KernelId(f), KernelId(f));
+        let both = FaceAdjacency::from_pairs([own(0), own(1)]);
+        let wt = check_watertight_mesh_with_sheets(&mesh, &both);
+        assert!(
+            wt.passed,
+            "two sheets, each backed by its own edge: {}",
+            wt.detail
+        );
+        assert!(
+            wt.detail.contains("2 sheet(s)") && wt.detail.contains("1 edge(s)"),
+            "{}",
+            wt.detail
+        );
+        // One sheet with no edge of its own: not a line pinch.
+        let one = FaceAdjacency::from_pairs([own(0)]);
+        assert!(!check_watertight_mesh_with_sheets(&mesh, &one).passed);
+        // The two faces also meeting each other along an edge: two ways to
+        // pair the four triangles, and the reading refuses to choose.
+        let crossed = FaceAdjacency::from_pairs([own(0), own(1), (KernelId(0), KernelId(1))]);
+        assert!(!check_watertight_mesh_with_sheets(&mesh, &crossed).passed);
+    }
+
+    /// The boundary of a set of unit voxels, two triangles per exposed side,
+    /// each side a face range of its own: id `6·voxel + side`, the sides in
+    /// the order −x, +x, −y, +y, −z, +z.
+    fn push_voxels(mesh: &mut RenderMesh, voxels: &[[i32; 3]]) {
+        let dirs = [
+            [-1, 0, 0],
+            [1, 0, 0],
+            [0, -1, 0],
+            [0, 1, 0],
+            [0, 0, -1],
+            [0, 0, 1],
+        ];
+        for (vi, v) in voxels.iter().enumerate() {
+            let p = |d: [f32; 3]| -> [f32; 3] {
+                [v[0] as f32 + d[0], v[1] as f32 + d[1], v[2] as f32 + d[2]]
+            };
+            // Each side counter-clockwise seen from outside.
+            let quads = [
+                [
+                    p([0., 0., 0.]),
+                    p([0., 0., 1.]),
+                    p([0., 1., 1.]),
+                    p([0., 1., 0.]),
+                ],
+                [
+                    p([1., 0., 0.]),
+                    p([1., 1., 0.]),
+                    p([1., 1., 1.]),
+                    p([1., 0., 1.]),
+                ],
+                [
+                    p([0., 0., 0.]),
+                    p([1., 0., 0.]),
+                    p([1., 0., 1.]),
+                    p([0., 0., 1.]),
+                ],
+                [
+                    p([0., 1., 0.]),
+                    p([0., 1., 1.]),
+                    p([1., 1., 1.]),
+                    p([1., 1., 0.]),
+                ],
+                [
+                    p([0., 0., 0.]),
+                    p([0., 1., 0.]),
+                    p([1., 1., 0.]),
+                    p([1., 0., 0.]),
+                ],
+                [
+                    p([0., 0., 1.]),
+                    p([1., 0., 1.]),
+                    p([1., 1., 1.]),
+                    p([0., 1., 1.]),
+                ],
+            ];
+            for (side, q) in quads.iter().enumerate() {
+                let n = [
+                    v[0] + dirs[side][0],
+                    v[1] + dirs[side][1],
+                    v[2] + dirs[side][2],
+                ];
+                if voxels.contains(&n) {
+                    continue;
+                }
+                let start = mesh.indices.len() as u32;
+                push_tri(mesh, q[0], q[1], q[2]);
+                push_tri(mesh, q[0], q[2], q[3]);
+                mesh.face_ranges.push(FaceRange {
+                    face_id: KernelId((6 * vi + side) as u64),
+                    start_index: start,
+                    end_index: start + 6,
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn two_sheets_of_one_component_are_read_at_the_line_they_share() {
+        // Two legs under one slab, touching along the edge (1,1,0)–(1,1,1):
+        // the legs' sheets are joined round the slab, so the body is ONE
+        // component with a four-use edge inside it (C0056: the wall a
+        // tangent hole touches and the hole's wall, joined round the cap).
+        // The solid is a ball: one shell, χ = 2.
+        let voxels = [
+            [0, 0, 0],
+            [1, 1, 0],
+            [0, 0, 1],
+            [1, 0, 1],
+            [0, 1, 1],
+            [1, 1, 1],
+        ];
+        let mut mesh = empty_mesh();
+        push_voxels(&mut mesh, &voxels);
+        assert!(!check_watertight_mesh(&mesh).passed);
+        // Leg 0's +x and +y sides meet along the line; so do leg 1's −x and
+        // −y sides.
+        let (a1, a2, b1, b2) = (KernelId(1), KernelId(3), KernelId(6), KernelId(8));
+        let backed = FaceAdjacency::from_pairs([(a1, a2), (b1, b2)]);
+        let wt = check_watertight_mesh_with_sheets(&mesh, &backed);
+        assert!(wt.passed, "{}", wt.detail);
+        assert!(
+            wt.detail.contains("1 sheet(s)") && wt.detail.contains("1 edge(s)"),
+            "{}",
+            wt.detail
+        );
+        // The second copy of the line is an edge of its own, and the legs'
+        // corner under it is a vertex of each: one more of both.
+        let chi = check_mesh_euler_characteristic_with_sheets(&mesh, 2, None, &backed);
+        assert!(chi.passed, "{}", chi.detail);
+        assert_eq!(chi.value, Some(2.0), "{}", chi.detail);
+        assert!(chi.detail.contains("+1 pinch"), "{}", chi.detail);
+        // Without the second leg's edge the line is not a pinch.
+        let half = FaceAdjacency::from_pairs([(a1, a2)]);
+        assert!(!check_watertight_mesh_with_sheets(&mesh, &half).passed);
     }
 
     #[test]
